@@ -1,0 +1,1214 @@
+"""Background QThread workers for FFmpeg conversion and yt-dlp operations."""
+
+from __future__ import annotations
+
+import array
+import os
+import re
+import subprocess
+import threading
+from pathlib import Path
+from typing import Optional
+
+from PySide6.QtCore import QThread, Signal
+
+from .config import (
+    find_ffmpeg,
+    find_ffprobe,
+    find_js_runtime,
+    find_yt_dlp,
+    get_subprocess_flags,
+    kill_process_tree,
+    make_unique_path,
+)
+from .errors import translate_ffmpeg_error, translate_yt_dlp_error
+
+
+def format_bytes(num_bytes: float) -> str:
+    """Format byte size in Russian units."""
+    if num_bytes < 0:
+        return ""
+    units = ["Б", "КБ", "МБ", "ГБ", "ТБ"]
+    value = float(num_bytes)
+    for unit in units:
+        if value < 1024.0 or unit == units[-1]:
+            if unit in ("Б", "КБ"):
+                return f"{value:.0f} {unit}"
+            return f"{value:.1f} {unit}"
+        value /= 1024.0
+    return f"{value:.1f} ТБ"
+
+
+def format_speed(bytes_per_sec: float) -> str:
+    if bytes_per_sec <= 0:
+        return ""
+    return f"{format_bytes(bytes_per_sec)}/с"
+
+
+def format_eta(seconds: float) -> str:
+    if seconds < 0:
+        return ""
+    total = int(seconds)
+    hours, rem = divmod(total, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours > 0:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
+
+
+def probe_media_info(file_path: Path, ffprobe_path: Optional[Path]) -> tuple[Optional[float], bool]:
+    """Return (duration_seconds, has_audio_stream) via ffprobe."""
+    if not ffprobe_path or not ffprobe_path.is_file():
+        return None, True
+
+    duration: Optional[float] = None
+    has_audio = True
+
+    try:
+        dur_proc = subprocess.run(
+            [
+                str(ffprobe_path),
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(file_path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=get_subprocess_flags(),
+            timeout=15,
+            check=False,
+        )
+        raw_dur = dur_proc.stdout.strip()
+        if raw_dur and raw_dur != "N/A":
+            val = float(raw_dur)
+            if val > 0:
+                duration = val
+    except Exception:
+        pass
+
+    try:
+        aud_proc = subprocess.run(
+            [
+                str(ffprobe_path),
+                "-v",
+                "error",
+                "-select_streams",
+                "a",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+                str(file_path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=get_subprocess_flags(),
+            timeout=15,
+            check=False,
+        )
+        if aud_proc.returncode == 0:
+            has_audio = "audio" in aud_proc.stdout.lower()
+    except Exception:
+        pass
+
+    return duration, has_audio
+
+
+def parse_ffmpeg_time_to_seconds(time_str: str) -> Optional[float]:
+    """Parse HH:MM:SS.ffffff into seconds."""
+    match = re.match(r"^(\d+):(\d+):(\d+(?:\.\d+)?)$", time_str.strip())
+    if not match:
+        return None
+    hours, minutes, secs = match.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(secs)
+
+
+class AudioExtractWorker(QThread):
+    """Extract MP3 audio from one or more local video files using FFmpeg."""
+
+    file_started = Signal(int, str)  # row_index, filename
+    file_progress = Signal(int, int)  # row_index, percent (0..100)
+    file_finished = Signal(int, str, str, str)  # row_index, state ("done"|"error"|"cancelled"), message, output_path
+    overall_progress = Signal(int, str)  # overall_percent (0..100), status_text
+    log_line = Signal(str)
+    batch_finished = Signal(int, int, bool, str, str)  # ok_count, err_count, cancelled, last_file, last_dir
+
+    def __init__(
+        self,
+        files: list[str],
+        bitrate: int,
+        use_source_dir: bool,
+        custom_dir: str,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.files = list(files)
+        self.bitrate = bitrate
+        self.use_source_dir = use_source_dir
+        self.custom_dir = custom_dir
+        self._cancel_event = threading.Event()
+        self._lock = threading.Lock()
+        self._current_process: Optional[subprocess.Popen] = None
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        with self._lock:
+            proc = self._current_process
+        if proc is not None:
+            kill_process_tree(proc)
+
+    def _is_cancelled(self) -> bool:
+        return self._cancel_event.is_set()
+
+    def run(self) -> None:
+        ffmpeg_path = find_ffmpeg()
+        ffprobe_path = find_ffprobe()
+
+        if not ffmpeg_path:
+            msg = "Не найден FFmpeg (bin/ffmpeg.exe). Проверьте наличие файлов в папке bin."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            for idx in range(len(self.files)):
+                self.file_finished.emit(idx, "error", "FFmpeg не найден", "")
+            self.batch_finished.emit(0, len(self.files), False, "", "")
+            return
+
+        total = len(self.files)
+        succeeded = 0
+        failed = 0
+        last_output_file = ""
+        last_output_dir = ""
+
+        for idx, file_str in enumerate(self.files):
+            if self._is_cancelled():
+                self.file_finished.emit(idx, "cancelled", "Отменено", "")
+                continue
+
+            src_path = Path(file_str)
+            self.file_started.emit(idx, src_path.name)
+            self.overall_progress.emit(
+                int((idx / max(total, 1)) * 100),
+                f"Файл {idx + 1} из {total}: {src_path.name}",
+            )
+
+            if not src_path.is_file():
+                failed += 1
+                err_msg = "Файл не найден"
+                self.log_line.emit(f"[ОШИБКА] {src_path}: файл не существует.")
+                self.file_finished.emit(idx, "error", err_msg, "")
+                continue
+
+            duration, has_audio = probe_media_info(src_path, ffprobe_path)
+            if not has_audio:
+                failed += 1
+                err_msg = "В файле нет аудиодорожки"
+                self.log_line.emit(
+                    f"[ОШИБКА] {src_path.name}: в видеофайле отсутствует аудиодорожка."
+                )
+                self.file_finished.emit(idx, "error", err_msg, "")
+                continue
+
+            out_dir = src_path.parent if self.use_source_dir else Path(self.custom_dir)
+            try:
+                out_dir.mkdir(parents=True, exist_ok=True)
+            except Exception as exc:
+                failed += 1
+                err_msg = "Не удалось создать папку сохранения"
+                self.log_line.emit(f"[ОШИБКА] Папка {out_dir}: {exc}")
+                self.file_finished.emit(idx, "error", err_msg, "")
+                continue
+
+            out_path = make_unique_path(out_dir / f"{src_path.stem}.mp3")
+            cmd = [
+                str(ffmpeg_path),
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(src_path),
+                "-vn",
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                f"{self.bitrate}k",
+                "-id3v2_version",
+                "3",
+                "-progress",
+                "pipe:1",
+                "-nostats",
+                str(out_path),
+            ]
+            self.log_line.emit(f"$ {' '.join(cmd)}")
+
+            stderr_lines: list[str] = []
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=get_subprocess_flags(),
+                    bufsize=1,
+                )
+            except Exception as exc:
+                failed += 1
+                self.log_line.emit(f"[ОШИБКА] Не удалось запустить FFmpeg: {exc}")
+                self.file_finished.emit(idx, "error", "Ошибка запуска FFmpeg", "")
+                continue
+
+            with self._lock:
+                self._current_process = proc
+
+            def _read_stderr(pipe) -> None:
+                try:
+                    for line in pipe:
+                        cleaned = line.rstrip()
+                        if cleaned:
+                            stderr_lines.append(cleaned)
+                except Exception:
+                    pass
+
+            err_thread = threading.Thread(target=_read_stderr, args=(proc.stderr,), daemon=True)
+            err_thread.start()
+
+            last_pct = -1
+            if proc.stdout is not None:
+                for raw_line in proc.stdout:
+                    if self._is_cancelled():
+                        kill_process_tree(proc)
+                        break
+                    line = raw_line.strip()
+                    if not line or "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    if duration and duration > 0:
+                        current_sec: Optional[float] = None
+                        if key == "out_time_us":
+                            try:
+                                us = int(val)
+                                if us >= 0:
+                                    current_sec = us / 1_000_000.0
+                            except ValueError:
+                                pass
+                        elif key == "out_time" and val != "N/A":
+                            current_sec = parse_ffmpeg_time_to_seconds(val)
+
+                        if current_sec is not None:
+                            pct = max(0, min(99, int((current_sec / duration) * 100)))
+                            if pct != last_pct:
+                                last_pct = pct
+                                self.file_progress.emit(idx, pct)
+                                total_pct = int(((idx + pct / 100.0) / max(total, 1)) * 100)
+                                self.overall_progress.emit(
+                                    total_pct,
+                                    f"Файл {idx + 1} из {total}: {src_path.name} — {pct}%",
+                                )
+
+            proc.wait()
+            err_thread.join(timeout=2)
+
+            with self._lock:
+                self._current_process = None
+
+            if self._is_cancelled():
+                self._remove_partial(out_path)
+                self.log_line.emit(f"[ОТМЕНА] Конвертация прервана: {src_path.name}")
+                self.file_finished.emit(idx, "cancelled", "Отменено", "")
+                continue
+
+            if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0:
+                succeeded += 1
+                last_output_file = str(out_path)
+                last_output_dir = str(out_path.parent)
+                self.file_progress.emit(idx, 100)
+                self.log_line.emit(f"[ГОТОВО] {out_path}")
+                self.file_finished.emit(idx, "done", "Готово", str(out_path))
+            else:
+                failed += 1
+                self._remove_partial(out_path)
+                raw_err = "\n".join(stderr_lines)
+                if raw_err:
+                    for eline in stderr_lines:
+                        self.log_line.emit(f"[FFmpeg] {eline}")
+                human_err = translate_ffmpeg_error(raw_err, proc.returncode or 1)
+                self.file_finished.emit(idx, "error", human_err, "")
+
+            self.overall_progress.emit(
+                int(((idx + 1) / max(total, 1)) * 100),
+                f"Обработано {idx + 1} из {total}",
+            )
+
+        self.batch_finished.emit(
+            succeeded,
+            failed,
+            self._is_cancelled(),
+            last_output_file,
+            last_output_dir,
+        )
+
+    @staticmethod
+    def _remove_partial(path: Path) -> None:
+        try:
+            if path.is_file():
+                path.unlink()
+        except Exception:
+            pass
+
+
+def build_yt_dlp_command(
+    yt_dlp_path: Path,
+    ffmpeg_path: Optional[Path],
+    url: str,
+    mode: str,
+    quality: str,
+    bitrate: int,
+    output_dir: str,
+    proxy: str = "",
+    cookies_browser: str = "none",
+) -> list[str]:
+    """Build a reliable yt-dlp CLI command for video (MP4) or audio (MP3) download."""
+    cmd = [
+        str(yt_dlp_path),
+        "--newline",
+        "--no-color",
+        "--encoding",
+        "utf-8",
+        "--no-playlist",
+        "--windows-filenames",
+        "--no-simulate",
+        "--print",
+        "before_dl:@@TITLE@@%(title)s",
+        "--print",
+        "after_move:@@FILEPATH@@%(filepath)s",
+        "--progress-template",
+        (
+            "download:@@PROG@@%(progress.downloaded_bytes)s|"
+            "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|"
+            "%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s"
+        ),
+        "--progress-template",
+        "postprocess:@@POST@@%(progress.postprocessor)s|%(progress.status)s",
+    ]
+
+    if ffmpeg_path:
+        cmd.extend(["--ffmpeg-location", str(ffmpeg_path.parent)])
+
+    js_rt = find_js_runtime()
+    if js_rt:
+        rt_name, rt_path = js_rt
+        cmd.extend(["--js-runtimes", f"{rt_name}:{rt_path}"])
+
+    out_template = str(Path(output_dir) / "%(title).160s.%(ext)s")
+    cmd.extend(["-o", out_template])
+
+    if mode == "audio":
+        cmd.extend(
+            [
+                "-f",
+                "bestaudio/best",
+                "-x",
+                "--audio-format",
+                "mp3",
+                "--audio-quality",
+                f"{bitrate}K",
+            ]
+        )
+    else:
+        quality_formats = {
+            "Лучшее": "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b",
+            "1080p": "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
+            "720p": "bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]/b",
+            "480p": "bv*[height<=480][ext=mp4]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480]/b",
+        }
+        fmt = quality_formats.get(quality, quality_formats["Лучшее"])
+        cmd.extend(["-f", fmt, "--merge-output-format", "mp4"])
+
+    clean_proxy = proxy.strip()
+    if clean_proxy:
+        cmd.extend(["--proxy", clean_proxy])
+
+    if cookies_browser in ("chrome", "edge", "firefox"):
+        cmd.extend(["--cookies-from-browser", cookies_browser])
+
+    cmd.append(url.strip())
+    return cmd
+
+
+def _parse_float(value: str) -> Optional[float]:
+    v = value.strip()
+    if not v or v.upper() in ("NA", "NONE", "N/A"):
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+class YouTubeDownloadWorker(QThread):
+    """Download video (MP4) or audio (MP3) from YouTube using yt-dlp."""
+
+    title_received = Signal(str)
+    status_changed = Signal(str)
+    progress_updated = Signal(int, str, str)  # percent (-1 = indeterminate), speed_str, detail_str
+    log_line = Signal(str)
+    finished_download = Signal(bool, str, str, bool)  # success, message, file_path, cancelled
+
+    def __init__(
+        self,
+        url: str,
+        mode: str,
+        quality: str,
+        bitrate: int,
+        output_dir: str,
+        proxy: str = "",
+        cookies_browser: str = "none",
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.url = url.strip()
+        self.mode = mode
+        self.quality = quality
+        self.bitrate = bitrate
+        self.output_dir = output_dir
+        self.proxy = proxy.strip()
+        self.cookies_browser = cookies_browser
+        self._cancel_event = threading.Event()
+        self._lock = threading.Lock()
+        self._process: Optional[subprocess.Popen] = None
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        with self._lock:
+            proc = self._process
+        if proc is not None:
+            kill_process_tree(proc)
+
+    def _is_cancelled(self) -> bool:
+        return self._cancel_event.is_set()
+
+    def run(self) -> None:
+        yt_dlp_path = find_yt_dlp()
+        ffmpeg_path = find_ffmpeg()
+
+        if not yt_dlp_path:
+            msg = "Не найден yt-dlp (bin/yt-dlp.exe). Проверьте наличие файла в папке bin."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        if not ffmpeg_path:
+            msg = "Не найден FFmpeg (bin/ffmpeg.exe). Он нужен для склейки потоков и MP3."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        try:
+            Path(self.output_dir).mkdir(parents=True, exist_ok=True)
+        except Exception as exc:
+            msg = f"Не удалось создать папку сохранения: {exc}"
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        cmd = build_yt_dlp_command(
+            yt_dlp_path=yt_dlp_path,
+            ffmpeg_path=ffmpeg_path,
+            url=self.url,
+            mode=self.mode,
+            quality=self.quality,
+            bitrate=self.bitrate,
+            output_dir=self.output_dir,
+            proxy=self.proxy,
+            cookies_browser=self.cookies_browser,
+        )
+
+        # Hide sensitive proxy credentials if present when logging
+        self.log_line.emit(f"$ {' '.join(cmd)}")
+        self.status_changed.emit("Получение информации о видео...")
+        self.progress_updated.emit(-1, "—", "Подключение к YouTube...")
+
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                creationflags=get_subprocess_flags(),
+                bufsize=1,
+            )
+        except Exception as exc:
+            msg = f"Не удалось запустить yt-dlp: {exc}"
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        with self._lock:
+            self._process = proc
+
+        collected_logs: list[str] = []
+        final_filepath = ""
+        already_downloaded_path = ""
+        stream_index = 0
+        seen_title = False
+
+        if proc.stdout is not None:
+            for raw_line in proc.stdout:
+                if self._is_cancelled():
+                    kill_process_tree(proc)
+                    break
+
+                line = raw_line.strip()
+                if not line:
+                    continue
+
+                if line.startswith("@@TITLE@@"):
+                    title = line[len("@@TITLE@@") :].strip()
+                    if title and not seen_title:
+                        seen_title = True
+                        self.title_received.emit(title)
+                        self.log_line.emit(f"Название: {title}")
+                    continue
+
+                if line.startswith("@@FILEPATH@@"):
+                    fp = line[len("@@FILEPATH@@") :].strip()
+                    if fp:
+                        final_filepath = fp
+                        self.log_line.emit(f"Итоговый файл: {fp}")
+                    continue
+
+                if line.startswith("@@PROG@@"):
+                    payload = line[len("@@PROG@@") :]
+                    self._handle_structured_progress(payload, stream_index)
+                    continue
+
+                if line.startswith("@@POST@@"):
+                    payload = line[len("@@POST@@") :]
+                    self._handle_postprocess(payload)
+                    continue
+
+                # Regular yt-dlp line: save to log
+                collected_logs.append(line)
+                self.log_line.emit(line)
+
+                if line.startswith("[download] Destination:"):
+                    stream_index += 1
+                    if self.mode == "audio":
+                        self.status_changed.emit("Загрузка аудиодорожки...")
+                    elif stream_index == 1:
+                        self.status_changed.emit("Загрузка видеопотока...")
+                    else:
+                        self.status_changed.emit("Загрузка аудиодорожки...")
+                elif "has already been downloaded" in line:
+                    m = re.match(r"^\[download\]\s+(.+?)\s+has already been downloaded", line)
+                    if m:
+                        already_downloaded_path = m.group(1).strip()
+                    self.status_changed.emit("Файл уже загружен, обработка...")
+                elif line.startswith("[Merger] Merging formats into"):
+                    m = re.search(r'Merging formats into "(.+)"', line)
+                    if m:
+                        final_filepath = m.group(1)
+                    self.status_changed.emit("Склейка видео и аудио (FFmpeg)...")
+                    self.progress_updated.emit(-1, "—", "Склейка потоков в MP4...")
+                elif line.startswith("[ExtractAudio] Destination:"):
+                    fp = line.split("Destination:", 1)[1].strip()
+                    if fp:
+                        final_filepath = fp
+                    self.status_changed.emit("Конвертация в MP3 (FFmpeg)...")
+                    self.progress_updated.emit(-1, "—", "Кодирование MP3...")
+
+        proc.wait()
+        with self._lock:
+            self._process = None
+
+        if self._is_cancelled():
+            self.log_line.emit("[ОТМЕНА] Загрузка прервана пользователем.")
+            self.finished_download.emit(False, "Загрузка отменена.", "", True)
+            return
+
+        if proc.returncode == 0:
+            result_path = final_filepath or already_downloaded_path
+            if result_path and Path(result_path).is_file():
+                msg = f"Готово! Сохранён файл: {Path(result_path).name}"
+            else:
+                msg = "Загрузка успешно завершена!"
+            self.progress_updated.emit(100, "—", "Готово")
+            self.finished_download.emit(True, msg, result_path, False)
+        else:
+            raw_text = "\n".join(collected_logs)
+            human_err = translate_yt_dlp_error(raw_text, proc.returncode or 1)
+            self.finished_download.emit(False, human_err, "", False)
+
+    def _handle_structured_progress(self, payload: str, stream_index: int) -> None:
+        parts = payload.split("|")
+        if len(parts) < 6:
+            return
+        downloaded = _parse_float(parts[0])
+        total = _parse_float(parts[1]) or _parse_float(parts[2])
+        speed = _parse_float(parts[3])
+        eta = _parse_float(parts[4])
+        pct_str = parts[5].strip().replace("%", "")
+
+        percent = -1
+        if downloaded is not None and total and total > 0:
+            percent = max(0, min(100, int((downloaded / total) * 100)))
+        else:
+            parsed_pct = _parse_float(pct_str)
+            if parsed_pct is not None:
+                percent = max(0, min(100, int(parsed_pct)))
+
+        speed_text = format_speed(speed) if speed else "—"
+
+        details: list[str] = []
+        if downloaded is not None and total:
+            details.append(f"{format_bytes(downloaded)} из {format_bytes(total)}")
+        elif downloaded is not None:
+            details.append(format_bytes(downloaded))
+        if eta is not None:
+            details.append(f"осталось {format_eta(eta)}")
+
+        detail_text = " • ".join(details) if details else "Загрузка..."
+        if self.mode == "audio":
+            self.status_changed.emit("Загрузка аудиодорожки...")
+        elif stream_index <= 1:
+            self.status_changed.emit("Загрузка видеопотока...")
+        else:
+            self.status_changed.emit("Загрузка аудиодорожки...")
+
+        self.progress_updated.emit(percent, speed_text, detail_text)
+
+    def _handle_postprocess(self, payload: str) -> None:
+        parts = payload.split("|")
+        pp_name = parts[0].strip().lower() if parts else ""
+        if "extractaudio" in pp_name:
+            self.status_changed.emit("Конвертация в MP3 (FFmpeg)...")
+            self.progress_updated.emit(-1, "—", "Кодирование MP3...")
+        elif "merger" in pp_name or "remux" in pp_name:
+            self.status_changed.emit("Склейка видео и аудио (FFmpeg)...")
+            self.progress_updated.emit(-1, "—", "Склейка потоков в MP4...")
+        else:
+            self.status_changed.emit("Финальная обработка файла...")
+            self.progress_updated.emit(-1, "—", "Обработка...")
+
+
+class YtDlpUpdateWorker(QThread):
+    """Update bundled yt-dlp.exe via `yt-dlp -U`."""
+
+    log_line = Signal(str)
+    finished_update = Signal(bool, str, str)  # success, message, version
+
+    def __init__(self, proxy: str = "", parent=None) -> None:
+        super().__init__(parent)
+        self.proxy = proxy.strip()
+
+    def run(self) -> None:
+        yt_dlp_path = find_yt_dlp()
+        if not yt_dlp_path:
+            self.finished_update.emit(False, "Не найден файл bin/yt-dlp.exe.", "")
+            return
+
+        cmd = [str(yt_dlp_path), "-U"]
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        if self.proxy:
+            cmd.extend(["--proxy", self.proxy])
+            env["HTTP_PROXY"] = self.proxy
+            env["HTTPS_PROXY"] = self.proxy
+
+        self.log_line.emit(f"$ {' '.join(cmd)}")
+
+        lines: list[str] = []
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                creationflags=get_subprocess_flags(),
+            )
+            if proc.stdout:
+                for raw in proc.stdout:
+                    cleaned = raw.strip()
+                    if cleaned:
+                        lines.append(cleaned)
+                        self.log_line.emit(cleaned)
+            proc.wait()
+        except Exception as exc:
+            self.log_line.emit(f"[ОШИБКА] {exc}")
+            self.finished_update.emit(False, f"Не удалось запустить обновление yt-dlp: {exc}", "")
+            return
+
+        new_ver = get_yt_dlp_version()
+        joined = "\n".join(lines).lower()
+        if proc.returncode == 0:
+            if "up to date" in joined:
+                self.finished_update.emit(
+                    True,
+                    f"Установлена актуальная версия yt-dlp ({new_ver}).",
+                    new_ver,
+                )
+            else:
+                self.finished_update.emit(
+                    True,
+                    f"yt-dlp успешно обновлён до версии {new_ver}.",
+                    new_ver,
+                )
+        else:
+            err = translate_yt_dlp_error("\n".join(lines), proc.returncode or 1)
+            self.finished_update.emit(False, err, new_ver)
+
+
+def get_yt_dlp_version() -> str:
+    """Return installed yt-dlp version string, or empty string if unavailable."""
+    yt_dlp_path = find_yt_dlp()
+    if not yt_dlp_path:
+        return ""
+    try:
+        proc = subprocess.run(
+            [str(yt_dlp_path), "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=get_subprocess_flags(),
+            timeout=10,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def sanitize_filename(name: str, fallback: str = "clip") -> str:
+    """Remove Windows-forbidden filename characters and trim whitespace/dots."""
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (name or "").strip())
+    cleaned = cleaned.strip(" .")
+    return cleaned or fallback
+
+
+def format_time_ms(ms: int, include_tenths: bool = True) -> str:
+    """Format milliseconds as MM:SS.d or H:MM:SS.d."""
+    safe = max(0, int(ms))
+    total_tenths = round(safe / 100.0)
+    tenths = total_tenths % 10
+    total_sec = total_tenths // 10
+    hours, rem = divmod(total_sec, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours > 0:
+        base = f"{hours}:{minutes:02d}:{secs:02d}"
+    else:
+        base = f"{minutes:02d}:{secs:02d}"
+    return f"{base}.{tenths}" if include_tenths else base
+
+
+def format_time_for_filename(ms: int) -> str:
+    """Format milliseconds for safe filenames like 00-15 or 1-02-15."""
+    safe = max(0, int(ms))
+    total_sec = safe // 1000
+    hours, rem = divmod(total_sec, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours > 0:
+        return f"{hours}-{minutes:02d}-{secs:02d}"
+    return f"{minutes:02d}-{secs:02d}"
+
+
+def parse_time_to_ms(text: str) -> Optional[int]:
+    """Parse flexible user timestamp (SS, MM:SS, HH:MM:SS, with '.' or ',' decimals) to ms."""
+    s = (text or "").strip().replace(",", ".")
+    if not s:
+        return None
+    parts = s.split(":")
+    try:
+        if len(parts) == 1:
+            sec = float(parts[0])
+            return max(0, int(round(sec * 1000)))
+        if len(parts) == 2:
+            mins = int(parts[0])
+            secs = float(parts[1])
+            if mins < 0 or secs < 0:
+                return None
+            return int(round((mins * 60 + secs) * 1000))
+        if len(parts) == 3:
+            hrs = int(parts[0])
+            mins = int(parts[1])
+            secs = float(parts[2])
+            if hrs < 0 or mins < 0 or secs < 0:
+                return None
+            return int(round((hrs * 3600 + mins * 60 + secs) * 1000))
+    except ValueError:
+        return None
+    return None
+
+
+class WaveformWorker(QThread):
+    """Compute a lightweight normalized amplitude waveform via FFmpeg PCM decoding."""
+
+    waveform_ready = Signal(list, int, bool, str)  # peaks (0..1), duration_ms, has_audio, error_msg
+
+    def __init__(self, file_path: str, num_bars: int = 720, parent=None) -> None:
+        super().__init__(parent)
+        self.file_path = file_path
+        self.num_bars = max(100, int(num_bars))
+        self._cancel_event = threading.Event()
+        self._lock = threading.Lock()
+        self._process: Optional[subprocess.Popen] = None
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        with self._lock:
+            proc = self._process
+        if proc is not None:
+            kill_process_tree(proc)
+
+    def run(self) -> None:
+        src = Path(self.file_path)
+        if not src.is_file():
+            self.waveform_ready.emit([], 0, False, "Файл не найден.")
+            return
+
+        ffmpeg_path = find_ffmpeg()
+        ffprobe_path = find_ffprobe()
+        if not ffmpeg_path:
+            self.waveform_ready.emit([], 0, False, "Не найден FFmpeg в папке bin/.")
+            return
+
+        duration_sec, has_audio = probe_media_info(src, ffprobe_path)
+        if not has_audio:
+            self.waveform_ready.emit([], 0, False, "В выбранном файле нет аудиодорожки.")
+            return
+
+        duration_ms = int(round((duration_sec or 0.0) * 1000))
+        if self._cancel_event.is_set():
+            return
+
+        # Choose sample rate inversely proportional to duration to stay super fast even on long files
+        sample_rate = 4000
+        if duration_sec and duration_sec > 1800:  # > 30 min
+            sample_rate = 1000
+        elif duration_sec and duration_sec > 600:  # > 10 min
+            sample_rate = 2000
+
+        cmd = [
+            str(ffmpeg_path),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(src),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            str(sample_rate),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                creationflags=get_subprocess_flags(),
+            )
+        except Exception as exc:
+            self.waveform_ready.emit([], duration_ms, True, f"Не удалось построить волну: {exc}")
+            return
+
+        with self._lock:
+            self._process = proc
+
+        # Stream PCM chunks and aggregate into buckets without holding huge buffers in RAM
+        expected_samples = max(self.num_bars, int((duration_sec or 1.0) * sample_rate))
+        # Use dynamic bucket list if duration was unknown
+        raw_peaks: list[int] = []
+        chunk_samples = max(1, expected_samples // self.num_bars)
+        chunk_bytes = chunk_samples * 2
+        remainder = b""
+        total_samples = 0
+
+        try:
+            assert proc.stdout is not None
+            while not self._cancel_event.is_set():
+                data = proc.stdout.read(max(4096, chunk_bytes))
+                if not data:
+                    break
+                buf = remainder + data
+                usable = (len(buf) // 2) * 2
+                remainder = buf[usable:]
+                if usable == 0:
+                    continue
+
+                samples = array.array("h")
+                samples.frombytes(buf[:usable])
+                n = len(samples)
+                total_samples += n
+
+                pos = 0
+                while pos < n:
+                    seg = samples[pos : pos + chunk_samples]
+                    if seg:
+                        peak = max(abs(min(seg)), abs(max(seg)))
+                        raw_peaks.append(peak)
+                    pos += chunk_samples
+        except Exception:
+            pass
+
+        proc.wait()
+        with self._lock:
+            self._process = None
+
+        if self._cancel_event.is_set():
+            return
+
+        if duration_ms <= 0 and total_samples > 0:
+            duration_ms = int(round((total_samples / sample_rate) * 1000))
+
+        if not raw_peaks:
+            self.waveform_ready.emit([], duration_ms, True, "")
+            return
+
+        # Resample raw_peaks down/up to exact self.num_bars
+        m = len(raw_peaks)
+        target = self.num_bars
+        if m > target:
+            bars: list[float] = []
+            step = m / target
+            for i in range(target):
+                lo = int(i * step)
+                hi = max(lo + 1, int((i + 1) * step))
+                bars.append(float(max(raw_peaks[lo:hi])))
+        else:
+            bars = [float(v) for v in raw_peaks]
+
+        max_peak = max(bars) if bars else 1.0
+        if max_peak <= 0:
+            norm = [0.05 for _ in bars]
+        else:
+            norm = [max(0.03, min(1.0, v / max_peak)) for v in bars]
+
+        self.waveform_ready.emit(norm, duration_ms, True, "")
+
+
+class AudioTrimWorker(QThread):
+    """Trim a selected segment [start_ms, end_ms] from audio/video and save as MP3 via FFmpeg."""
+
+    progress_updated = Signal(int, str)  # percent, status_text
+    log_line = Signal(str)
+    finished_trim = Signal(bool, str, str, bool)  # success, message, output_path, cancelled
+
+    def __init__(
+        self,
+        src_path: str,
+        start_ms: int,
+        end_ms: int,
+        bitrate: int,
+        output_dir: str,
+        output_name: str,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.src_path = src_path
+        self.start_ms = max(0, int(start_ms))
+        self.end_ms = max(0, int(end_ms))
+        self.bitrate = bitrate
+        self.output_dir = output_dir
+        self.output_name = output_name
+        self._cancel_event = threading.Event()
+        self._lock = threading.Lock()
+        self._process: Optional[subprocess.Popen] = None
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        with self._lock:
+            proc = self._process
+        if proc is not None:
+            kill_process_tree(proc)
+
+    def run(self) -> None:
+        ffmpeg_path = find_ffmpeg()
+        if not ffmpeg_path:
+            msg = "Не найден FFmpeg (bin/ffmpeg.exe). Проверьте папку bin/."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_trim.emit(False, msg, "", False)
+            return
+
+        src = Path(self.src_path)
+        if not src.is_file():
+            msg = "Исходный файл не найден."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_trim.emit(False, msg, "", False)
+            return
+
+        clip_ms = self.end_ms - self.start_ms
+        if clip_ms < 100:
+            msg = "Выбран слишком короткий фрагмент (меньше 0.1 сек). Расширьте границы."
+            self.finished_trim.emit(False, msg, "", False)
+            return
+
+        out_dir = Path(self.output_dir)
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as exc:
+            msg = f"Не удалось создать папку сохранения: {exc}"
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_trim.emit(False, msg, "", False)
+            return
+
+        raw_name = self.output_name.strip()
+        if raw_name.lower().endswith(".mp3"):
+            raw_name = raw_name[:-4]
+        default_stem = f"{src.stem}_{format_time_for_filename(self.start_ms)}_{format_time_for_filename(self.end_ms)}"
+        clean_stem = sanitize_filename(raw_name, fallback=default_stem)
+        out_path = make_unique_path(out_dir / f"{clean_stem}.mp3")
+
+        start_sec = self.start_ms / 1000.0
+        clip_sec = clip_ms / 1000.0
+
+        # Hybrid seek: fast coarse seek before -i, sample-accurate fine seek after -i
+        cmd = [str(ffmpeg_path), "-y", "-hide_banner", "-loglevel", "error"]
+        if start_sec > 5.0:
+            coarse = start_sec - 2.0
+            cmd.extend(["-ss", f"{coarse:.3f}", "-i", str(src), "-ss", "2.000"])
+        else:
+            cmd.extend(["-i", str(src), "-ss", f"{start_sec:.3f}"])
+
+        cmd.extend(
+            [
+                "-t",
+                f"{clip_sec:.3f}",
+                "-vn",
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                f"{self.bitrate}k",
+                "-id3v2_version",
+                "3",
+                "-progress",
+                "pipe:1",
+                "-nostats",
+                str(out_path),
+            ]
+        )
+
+        self.log_line.emit(f"$ {' '.join(cmd)}")
+        self.progress_updated.emit(0, "Вырезаем и сохраняем фрагмент...")
+
+        stderr_lines: list[str] = []
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=get_subprocess_flags(),
+                bufsize=1,
+            )
+        except Exception as exc:
+            msg = f"Не удалось запустить FFmpeg: {exc}"
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_trim.emit(False, msg, "", False)
+            return
+
+        with self._lock:
+            self._process = proc
+
+        def _read_stderr(pipe) -> None:
+            try:
+                for line in pipe:
+                    cleaned = line.rstrip()
+                    if cleaned:
+                        stderr_lines.append(cleaned)
+            except Exception:
+                pass
+
+        err_thread = threading.Thread(target=_read_stderr, args=(proc.stderr,), daemon=True)
+        err_thread.start()
+
+        last_pct = -1
+        if proc.stdout is not None:
+            for raw_line in proc.stdout:
+                if self._cancel_event.is_set():
+                    kill_process_tree(proc)
+                    break
+                line = raw_line.strip()
+                if not line or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                current_sec: Optional[float] = None
+                if key == "out_time_us":
+                    try:
+                        us = int(val)
+                        if us >= 0:
+                            current_sec = us / 1_000_000.0
+                    except ValueError:
+                        pass
+                elif key == "out_time" and val != "N/A":
+                    current_sec = parse_ffmpeg_time_to_seconds(val)
+
+                if current_sec is not None and clip_sec > 0:
+                    pct = max(0, min(99, int((current_sec / clip_sec) * 100)))
+                    if pct != last_pct:
+                        last_pct = pct
+                        self.progress_updated.emit(pct, f"Сохранение фрагмента… {pct}%")
+
+        proc.wait()
+        err_thread.join(timeout=2)
+        with self._lock:
+            self._process = None
+
+        if self._cancel_event.is_set():
+            try:
+                if out_path.is_file():
+                    out_path.unlink()
+            except Exception:
+                pass
+            self.log_line.emit("[ОТМЕНА] Сохранение фрагмента прервано.")
+            self.finished_trim.emit(False, "Сохранение фрагмента отменено.", "", True)
+            return
+
+        if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0:
+            self.progress_updated.emit(100, "Готово")
+            self.log_line.emit(f"[ГОТОВО] {out_path}")
+            self.finished_trim.emit(
+                True,
+                f"Фрагмент сохранён: {out_path.name} ({format_time_ms(clip_ms)})",
+                str(out_path),
+                False,
+            )
+        else:
+            try:
+                if out_path.is_file():
+                    out_path.unlink()
+            except Exception:
+                pass
+            raw_err = "\n".join(stderr_lines)
+            for eline in stderr_lines:
+                self.log_line.emit(f"[FFmpeg] {eline}")
+            human_err = translate_ffmpeg_error(raw_err, proc.returncode or 1)
+            self.finished_trim.emit(False, human_err, "", False)
