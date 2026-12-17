@@ -211,6 +211,9 @@ def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> b
 
 @dataclass
 class AppSettings:
+    # UI Theme ("legato" or "legato-dark")
+    ui_theme: str = "legato"
+
     # Tab 1: Video -> MP3
     mp3_bitrate: int = 192
     mp3_use_source_dir: bool = True
@@ -231,6 +234,8 @@ class AppSettings:
     trim_volume: int = 85
 
     def normalized(self) -> "AppSettings":
+        if self.ui_theme not in ("legato", "legato-dark"):
+            self.ui_theme = "legato"
         if self.mp3_bitrate not in BITRATE_OPTIONS:
             self.mp3_bitrate = 192
         if self.yt_audio_bitrate not in BITRATE_OPTIONS:

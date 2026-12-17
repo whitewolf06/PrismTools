@@ -1,4 +1,4 @@
-"""Application entry point."""
+"""Application entry point (Legato UI themed build)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import sys
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from app.config import APP_NAME, get_assets_dir
+from app.config import APP_NAME, get_assets_dir, load_settings
 from app.main_window import MainWindow
-from app.styles import get_app_stylesheet
+from app.styles import get_app_stylesheet, load_legato_fonts
 
 
 def _set_windows_app_id() -> None:
@@ -29,7 +29,10 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
-    app.setStyleSheet(get_app_stylesheet())
+    load_legato_fonts()
+
+    settings = load_settings()
+    app.setStyleSheet(get_app_stylesheet(settings.ui_theme))
 
     icon_path = get_assets_dir() / "icon.ico"
     if icon_path.is_file():

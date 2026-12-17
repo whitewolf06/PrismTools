@@ -35,7 +35,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .styles import TechnicalLogSection, make_card
+from .styles import TechnicalLogSection, get_theme, make_card
 from .workers import AudioExtractWorker
 
 
@@ -132,10 +132,12 @@ class VideoToMp3Tab(QWidget):
         self.setAcceptDrops(True)
 
         self._files: list[str] = []
+        self._row_states: list[str] = []  # "idle" | "running" | "done" | "error" | "cancelled"
         self._worker: Optional[AudioExtractWorker] = None
         self._last_result_file: str = ""
         self._last_result_dir: str = ""
         self._loading = False
+        self._theme = get_theme(settings.ui_theme)
 
         self._build_ui()
         self._load_from_settings()
@@ -168,7 +170,7 @@ class VideoToMp3Tab(QWidget):
         root.addLayout(list_header)
 
         self.file_table = QTableWidget(0, 3)
-        self.file_table.setHorizontalHeaderLabels(["Файл", "Статус", ""])
+        self.file_table.setHorizontalHeaderLabels(["ФАЙЛ", "СТАТУС", ""])
         self.file_table.verticalHeader().setVisible(False)
         self.file_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.file_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -247,14 +249,22 @@ class VideoToMp3Tab(QWidget):
         prog_layout.setContentsMargins(14, 10, 14, 12)
         prog_layout.setSpacing(8)
 
+        status_row = QHBoxLayout()
+        status_row.setSpacing(10)
         self.status_label = QLabel("Добавьте один или несколько видеофайлов для конвертации.")
         self.status_label.setObjectName("BannerNormal")
         self.status_label.setWordWrap(True)
-        prog_layout.addWidget(self.status_label)
+        status_row.addWidget(self.status_label, stretch=1)
+
+        self.percent_label = QLabel("0%")
+        self.percent_label.setObjectName("PercentLabel")
+        status_row.addWidget(self.percent_label)
+        prog_layout.addLayout(status_row)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
         prog_layout.addWidget(self.progress_bar)
 
         root.addWidget(prog_card)
@@ -278,6 +288,7 @@ class VideoToMp3Tab(QWidget):
         actions.addStretch()
 
         self.trim_result_btn = QPushButton("Нарезать…")
+        self.trim_result_btn.setObjectName("SoftButton")
         self.trim_result_btn.setToolTip("Открыть готовый MP3 во вкладке «Нарезка аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
@@ -401,18 +412,37 @@ class VideoToMp3Tab(QWidget):
                 continue
             existing.add(norm.lower())
             self._files.append(norm)
+            self._row_states.append("idle")
             self._append_table_row(norm)
             added += 1
 
         self.count_label.setText(f"Список файлов ({len(self._files)})")
         if added > 0:
             self.progress_bar.setValue(0)
+            self.percent_label.setText("0%")
             self._set_banner(
                 f"Готово к конвертации файлов: {len(self._files)}. Нажмите «Конвертировать в MP3».",
                 "normal",
             )
         self._update_controls_state()
         return added
+
+    def _status_color(self, state: str) -> QColor:
+        mapping = {
+            "idle": self._theme["text_2"],
+            "running": self._theme["accent"],
+            "done": self._theme["ok_text"],
+            "cancelled": self._theme["warn_text"],
+            "error": self._theme["err_text"],
+        }
+        return QColor(mapping.get(state, self._theme["text_2"]))
+
+    def apply_theme(self, theme_name: str) -> None:
+        self._theme = get_theme(theme_name)
+        for row, state in enumerate(self._row_states):
+            item = self.file_table.item(row, 1)
+            if item is not None:
+                item.setForeground(self._status_color(state))
 
     def _append_table_row(self, file_path: str) -> None:
         row = self.file_table.rowCount()
@@ -424,7 +454,7 @@ class VideoToMp3Tab(QWidget):
         self.file_table.setItem(row, 0, name_item)
 
         status_item = QTableWidgetItem("Ожидает")
-        status_item.setForeground(QColor("#64748B"))
+        status_item.setForeground(self._status_color("idle"))
         self.file_table.setItem(row, 1, status_item)
 
         rm_btn = QPushButton("✕")
@@ -433,7 +463,7 @@ class VideoToMp3Tab(QWidget):
         rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         rm_btn.clicked.connect(lambda _checked=False, path=file_path: self._remove_file_by_path(path))
         self.file_table.setCellWidget(row, 2, rm_btn)
-        self.file_table.setRowHeight(row, 34)
+        self.file_table.setRowHeight(row, 38)
 
     def _remove_file_by_path(self, file_path: str) -> None:
         if self.is_busy():
@@ -441,6 +471,8 @@ class VideoToMp3Tab(QWidget):
         if file_path in self._files:
             idx = self._files.index(file_path)
             self._files.pop(idx)
+            if idx < len(self._row_states):
+                self._row_states.pop(idx)
             self.file_table.removeRow(idx)
             self.count_label.setText(f"Список файлов ({len(self._files)})")
             self._update_controls_state()
@@ -449,9 +481,11 @@ class VideoToMp3Tab(QWidget):
         if self.is_busy():
             return
         self._files.clear()
+        self._row_states.clear()
         self.file_table.setRowCount(0)
         self.count_label.setText("Список файлов (0)")
         self.progress_bar.setValue(0)
+        self.percent_label.setText("0%")
         self._set_banner("Добавьте один или несколько видеофайлов для конвертации.", "normal")
         self._update_controls_state()
 
@@ -478,16 +512,19 @@ class VideoToMp3Tab(QWidget):
 
         # Reset row statuses
         for row in range(self.file_table.rowCount()):
+            if row < len(self._row_states):
+                self._row_states[row] = "idle"
             item = self.file_table.item(row, 1)
             if item:
                 item.setText("Ожидает")
-                item.setForeground(QColor("#64748B"))
+                item.setForeground(self._status_color("idle"))
                 item.setToolTip("")
 
         self._last_result_file = ""
         self._last_result_dir = ""
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.percent_label.setText("0%")
         self.tech_log.clear()
         self._set_banner("Подготовка к конвертации...", "normal")
 
@@ -511,38 +548,46 @@ class VideoToMp3Tab(QWidget):
         self._worker.start()
 
     def _on_file_started(self, row: int, _filename: str) -> None:
+        if row < len(self._row_states):
+            self._row_states[row] = "running"
         item = self.file_table.item(row, 1)
         if item:
             item.setText("Конвертация… 0%")
-            item.setForeground(QColor("#1D4ED8"))
+            item.setForeground(self._status_color("running"))
         self.file_table.scrollToItem(self.file_table.item(row, 0))
 
     def _on_file_progress(self, row: int, percent: int) -> None:
+        if row < len(self._row_states):
+            self._row_states[row] = "running"
         item = self.file_table.item(row, 1)
         if item:
             item.setText(f"Конвертация… {percent}%")
-            item.setForeground(QColor("#1D4ED8"))
+            item.setForeground(self._status_color("running"))
 
     def _on_file_finished(self, row: int, state: str, message: str, output_path: str) -> None:
+        if row < len(self._row_states):
+            self._row_states[row] = state
         item = self.file_table.item(row, 1)
         if not item:
             return
         if state == "done":
             item.setText("Готово ✓")
-            item.setForeground(QColor("#15803D"))
+            item.setForeground(self._status_color("done"))
             item.setToolTip(f"Сохранено: {output_path}")
         elif state == "cancelled":
             item.setText("Отменено")
-            item.setForeground(QColor("#B45309"))
+            item.setForeground(self._status_color("cancelled"))
             item.setToolTip("")
         else:
             short = message if len(message) <= 34 else message[:31] + "..."
             item.setText(f"Ошибка: {short}")
-            item.setForeground(QColor("#B91C1C"))
+            item.setForeground(self._status_color("error"))
             item.setToolTip(message)
 
     def _on_overall_progress(self, percent: int, status_text: str) -> None:
-        self.progress_bar.setValue(max(0, min(100, percent)))
+        clamped = max(0, min(100, percent))
+        self.progress_bar.setValue(clamped)
+        self.percent_label.setText(f"{clamped}%")
         self._set_banner(status_text, "normal")
 
     def _on_batch_finished(
@@ -566,6 +611,7 @@ class VideoToMp3Tab(QWidget):
                 self._set_banner("Конвертация отменена пользователем.", "warning")
         elif err_count == 0 and ok_count > 0:
             self.progress_bar.setValue(100)
+            self.percent_label.setText("100%")
             if ok_count == 1 and last_file:
                 self._set_banner(
                     f"Готово! MP3 сохранён: {Path(last_file).name}",

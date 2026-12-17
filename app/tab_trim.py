@@ -48,7 +48,13 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .styles import TechnicalLogSection, make_card
+from .styles import (
+    TechnicalLogSection,
+    get_theme,
+    load_legato_fonts,
+    make_card,
+    make_divider,
+)
 from .workers import (
     AudioTrimWorker,
     WaveformWorker,
@@ -70,12 +76,13 @@ class AudioTimelineWidget(QWidget):
     _SIDE_PAD = 12
     _HANDLE_HIT_PX = 12
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, theme_name: str = "legato", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setMinimumHeight(112)
         self.setMaximumHeight(124)
         self.setMouseTracking(True)
 
+        self._theme = get_theme(theme_name)
         self._peaks: list[float] = []
         self._duration_ms: int = 0
         self._start_ms: int = 0
@@ -83,6 +90,10 @@ class AudioTimelineWidget(QWidget):
         self._pos_ms: int = 0
         self._loading_waveform: bool = False
         self._drag_mode: Optional[str] = None  # "start" | "end" | "seek"
+
+    def set_theme(self, theme_name: str) -> None:
+        self._theme = get_theme(theme_name)
+        self.update()
 
     def set_loading(self, loading: bool) -> None:
         self._loading_waveform = loading
@@ -224,19 +235,20 @@ class AudioTimelineWidget(QWidget):
     def paintEvent(self, _event: QPaintEvent) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        t = self._theme
+        font_family = load_legato_fonts()
 
         # Outer container background
         outer = QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0)
-        p.setPen(QPen(QColor("#CBD5E1"), 1.0))
-        p.setBrush(QColor("#F8FAFC"))
-        p.drawRoundedRect(outer, 9.0, 9.0)
+        p.setPen(QPen(QColor(t["border"]), 1.0))
+        p.setBrush(QColor(t["wave_outer"]))
+        p.drawRoundedRect(outer, 8.0, 8.0)
 
         rect = self._track_rect()
 
         if self._duration_ms <= 0:
-            p.setPen(QColor("#94A3B8"))
-            font = QFont("Segoe UI", 9)
-            p.setFont(font)
+            p.setPen(QColor(t["text_2"]))
+            p.setFont(QFont(font_family, 9))
             p.drawText(
                 outer,
                 Qt.AlignmentFlag.AlignCenter,
@@ -249,13 +261,13 @@ class AudioTimelineWidget(QWidget):
         self._draw_ruler(p, rect)
 
         # Inner waveform track box
-        p.setPen(QPen(QColor("#E2E8F0"), 1.0))
-        p.setBrush(QColor("#FFFFFF"))
+        p.setPen(QPen(QColor(t["border"]), 1.0))
+        p.setBrush(QColor(t["wave_bg"]))
         p.drawRoundedRect(rect, 6.0, 6.0)
 
         # Center baseline
         mid_y = rect.center().y()
-        p.setPen(QPen(QColor("#E2E8F0"), 1.0))
+        p.setPen(QPen(QColor(t["border"]), 1.0))
         p.drawLine(QPointF(rect.left() + 1, mid_y), QPointF(rect.right() - 1, mid_y))
 
         sx = self._ms_to_x(self._start_ms)
@@ -264,11 +276,11 @@ class AudioTimelineWidget(QWidget):
         # Selection background highlight
         sel_rect = QRectF(sx, rect.top() + 1, max(1.0, ex - sx), rect.height() - 2)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(37, 99, 235, 24))
+        p.setBrush(QColor(*t["wave_sel_fill"]))
         p.drawRect(sel_rect)
 
         # Dimmed outside regions
-        p.setBrush(QColor(15, 23, 42, 16))
+        p.setBrush(QColor(*t["wave_dim_fill"]))
         if sx > rect.left() + 1:
             p.drawRect(QRectF(rect.left() + 1, rect.top() + 1, sx - rect.left() - 1, rect.height() - 2))
         if ex < rect.right() - 1:
@@ -281,8 +293,8 @@ class AudioTimelineWidget(QWidget):
             bar_w = max(1.2, bar_step * 0.72)
             max_half_h = (rect.height() - 14.0) / 2.0
 
-            active_brush = QBrush(QColor("#2563EB"))
-            muted_brush = QBrush(QColor("#94A3B8"))
+            active_brush = QBrush(QColor(t["wave_active"]))
+            muted_brush = QBrush(QColor(t["wave_muted"]))
             p.setPen(Qt.PenStyle.NoPen)
 
             for i, amp in enumerate(self._peaks):
@@ -295,22 +307,24 @@ class AudioTimelineWidget(QWidget):
                     bar_w / 2.0,
                 )
         elif self._loading_waveform:
-            p.setPen(QColor("#64748B"))
-            p.setFont(QFont("Segoe UI", 9))
+            p.setPen(QColor(t["text_2"]))
+            p.setFont(QFont(font_family, 9))
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Построение звуковой волны…")
 
         # Selection top/bottom accent edges
-        p.setPen(QPen(QColor("#2563EB"), 2.0))
+        p.setPen(QPen(QColor(t["accent"]), 2.0))
         p.drawLine(QPointF(sx, rect.top() + 1), QPointF(ex, rect.top() + 1))
         p.drawLine(QPointF(sx, rect.bottom() - 1), QPointF(ex, rect.bottom() - 1))
 
         # Start & End draggable handles
-        self._draw_handle(p, sx, rect, QColor("#16A34A"), is_start=True)
-        self._draw_handle(p, ex, rect, QColor("#DC2626"), is_start=False)
+        grip_color = QColor(t["on_accent"])
+        self._draw_handle(p, sx, rect, QColor(t["wave_start"]), grip_color, is_start=True)
+        self._draw_handle(p, ex, rect, QColor(t["wave_end"]), grip_color, is_start=False)
 
         # Live playhead line
         px = self._ms_to_x(self._pos_ms)
-        p.setPen(QPen(QColor("#0F172A"), 2.0))
+        playhead_col = QColor(t["wave_playhead"])
+        p.setPen(QPen(playhead_col, 2.0))
         p.drawLine(QPointF(px, rect.top() - 2), QPointF(px, rect.bottom() + 2))
 
         head = QPainterPath()
@@ -319,7 +333,7 @@ class AudioTimelineWidget(QWidget):
         head.lineTo(px, rect.top() + 1)
         head.closeSubpath()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#0F172A"))
+        p.setBrush(playhead_col)
         p.drawPath(head)
 
         p.end()
@@ -328,7 +342,6 @@ class AudioTimelineWidget(QWidget):
         total_sec = self._duration_ms / 1000.0
         if total_sec <= 0:
             return
-        # Pick a clean step so roughly 6-9 labels fit across the width
         candidates = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]
         target_ticks = max(4, int(rect.width() // 90))
         step = candidates[-1]
@@ -337,28 +350,33 @@ class AudioTimelineWidget(QWidget):
                 step = c
                 break
 
-        font = QFont("Segoe UI", 8)
+        font = QFont(load_legato_fonts(), 8)
         p.setFont(font)
-        p.setPen(QColor("#64748B"))
 
         t = 0
         while t <= total_sec:
             x = self._ms_to_x(int(t * 1000))
-            p.setPen(QPen(QColor("#CBD5E1"), 1.0))
+            p.setPen(QPen(QColor(self._theme["border"]), 1.0))
             p.drawLine(QPointF(x, rect.top() - 4), QPointF(x, rect.top()))
 
             label = format_time_ms(int(t * 1000), include_tenths=False)
-            p.setPen(QColor("#64748B"))
+            p.setPen(QColor(self._theme["text_2"]))
             tx = max(rect.left(), min(x - 18, rect.right() - 42))
             p.drawText(QRectF(tx, 3, 46, 15), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
             t += step
 
     @staticmethod
-    def _draw_handle(p: QPainter, x: float, rect: QRectF, color: QColor, is_start: bool) -> None:
+    def _draw_handle(
+        p: QPainter,
+        x: float,
+        rect: QRectF,
+        color: QColor,
+        grip_color: QColor,
+        is_start: bool,
+    ) -> None:
         p.setPen(QPen(color, 2.5))
         p.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
 
-        # Small rounded grab pill near bottom/top
         tab_w = 10.0
         tab_h = 24.0
         tab_x = x - (tab_w if is_start else 0.0)
@@ -367,8 +385,7 @@ class AudioTimelineWidget(QWidget):
         p.setBrush(color)
         p.drawRoundedRect(QRectF(tab_x, tab_y, tab_w, tab_h), 3.5, 3.5)
 
-        # Tiny grip lines inside pill
-        p.setPen(QPen(QColor("#FFFFFF"), 1.2))
+        p.setPen(QPen(grip_color, 1.3))
         gx = tab_x + tab_w / 2.0
         p.drawLine(QPointF(gx, tab_y + 6), QPointF(gx, tab_y + tab_h - 6))
 
@@ -461,7 +478,7 @@ class AudioTrimTab(QWidget):
         pc_layout.setContentsMargins(12, 10, 12, 10)
         pc_layout.setSpacing(8)
 
-        self.timeline = AudioTimelineWidget()
+        self.timeline = AudioTimelineWidget(theme_name=self.settings.ui_theme)
         self.timeline.range_changed.connect(self._on_timeline_range_changed)
         self.timeline.seek_requested.connect(self._on_timeline_seek)
         pc_layout.addWidget(self.timeline)
@@ -505,6 +522,7 @@ class AudioTrimTab(QWidget):
         play_row.addWidget(self.fwd5_btn)
 
         self.preview_clip_btn = QPushButton("▶  Прослушать фрагмент")
+        self.preview_clip_btn.setObjectName("SoftButton")
         self.preview_clip_btn.setToolTip("Воспроизвести только выделенный участок от Начала до Конца")
         self.preview_clip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.preview_clip_btn.clicked.connect(self._play_selected_fragment)
@@ -524,23 +542,16 @@ class AudioTrimTab(QWidget):
         pc_layout.addLayout(play_row)
 
         # Divider line
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("color: #E2E8F0; background-color: #E2E8F0; max-height: 1px;")
-        pc_layout.addWidget(divider)
+        pc_layout.addWidget(make_divider())
 
         # Start / End real-time marker controls
         markers_row = QHBoxLayout()
         markers_row.setSpacing(8)
 
         self.mark_start_btn = QPushButton("[ Начало здесь")
+        self.mark_start_btn.setObjectName("SuccessButton")
         self.mark_start_btn.setToolTip("Поставить начало фрагмента на текущую позицию прослушивания")
         self.mark_start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.mark_start_btn.setStyleSheet(
-            "QPushButton { color: #15803D; border-color: #86EFAC; background-color: #F0FDF4; font-weight: 600; }"
-            "QPushButton:hover { background-color: #DCFCE7; }"
-            "QPushButton:disabled { color: #94A3B8; border-color: #E2E8F0; background-color: #F1F5F9; }"
-        )
         self.mark_start_btn.clicked.connect(self._mark_start_here)
         markers_row.addWidget(self.mark_start_btn)
 
@@ -568,13 +579,9 @@ class AudioTrimTab(QWidget):
         markers_row.addSpacing(8)
 
         self.mark_end_btn = QPushButton("Конец здесь ]")
+        self.mark_end_btn.setObjectName("DangerButton")
         self.mark_end_btn.setToolTip("Поставить конец фрагмента на текущую позицию прослушивания")
         self.mark_end_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.mark_end_btn.setStyleSheet(
-            "QPushButton { color: #B91C1C; border-color: #FCA5A5; background-color: #FEF2F2; font-weight: 600; }"
-            "QPushButton:hover { background-color: #FEE2E2; }"
-            "QPushButton:disabled { color: #94A3B8; border-color: #E2E8F0; background-color: #F1F5F9; }"
-        )
         self.mark_end_btn.clicked.connect(self._mark_end_here)
         markers_row.addWidget(self.mark_end_btn)
 
@@ -691,14 +698,22 @@ class AudioTrimTab(QWidget):
         pr_layout.setContentsMargins(12, 8, 12, 10)
         pr_layout.setSpacing(6)
 
+        st_row = QHBoxLayout()
+        st_row.setSpacing(10)
         self.status_label = QLabel("Откройте аудио- или видеофайл, выберите нужный участок и сохраните фрагмент.")
         self.status_label.setObjectName("BannerNormal")
         self.status_label.setWordWrap(True)
-        pr_layout.addWidget(self.status_label)
+        st_row.addWidget(self.status_label, stretch=1)
+
+        self.percent_label = QLabel("0%")
+        self.percent_label.setObjectName("PercentLabel")
+        st_row.addWidget(self.percent_label)
+        pr_layout.addLayout(st_row)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
         pr_layout.addWidget(self.progress_bar)
         root.addWidget(prog_card)
 
@@ -861,6 +876,7 @@ class AudioTrimTab(QWidget):
         self.file_hint_label.setText(str(p.parent))
         self.open_file_btn.setText("Другой файл...")
         self.progress_bar.setValue(0)
+        self.percent_label.setText("0%")
         self.timeline.clear_media()
         self.timeline.set_loading(True)
         self._set_banner("Загрузка файла и построение звуковой волны...", "normal")
@@ -1140,17 +1156,24 @@ class AudioTrimTab(QWidget):
         self._update_controls_state()
         self._trim_worker.start()
 
+    def apply_theme(self, theme_name: str) -> None:
+        self.timeline.set_theme(theme_name)
+
     def _on_trim_progress(self, percent: int, status_text: str) -> None:
-        self.progress_bar.setValue(max(0, min(100, percent)))
+        clamped = max(0, min(100, percent))
+        self.progress_bar.setValue(clamped)
+        self.percent_label.setText(f"{clamped}%")
         self._set_banner(status_text, "normal")
 
     def _on_trim_finished(self, success: bool, message: str, output_path: str, cancelled: bool) -> None:
         if cancelled:
             self.progress_bar.setValue(0)
+            self.percent_label.setText("0%")
             self._set_banner(message, "warning")
         elif success:
             self._last_saved_file = output_path
             self.progress_bar.setValue(100)
+            self.percent_label.setText("100%")
             self._set_banner(
                 f"{message} — можно сразу выделить и вырезать следующий кусочек.",
                 "success",
@@ -1158,6 +1181,7 @@ class AudioTrimTab(QWidget):
             # Reset custom name flag only if name was auto-generated so next cut gets updated timestamps
         else:
             self.progress_bar.setValue(0)
+            self.percent_label.setText("0%")
             self._set_banner(message, "error")
 
     def _on_trim_thread_done(self) -> None:

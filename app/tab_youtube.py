@@ -8,7 +8,6 @@ from typing import Optional
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QApplication,
-    QButtonGroup,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -18,7 +17,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QProgressBar,
     QPushButton,
-    QRadioButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -34,7 +32,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .styles import CollapsibleSection, TechnicalLogSection, make_card
+from .styles import CollapsibleSection, SegmentedControl, TechnicalLogSection, make_card
 from .workers import YouTubeDownloadWorker, YtDlpUpdateWorker, get_yt_dlp_version
 
 
@@ -100,6 +98,7 @@ class YouTubeTab(QWidget):
         url_row.addWidget(self.url_edit, stretch=1)
 
         self.paste_btn = QPushButton("Вставить")
+        self.paste_btn.setObjectName("SoftButton")
         self.paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.paste_btn.clicked.connect(self._paste_from_clipboard)
         url_row.addWidget(self.paste_btn)
@@ -114,19 +113,16 @@ class YouTubeTab(QWidget):
         oc_layout.setSpacing(10)
 
         mode_row = QHBoxLayout()
-        mode_row.setSpacing(18)
+        mode_row.setSpacing(12)
         mode_label = QLabel("Режим:")
         mode_label.setObjectName("SectionTitle")
         mode_row.addWidget(mode_label)
 
-        self.mode_group = QButtonGroup(self)
-        self.video_radio = QRadioButton("Видео (MP4)")
-        self.audio_radio = QRadioButton("Только аудио (MP3)")
-        self.mode_group.addButton(self.video_radio)
-        self.mode_group.addButton(self.audio_radio)
-        self.video_radio.toggled.connect(self._on_mode_toggled)
-        mode_row.addWidget(self.video_radio)
-        mode_row.addWidget(self.audio_radio)
+        self.mode_segmented = SegmentedControl(
+            [("video", "Видео (MP4)"), ("audio", "Только аудио (MP3)")]
+        )
+        self.mode_segmented.changed.connect(self._on_mode_changed)
+        mode_row.addWidget(self.mode_segmented)
         mode_row.addStretch()
         oc_layout.addLayout(mode_row)
 
@@ -238,14 +234,22 @@ class YouTubeTab(QWidget):
         st_layout.setContentsMargins(14, 12, 14, 12)
         st_layout.setSpacing(8)
 
+        title_row = QHBoxLayout()
+        title_row.setSpacing(10)
         self.video_title_label = QLabel("Название ролика: —")
         self.video_title_label.setObjectName("VideoTitle")
         self.video_title_label.setWordWrap(True)
-        st_layout.addWidget(self.video_title_label)
+        title_row.addWidget(self.video_title_label, stretch=1)
+
+        self.percent_label = QLabel("0%")
+        self.percent_label.setObjectName("PercentLabel")
+        title_row.addWidget(self.percent_label)
+        st_layout.addLayout(title_row)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
         st_layout.addWidget(self.progress_bar)
 
         metrics_row = QHBoxLayout()
@@ -291,6 +295,7 @@ class YouTubeTab(QWidget):
         actions.addStretch()
 
         self.trim_result_btn = QPushButton("Нарезать…")
+        self.trim_result_btn.setObjectName("SoftButton")
         self.trim_result_btn.setToolTip("Открыть скачанный файл во вкладке «Нарезка аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
@@ -312,10 +317,10 @@ class YouTubeTab(QWidget):
     def _load_from_settings(self) -> None:
         self._loading = True
         try:
-            if self.settings.yt_mode == "audio":
-                self.audio_radio.setChecked(True)
-            else:
-                self.video_radio.setChecked(True)
+            self.mode_segmented.set_value(
+                "audio" if self.settings.yt_mode == "audio" else "video",
+                emit=False,
+            )
 
             q_idx = self.quality_combo.findData(self.settings.yt_quality)
             if q_idx >= 0:
@@ -339,7 +344,7 @@ class YouTubeTab(QWidget):
     def _save_current_settings(self) -> None:
         if self._loading:
             return
-        self.settings.yt_mode = "audio" if self.audio_radio.isChecked() else "video"
+        self.settings.yt_mode = self.mode_segmented.value()
         self.settings.yt_quality = str(self.quality_combo.currentData())
         self.settings.yt_audio_bitrate = int(self.bitrate_combo.currentData())
         self.settings.yt_output_dir = self.output_dir_edit.text().strip()
@@ -347,16 +352,19 @@ class YouTubeTab(QWidget):
         self.settings.yt_cookies_browser = str(self.cookies_combo.currentData())
         save_settings(self.settings)
 
-    def _on_mode_toggled(self) -> None:
+    def _on_mode_changed(self, _mode: str) -> None:
         self._sync_mode_visibility()
         self._save_current_settings()
 
     def _sync_mode_visibility(self) -> None:
-        is_video = self.video_radio.isChecked()
+        is_video = self.mode_segmented.value() == "video"
         self.quality_label.setVisible(is_video)
         self.quality_combo.setVisible(is_video)
         self.bitrate_label.setVisible(not is_video)
         self.bitrate_combo.setVisible(not is_video)
+
+    def apply_theme(self, _theme_name: str) -> None:
+        pass
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -427,9 +435,10 @@ class YouTubeTab(QWidget):
         self.speed_label.setText("Скорость: —")
         self.detail_label.setText("")
         self.progress_bar.setRange(0, 0)
+        self.percent_label.setText("…")
         self._set_banner("Подключаемся к YouTube...", "normal")
 
-        mode = "audio" if self.audio_radio.isChecked() else "video"
+        mode = self.mode_segmented.value()
         quality = str(self.quality_combo.currentData())
         bitrate = int(self.bitrate_combo.currentData())
         proxy = self.proxy_edit.text().strip()
@@ -464,10 +473,13 @@ class YouTubeTab(QWidget):
     def _on_progress_updated(self, percent: int, speed_text: str, detail_text: str) -> None:
         if percent < 0:
             self.progress_bar.setRange(0, 0)
+            self.percent_label.setText("…")
         else:
             if self.progress_bar.maximum() == 0:
                 self.progress_bar.setRange(0, 100)
-            self.progress_bar.setValue(max(0, min(100, percent)))
+            clamped = max(0, min(100, percent))
+            self.progress_bar.setValue(clamped)
+            self.percent_label.setText(f"{clamped}%")
 
         self.speed_label.setText(f"Скорость: {speed_text}" if speed_text else "Скорость: —")
         self.detail_label.setText(detail_text)
@@ -478,17 +490,20 @@ class YouTubeTab(QWidget):
 
         if cancelled:
             self.progress_bar.setValue(0)
+            self.percent_label.setText("0%")
             self.stage_label.setText("Статус: отменено")
             self.detail_label.setText("")
             self._set_banner("Загрузка отменена пользователем.", "warning")
         elif success:
             self._last_downloaded_file = file_path
             self.progress_bar.setValue(100)
+            self.percent_label.setText("100%")
             self.stage_label.setText("Статус: готово")
             self.detail_label.setText("")
             self._set_banner(message, "success")
         else:
             self.progress_bar.setValue(0)
+            self.percent_label.setText("0%")
             self.stage_label.setText("Статус: ошибка")
             self.detail_label.setText("")
             self._set_banner(message, "error")
@@ -504,6 +519,7 @@ class YouTubeTab(QWidget):
         self._save_current_settings()
         self.tech_log.clear()
         self.progress_bar.setRange(0, 0)
+        self.percent_label.setText("…")
         self.stage_label.setText("Статус: обновление yt-dlp...")
         self.speed_label.setText("Скорость: —")
         self.detail_label.setText("")
@@ -520,6 +536,7 @@ class YouTubeTab(QWidget):
     def _on_yt_dlp_updated(self, success: bool, message: str, new_version: str) -> None:
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(100 if success else 0)
+        self.percent_label.setText("100%" if success else "0%")
         if new_version:
             self.yt_dlp_version_label.setText(f"Версия yt-dlp: {new_version}")
         self.stage_label.setText("Статус: обновление завершено" if success else "Статус: ошибка обновления")
@@ -569,8 +586,7 @@ class YouTubeTab(QWidget):
 
         self.url_edit.setEnabled(not busy)
         self.paste_btn.setEnabled(not busy)
-        self.video_radio.setEnabled(not busy)
-        self.audio_radio.setEnabled(not busy)
+        self.mode_segmented.setEnabled(not busy)
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)
         self.browse_dir_btn.setEnabled(not busy)
