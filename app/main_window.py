@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QMouseEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -32,6 +32,7 @@ from .config import (
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
+from .icons import SkeuoIconLabel, get_icon
 from .media_library import MediaLibraryService
 from .styles import (
     WhiteKitBrandMark,
@@ -64,17 +65,20 @@ class _ClickableStatusPill(QFrame):
         self.setToolTip("Открыть мини-панель трея (быстрые скриншоты и подсказки горячих клавиш)")
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setContentsMargins(9, 7, 10, 7)
         lay.setSpacing(8)
 
-        self.dot = QLabel("●")
-        self.dot.setStyleSheet("font-size: 9px; background: transparent;")
-        lay.addWidget(self.dot)
+        self.icon_lbl = SkeuoIconLabel("tray", 22)
+        lay.addWidget(self.icon_lbl)
 
         self.label = QLabel("Мини-трей")
         self.label.setObjectName("SectionTitle")
         self.label.setStyleSheet("font-size: 12.5px; background: transparent;")
         lay.addWidget(self.label, stretch=1)
+
+        self.dot = QLabel("●")
+        self.dot.setStyleSheet("font-size: 8px; background: transparent;")
+        lay.addWidget(self.dot)
 
         arrow = QLabel("↗")
         arrow.setObjectName("MutedLabel")
@@ -146,12 +150,20 @@ class MainWindow(QMainWindow):
         }
         self._nav_buttons: dict[str, QPushButton] = {}
         self._nav_base_labels: dict[str, str] = {
-            "overview": "⌂   Обзор",
-            "shots": "✂   Скриншоты",
-            "yt": "▶   YouTube",
-            "mp3": "♫   Видео → MP3",
-            "trim": "〰  Нарезка аудио",
-            "settings": "⚙   Настройки",
+            "overview": " Обзор",
+            "shots": " Скриншоты",
+            "yt": " YouTube",
+            "mp3": " Видео → MP3",
+            "trim": " Нарезка аудио",
+            "settings": " Настройки",
+        }
+        self._nav_icons: dict[str, str] = {
+            "overview": "overview",
+            "shots": "shots",
+            "yt": "youtube",
+            "mp3": "mp3",
+            "trim": "trim",
+            "settings": "settings",
         }
 
         # Floating ShiftApp-style Mini Tray Popover (no CPU/RAM)
@@ -196,11 +208,7 @@ class MainWindow(QMainWindow):
         brand_row = QHBoxLayout()
         brand_row.setContentsMargins(4, 2, 4, 10)
         brand_row.setSpacing(9)
-        self.brand_mark = WhiteKitBrandMark(
-            size=26,
-            theme_name=self.settings.ui_theme,
-            accent_name=self.settings.ui_accent,
-        )
+        self.brand_mark = SkeuoIconLabel("brand", 30)
         brand_row.addWidget(self.brand_mark)
 
         brand_name = QLabel(APP_NAME)
@@ -231,8 +239,10 @@ class MainWindow(QMainWindow):
         # Footer nav
         sb.addWidget(self._make_nav_button("settings"))
 
-        self.to_tray_btn = QPushButton("◱   В трей")
+        self.to_tray_btn = QPushButton(" В трей")
         self.to_tray_btn.setObjectName("NavItem")
+        self.to_tray_btn.setIcon(get_icon("tray", 22))
+        self.to_tray_btn.setIconSize(QSize(22, 22))
         self.to_tray_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.to_tray_btn.setToolTip("Свернуть окно в системный трей")
         self.to_tray_btn.clicked.connect(self._minimize_to_tray)
@@ -265,8 +275,10 @@ class MainWindow(QMainWindow):
 
         hl.addStretch()
 
-        self.quick_shot_btn = QPushButton("✂  Скриншот")
+        self.quick_shot_btn = QPushButton(" Скриншот")
         self.quick_shot_btn.setObjectName("SoftSmallButton")
+        self.quick_shot_btn.setIcon(get_icon("shots", 18))
+        self.quick_shot_btn.setIconSize(QSize(18, 18))
         self.quick_shot_btn.setToolTip("Быстро выделить область экрана")
         self.quick_shot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_shot_btn.clicked.connect(
@@ -274,9 +286,10 @@ class MainWindow(QMainWindow):
         )
         hl.addWidget(self.quick_shot_btn)
 
-        self.theme_toggle_btn = QPushButton("☀")
+        self.theme_toggle_btn = QPushButton()
         self.theme_toggle_btn.setObjectName("IconButton")
-        self.theme_toggle_btn.setFixedSize(32, 32)
+        self.theme_toggle_btn.setFixedSize(34, 34)
+        self.theme_toggle_btn.setIconSize(QSize(24, 24))
         self.theme_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.theme_toggle_btn.clicked.connect(self._toggle_dark_light)
         hl.addWidget(self.theme_toggle_btn)
@@ -310,6 +323,10 @@ class MainWindow(QMainWindow):
     def _make_nav_button(self, key: str) -> QPushButton:
         btn = QPushButton(self._nav_base_labels[key])
         btn.setObjectName("NavItem")
+        icon_name = self._nav_icons.get(key)
+        if icon_name:
+            btn.setIcon(get_icon(icon_name, 22))
+            btn.setIconSize(QSize(22, 22))
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setProperty("active", False)
         btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
@@ -456,13 +473,13 @@ class MainWindow(QMainWindow):
         tray.activated.connect(self._on_tray_activated)
 
         menu = QMenu()
-        self._tray_area_action = QAction("✂  Скриншот области", self)
+        self._tray_area_action = QAction(get_icon("shots", 18), "Скриншот области", self)
         self._tray_area_action.triggered.connect(
             lambda: self.screenshot_tab.trigger_capture("area", from_ui=False)
         )
         menu.addAction(self._tray_area_action)
 
-        self._tray_full_action = QAction("🖥  Скриншот всего экрана", self)
+        self._tray_full_action = QAction(get_icon("screen", 18), "Скриншот всего экрана", self)
         self._tray_full_action.triggered.connect(
             lambda: self.screenshot_tab.trigger_capture("full", from_ui=False)
         )
@@ -470,17 +487,17 @@ class MainWindow(QMainWindow):
 
         menu.addSeparator()
 
-        open_action = QAction(f"Открыть {APP_NAME}", self)
+        open_action = QAction(get_icon("brand", 18), f"Открыть {APP_NAME}", self)
         open_action.triggered.connect(self._restore_from_tray)
         menu.addAction(open_action)
 
-        settings_action = QAction("Настройки", self)
+        settings_action = QAction(get_icon("settings", 18), "Настройки", self)
         settings_action.triggered.connect(self._open_settings_from_tray)
         menu.addAction(settings_action)
 
         menu.addSeparator()
 
-        quit_action = QAction("Выход", self)
+        quit_action = QAction(get_icon("power", 18), "Выход", self)
         quit_action.triggered.connect(self.quit_application)
         menu.addAction(quit_action)
 
@@ -494,10 +511,10 @@ class MainWindow(QMainWindow):
             area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
             full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
             self._tray_area_action.setText(
-                f"✂  Скриншот области ({area_hk})" if area_hk else "✂  Скриншот области"
+                f"Скриншот области ({area_hk})" if area_hk else "Скриншот области"
             )
             self._tray_full_action.setText(
-                f"🖥  Скриншот всего экрана ({full_hk})" if full_hk else "🖥  Скриншот всего экрана"
+                f"Скриншот всего экрана ({full_hk})" if full_hk else "Скриншот всего экрана"
             )
         self._refresh_tray_popover()
 
@@ -580,7 +597,9 @@ class MainWindow(QMainWindow):
 
     def _update_theme_toggle_icon(self) -> None:
         is_dark = self.settings.ui_theme == "dark"
-        self.theme_toggle_btn.setText("☀" if is_dark else "☾")
+        self.theme_toggle_btn.setIcon(
+            get_icon("sun" if is_dark else "moon", 24, self.settings.ui_theme, self.settings.ui_accent)
+        )
         self.theme_toggle_btn.setToolTip(
             "Переключить на светлую тему" if is_dark else "Переключить на тёмную тему"
         )
@@ -602,7 +621,6 @@ class MainWindow(QMainWindow):
             app.setPalette(build_app_palette(tn, an))
             app.setStyleSheet(get_app_stylesheet(tn, an))
 
-        self.brand_mark.set_theme(tn, an)
         self._update_theme_toggle_icon()
         self._sync_status_dot()
         self.settings_page.sync_theme_controls(tn, an)

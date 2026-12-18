@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -18,7 +18,8 @@ from PySide6.QtWidgets import (
 
 from .config import APP_NAME, AppSettings
 from .hotkeys import get_hotkey_label
-from .styles import WhiteKitBrandMark, get_theme, load_legato_fonts
+from .icons import SkeuoIconLabel, get_icon
+from .styles import get_theme, load_legato_fonts
 
 
 class _PopoverActionRow(QFrame):
@@ -28,7 +29,7 @@ class _PopoverActionRow(QFrame):
 
     def __init__(
         self,
-        icon_text: str,
+        icon_name: str,
         title: str,
         trailing: str = "›",
         danger: bool = False,
@@ -40,13 +41,10 @@ class _PopoverActionRow(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setContentsMargins(9, 7, 10, 7)
         lay.setSpacing(10)
 
-        self.icon_lbl = QLabel(icon_text)
-        self.icon_lbl.setObjectName("TrayRowIconDanger" if danger else "TrayRowIcon")
-        self.icon_lbl.setFixedWidth(18)
-        self.icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.icon_lbl = SkeuoIconLabel(icon_name, 22)
         lay.addWidget(self.icon_lbl)
 
         self.title_lbl = QLabel(title)
@@ -135,7 +133,7 @@ class TrayPopoverWidget(QWidget):
         head = QHBoxLayout()
         head.setSpacing(9)
 
-        self.brand_mark = WhiteKitBrandMark(22, self._theme_name, self._accent_name)
+        self.brand_mark = SkeuoIconLabel("brand", 26)
         head.addWidget(self.brand_mark)
 
         title = QLabel(APP_NAME)
@@ -144,9 +142,11 @@ class TrayPopoverWidget(QWidget):
 
         head.addStretch()
 
-        self.settings_btn = QPushButton("⚙")
+        self.settings_btn = QPushButton()
         self.settings_btn.setObjectName("TrayIconBtn")
-        self.settings_btn.setFixedSize(26, 26)
+        self.settings_btn.setFixedSize(28, 28)
+        self.settings_btn.setIcon(get_icon("settings", 20))
+        self.settings_btn.setIconSize(QSize(20, 20))
         self.settings_btn.setToolTip("Настройки WhiteKit")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(self._on_open_settings)
@@ -168,14 +168,18 @@ class TrayPopoverWidget(QWidget):
         mb.setContentsMargins(4, 4, 4, 4)
         mb.setSpacing(4)
 
-        self.area_btn = QPushButton("✂  Область")
+        self.area_btn = QPushButton(" Область")
         self.area_btn.setObjectName("TrayModePrimary")
+        self.area_btn.setIcon(get_icon("area", 18, self._theme_name, self._accent_name))
+        self.area_btn.setIconSize(QSize(18, 18))
         self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.area_btn.clicked.connect(lambda: self._emit_capture("area"))
         mb.addWidget(self.area_btn, stretch=1)
 
-        self.full_btn = QPushButton("🖥  Экран")
+        self.full_btn = QPushButton(" Экран")
         self.full_btn.setObjectName("TrayModeSecondary")
+        self.full_btn.setIcon(get_icon("screen", 18, self._theme_name, self._accent_name))
+        self.full_btn.setIconSize(QSize(18, 18))
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self._emit_capture("full"))
         mb.addWidget(self.full_btn, stretch=1)
@@ -239,19 +243,19 @@ class TrayPopoverWidget(QWidget):
         links_v = QVBoxLayout()
         links_v.setSpacing(2)
 
-        self.open_row = _PopoverActionRow("🖥", f"Открыть {APP_NAME}", trailing="↗")
+        self.open_row = _PopoverActionRow("open_app", f"Открыть {APP_NAME}", trailing="↗")
         self.open_row.clicked.connect(self._on_open_main)
         links_v.addWidget(self.open_row)
 
-        self.edit_last_row = _PopoverActionRow("✎", "Редактировать последний скрин", trailing="›")
+        self.edit_last_row = _PopoverActionRow("edit", "Редактировать последний скрин", trailing="›")
         self.edit_last_row.clicked.connect(self._on_edit_last)
         links_v.addWidget(self.edit_last_row)
 
-        self.yt_clip_row = _PopoverActionRow("▶", "Скачать YouTube из буфера", trailing="›")
+        self.yt_clip_row = _PopoverActionRow("youtube", "Скачать YouTube из буфера", trailing="›")
         self.yt_clip_row.clicked.connect(self._on_yt_clipboard)
         links_v.addWidget(self.yt_clip_row)
 
-        self.folder_row = _PopoverActionRow("📁", "Папка скриншотов", trailing="›")
+        self.folder_row = _PopoverActionRow("folder", "Папка скриншотов", trailing="›")
         self.folder_row.clicked.connect(self._on_open_folder)
         links_v.addWidget(self.folder_row)
 
@@ -263,7 +267,7 @@ class TrayPopoverWidget(QWidget):
         div2.setFixedHeight(1)
         lay.addWidget(div2)
 
-        self.quit_row = _PopoverActionRow("⏻", f"Выйти из {APP_NAME}", trailing="", danger=True)
+        self.quit_row = _PopoverActionRow("power", f"Выйти из {APP_NAME}", trailing="", danger=True)
         self.quit_row.clicked.connect(self._on_quit)
         lay.addWidget(self.quit_row)
 
@@ -273,7 +277,11 @@ class TrayPopoverWidget(QWidget):
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self._theme_name = theme_name
         self._accent_name = accent_name
-        self.brand_mark.set_theme(theme_name, accent_name)
+        self.area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
+        self.full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
+        self.open_row.icon_lbl.refresh(theme_name, accent_name)
+        self.edit_last_row.icon_lbl.refresh(theme_name, accent_name)
+        self.quit_row.icon_lbl.refresh(theme_name, accent_name)
         t = get_theme(theme_name, accent_name)
         font = load_legato_fonts()
 

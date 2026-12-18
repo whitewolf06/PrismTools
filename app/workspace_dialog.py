@@ -25,9 +25,9 @@ from .config import (
     AppSettings,
     get_default_workspace_root,
 )
+from .icons import SkeuoIconLabel
 from .styles import (
     ToggleSwitch,
-    WhiteKitBrandMark,
     apply_windows_titlebar_theme,
     get_theme,
     make_card,
@@ -65,7 +65,7 @@ class WorkspaceSetupDialog(QDialog):
         # Header
         head = QHBoxLayout()
         head.setSpacing(11)
-        mark = WhiteKitBrandMark(30, self.settings.ui_theme, self.settings.ui_accent)
+        mark = SkeuoIconLabel("brand", 34)
         head.addWidget(mark)
 
         title_v = QVBoxLayout()
@@ -116,17 +116,18 @@ class WorkspaceSetupDialog(QDialog):
 
         self._preview_labels: dict[str, QLabel] = {}
         rows = [
-            ("shots", "✂", "Скриншоты"),
-            ("yt", "▶", "YouTube"),
-            ("mp3", "♫", "Видео → MP3"),
-            ("trim", "〰", "Нарезка аудио"),
+            ("shots", "shots", "Скриншоты"),
+            ("yt", "youtube", "YouTube"),
+            ("mp3", "mp3", "Видео → MP3"),
+            ("trim", "trim", "Нарезка аудио"),
         ]
-        for key, icon, title in rows:
+        for key, icon_name, title in rows:
             r = QHBoxLayout()
             r.setSpacing(8)
-            tag = QLabel(f"{icon}  {title}")
-            tag.setObjectName("TagNeutral")
-            tag.setFixedWidth(138)
+            r.addWidget(SkeuoIconLabel(icon_name, 22))
+            tag = QLabel(title)
+            tag.setObjectName("SectionTitle")
+            tag.setFixedWidth(116)
             r.addWidget(tag)
 
             path_lbl = QLabel("")

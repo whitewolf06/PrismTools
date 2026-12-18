@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from .config import WORKSPACE_SUBDIRS, AppSettings
 from .hotkeys import get_hotkey_label
+from .icons import SkeuoIconLabel, get_icon
 from .media_library import MediaLibraryService
 from .styles import SilkHeroBanner, get_theme, make_card, make_divider
 
@@ -42,7 +43,7 @@ class _ModuleQuickCard(QFrame):
 
     def __init__(
         self,
-        icon_text: str,
+        icon_name: str,
         title: str,
         desc: str,
         parent: Optional[QWidget] = None,
@@ -56,13 +57,10 @@ class _ModuleQuickCard(QFrame):
         lay.setSpacing(8)
 
         top = QHBoxLayout()
-        top.setSpacing(10)
+        top.setSpacing(12)
 
-        self.icon_box = QLabel(icon_text)
-        self.icon_box.setObjectName("ModuleIcon")
-        self.icon_box.setFixedSize(34, 34)
-        self.icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        top.addWidget(self.icon_box)
+        self.icon_box = SkeuoIconLabel(icon_name, 46)
+        top.addWidget(self.icon_box, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         title_v = QVBoxLayout()
         title_v.setSpacing(2)
@@ -102,12 +100,7 @@ class _ModuleQuickCard(QFrame):
         self.meta_lbl.adjustSize()
 
     def set_icon_theme(self, theme_name: str, accent_name: str) -> None:
-        t = get_theme(theme_name, accent_name)
-        self.icon_box.setStyleSheet(
-            f"QLabel {{ background-color: {t['accent_soft']}; color: {t['accent']}; "
-            f"border: 1px solid {t['accent_border']}; border-radius: 9px; "
-            f"font-size: 15px; font-weight: 700; }}"
-        )
+        self.icon_box.refresh(theme_name, accent_name)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
@@ -133,10 +126,9 @@ class _ActivityRow(QFrame):
         lay.setContentsMargins(12, 9, 12, 9)
         lay.setSpacing(10)
 
-        ic = QLabel(entry.icon)
-        ic.setFixedWidth(22)
-        ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ic.setStyleSheet("font-size: 14px; background: transparent;")
+        icon_map = {"✂": "shots", "▶": "youtube", "♫": "mp3", "〰": "trim"}
+        icon_key = icon_map.get(entry.icon, entry.icon)
+        ic = SkeuoIconLabel(icon_key, 20)
         lay.addWidget(ic)
 
         title_lbl = QLabel(entry.title)
@@ -248,14 +240,18 @@ class OverviewPage(QWidget):
         cta_row = QHBoxLayout()
         cta_row.setSpacing(8)
 
-        self.hero_area_btn = QPushButton("✂  Выделить область")
+        self.hero_area_btn = QPushButton(" Выделить область")
         self.hero_area_btn.setObjectName("PrimaryButton")
+        self.hero_area_btn.setIcon(get_icon("area", 18, self.settings.ui_theme, self.settings.ui_accent))
+        self.hero_area_btn.setIconSize(QSize(18, 18))
         self.hero_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_area_btn.clicked.connect(lambda: self.capture_requested.emit("area"))
         cta_row.addWidget(self.hero_area_btn)
 
-        self.hero_full_btn = QPushButton("🖥  Весь экран")
+        self.hero_full_btn = QPushButton(" Весь экран")
         self.hero_full_btn.setObjectName("SoftButton")
+        self.hero_full_btn.setIcon(get_icon("screen", 18, self.settings.ui_theme, self.settings.ui_accent))
+        self.hero_full_btn.setIconSize(QSize(18, 18))
         self.hero_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_full_btn.clicked.connect(lambda: self.capture_requested.emit("full"))
         cta_row.addWidget(self.hero_full_btn)
@@ -295,7 +291,7 @@ class OverviewPage(QWidget):
         grid.setVerticalSpacing(12)
 
         self.card_shots = _ModuleQuickCard(
-            "✂",
+            "shots",
             "Скриншоты и редактор",
             "Область или весь экран, мгновенный буфер, разметка и библиотека скринов.",
         )
@@ -303,7 +299,7 @@ class OverviewPage(QWidget):
         grid.addWidget(self.card_shots, 0, 0)
 
         self.card_yt = _ModuleQuickCard(
-            "▶",
+            "youtube",
             "Скачать с YouTube",
             "Видео до лучшего качества (MP4) или аудио (MP3) через встроенный yt-dlp.",
         )
@@ -311,7 +307,7 @@ class OverviewPage(QWidget):
         grid.addWidget(self.card_yt, 0, 1)
 
         self.card_mp3 = _ModuleQuickCard(
-            "♫",
+            "mp3",
             "Видео → MP3",
             "Пакетное извлечение звука из MP4, MKV, MOV, AVI и WebM перетаскиванием.",
         )
@@ -319,7 +315,7 @@ class OverviewPage(QWidget):
         grid.addWidget(self.card_mp3, 1, 0)
 
         self.card_trim = _ModuleQuickCard(
-            "〰",
+            "trim",
             "Нарезка аудио",
             "Прослушивание в реальном времени, звуковая волна и точное сохранение фрагментов.",
         )
@@ -361,6 +357,8 @@ class OverviewPage(QWidget):
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self.hero.set_theme(theme_name, accent_name)
+        self.hero_area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
+        self.hero_full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
         for card in (self.card_shots, self.card_yt, self.card_mp3, self.card_trim):
             card.set_icon_theme(theme_name, accent_name)
 
@@ -379,9 +377,9 @@ class OverviewPage(QWidget):
 
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
-        self.hero_area_btn.setText("✂  Выделить область")
+        self.hero_area_btn.setText(" Выделить область")
         self.hero_area_btn.setToolTip(f"Скриншот области ({area_hk})" if area_hk else "Скриншот области")
-        self.hero_full_btn.setText("🖥  Весь экран")
+        self.hero_full_btn.setText(" Весь экран")
         self.hero_full_btn.setToolTip(f"Скриншот всего экрана ({full_hk})" if full_hk else "Скриншот всего экрана")
         if area_hk:
             self.hero_hk_pill.setText(area_hk)

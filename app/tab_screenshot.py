@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from .config import AppSettings, open_in_explorer, safe_is_dir, safe_is_file
 from .hotkeys import get_hotkey_label
+from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import (
     MultiScreenAreaCapture,
     ScreenshotToast,
@@ -160,14 +161,18 @@ class ScreenshotTab(QWidget):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
 
-        self.area_btn = QPushButton("✂  Выделить область")
+        self.area_btn = QPushButton(" Выделить область")
         self.area_btn.setObjectName("PrimaryButton")
+        self.area_btn.setIcon(get_icon("area", 18, self.settings.ui_theme, self.settings.ui_accent))
+        self.area_btn.setIconSize(QSize(18, 18))
         self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.area_btn.clicked.connect(lambda: self.trigger_capture("area", from_ui=True))
         btn_row.addWidget(self.area_btn)
 
-        self.full_btn = QPushButton("🖥  Весь экран")
+        self.full_btn = QPushButton(" Весь экран")
         self.full_btn.setObjectName("SoftButton")
+        self.full_btn.setIcon(get_icon("screen", 18, self.settings.ui_theme, self.settings.ui_accent))
+        self.full_btn.setIconSize(QSize(18, 18))
         self.full_btn.setToolTip("Захватить монитор под курсором мыши")
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self.trigger_capture("full", from_ui=True))
@@ -182,14 +187,18 @@ class ScreenshotTab(QWidget):
 
         btn_row.addStretch()
 
-        self.open_dir_btn = QPushButton("📁  Папка")
+        self.open_dir_btn = QPushButton(" Папка")
+        self.open_dir_btn.setIcon(get_icon("folder", 18))
+        self.open_dir_btn.setIconSize(QSize(18, 18))
         self.open_dir_btn.setToolTip("Открыть папку хранения скриншотов в Проводнике")
         self.open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_dir_btn.clicked.connect(self.open_screenshots_folder)
         btn_row.addWidget(self.open_dir_btn)
 
-        self.settings_btn = QPushButton("⚙  Настройки")
+        self.settings_btn = QPushButton(" Настройки")
         self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setIcon(get_icon("settings", 18))
+        self.settings_btn.setIconSize(QSize(18, 18))
         self.settings_btn.setToolTip("Папка хранения, формат, шаблон имени и горячие клавиши")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("shots"))
@@ -203,6 +212,7 @@ class ScreenshotTab(QWidget):
         self.hk_pill.setObjectName("KbdPill")
         meta_row.addWidget(self.hk_pill)
 
+        meta_row.addWidget(SkeuoIconLabel("folder", 18))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
         meta_row.addWidget(self.folder_pill)
@@ -231,8 +241,10 @@ class ScreenshotTab(QWidget):
         lib_head.addWidget(self.library_title)
         lib_head.addStretch()
 
-        self.refresh_btn = QPushButton("↻  Обновить")
+        self.refresh_btn = QPushButton(" Обновить")
         self.refresh_btn.setObjectName("SmallButton")
+        self.refresh_btn.setIcon(get_icon("refresh", 15, self.settings.ui_theme, self.settings.ui_accent))
+        self.refresh_btn.setIconSize(QSize(15, 15))
         self.refresh_btn.setToolTip("Пересканировать папку скриншотов")
         self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.refresh_btn.clicked.connect(self.reload_library)
@@ -260,9 +272,9 @@ class ScreenshotTab(QWidget):
     def sync_from_settings(self) -> None:
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
-        self.area_btn.setText("✂  Выделить область")
+        self.area_btn.setText(" Выделить область")
         self.area_btn.setToolTip(f"Скриншот области ({area_hk})" if area_hk else "Скриншот области")
-        self.full_btn.setText("🖥  Весь экран")
+        self.full_btn.setText(" Весь экран")
         self.full_btn.setToolTip(f"Весь экран ({full_hk})" if full_hk else "Весь экран")
         if area_hk:
             self.hk_pill.setText(area_hk)
@@ -274,7 +286,7 @@ class ScreenshotTab(QWidget):
             self.hk_pill.setVisible(False)
 
         shots_dir = self.settings.get_shots_dir()
-        self.folder_pill.setText(f"📁  {_short_path(shots_dir, max_len=34)}")
+        self.folder_pill.setText(_short_path(shots_dir, max_len=36))
         self.folder_pill.setToolTip(shots_dir)
 
         mode_str = "Автосохранение" if self.settings.shot_auto_save else "По кнопке"
@@ -827,6 +839,9 @@ class ScreenshotTab(QWidget):
         )
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self.area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
+        self.full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
+        self.refresh_btn.setIcon(get_icon("refresh", 15, theme_name, accent_name))
         self._render_library()
         for editor in list(self._open_editors):
             try:

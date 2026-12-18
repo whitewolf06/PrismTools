@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.5.1"
+APP_VERSION = "0.6.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -47,6 +47,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
+from .icons import SkeuoIconLabel, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import (
     CollapsibleSection,
@@ -505,9 +506,11 @@ class AudioTrimTab(QWidget):
         lib_bar.addWidget(self.lib_filter_ctrl)
         lib_bar.addStretch()
 
-        self.lib_refresh_btn = QPushButton("↻")
+        self.lib_refresh_btn = QPushButton()
         self.lib_refresh_btn.setObjectName("SmallButton")
-        self.lib_refresh_btn.setFixedWidth(30)
+        self.lib_refresh_btn.setFixedSize(30, 28)
+        self.lib_refresh_btn.setIcon(get_icon("refresh", 16, self.settings.ui_theme, self.settings.ui_accent))
+        self.lib_refresh_btn.setIconSize(QSize(16, 16))
         self.lib_refresh_btn.setToolTip("Обновить список файлов из библиотеки WhiteKit")
         self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
@@ -723,13 +726,16 @@ class AudioTrimTab(QWidget):
 
         folder_strip = QHBoxLayout()
         folder_strip.setSpacing(8)
+        folder_strip.addWidget(SkeuoIconLabel("folder", 18))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
         folder_strip.addWidget(self.folder_pill)
         folder_strip.addStretch()
 
-        self.settings_btn = QPushButton("⚙  Папка сохранения")
+        self.settings_btn = QPushButton(" Папка сохранения")
         self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setIcon(get_icon("settings", 17))
+        self.settings_btn.setIconSize(QSize(17, 17))
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("audio"))
         folder_strip.addWidget(self.settings_btn)
@@ -780,7 +786,9 @@ class AudioTrimTab(QWidget):
 
         actions.addStretch()
 
-        self.open_folder_btn = QPushButton("Открыть папку с результатом")
+        self.open_folder_btn = QPushButton(" Открыть папку")
+        self.open_folder_btn.setIcon(get_icon("folder", 17))
+        self.open_folder_btn.setIconSize(QSize(17, 17))
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_result_folder)
         actions.addWidget(self.open_folder_btn)
@@ -809,16 +817,16 @@ class AudioTrimTab(QWidget):
 
         mode = self.settings.trim_output_mode
         if mode == "source":
-            self.folder_pill.setText("📁  Папка исходного файла")
+            self.folder_pill.setText("Папка исходного файла")
             self.folder_pill.setToolTip("Вырезанный фрагмент сохраняется рядом с исходным файлом")
         elif mode == "workspace":
             target = self.settings.get_trim_dir()
-            self.folder_pill.setText(f"📁  Общая (\\{WORKSPACE_SUBDIRS['trim']})")
+            self.folder_pill.setText(f"Общая (\\{WORKSPACE_SUBDIRS['trim']})")
             self.folder_pill.setToolTip(target)
         else:
             raw = self.settings.get_trim_dir()
             short = raw if len(raw) <= 40 else ("…" + raw[-39:])
-            self.folder_pill.setText(f"📁  {short}")
+            self.folder_pill.setText(short)
             self.folder_pill.setToolTip(raw)
         self._update_controls_state()
 
@@ -882,8 +890,8 @@ class AudioTrimTab(QWidget):
             rl.setContentsMargins(10, 6, 10, 6)
             rl.setSpacing(8)
 
-            ic = QLabel("▶" if item.is_video else "♫")
-            ic.setObjectName("MutedLabel")
+            cat_icon_map = {"yt": "youtube", "mp3": "mp3", "trim": "trim"}
+            ic = SkeuoIconLabel(cat_icon_map.get(item.category, "mp3"), 20)
             rl.addWidget(ic)
 
             name_lbl = QLabel(item.name)
@@ -1293,6 +1301,7 @@ class AudioTrimTab(QWidget):
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
         self.timeline.set_theme(theme_name, accent_name)
+        self.lib_refresh_btn.setIcon(get_icon("refresh", 16, theme_name, accent_name))
 
     def _on_trim_progress(self, percent: int, status_text: str) -> None:
         clamped = max(0, min(100, percent))

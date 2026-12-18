@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QSize, Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -33,6 +33,7 @@ from .config import (
     save_settings,
 )
 from .hotkeys import AREA_HOTKEY_PRESETS, FULL_HOTKEY_PRESETS
+from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
 from .workers import YtDlpUpdateWorker, get_yt_dlp_version
@@ -148,6 +149,8 @@ class SettingsPage(QWidget):
         wc.setSpacing(11)
 
         ws_head = QHBoxLayout()
+        ws_head.setSpacing(10)
+        ws_head.addWidget(SkeuoIconLabel("folder", 28))
         ws_title = QLabel("Общая рабочая папка WhiteKit")
         ws_title.setObjectName("DropTitle")
         ws_head.addWidget(ws_title)
@@ -217,9 +220,14 @@ class SettingsPage(QWidget):
         ac.setContentsMargins(16, 14, 16, 14)
         ac.setSpacing(12)
 
+        ac_head = QHBoxLayout()
+        ac_head.setSpacing(10)
+        ac_head.addWidget(SkeuoIconLabel("settings", 26))
         ac_title = QLabel("Оформление и окно")
         ac_title.setObjectName("DropTitle")
-        ac.addWidget(ac_title)
+        ac_head.addWidget(ac_title)
+        ac_head.addStretch()
+        ac.addLayout(ac_head)
 
         self.theme_segmented = SegmentedControl([("dark", "Тёмная"), ("light", "Светлая")])
         self.theme_segmented.changed.connect(self._on_appearance_changed)
@@ -268,9 +276,14 @@ class SettingsPage(QWidget):
         sc.setContentsMargins(16, 14, 16, 14)
         sc.setSpacing(12)
 
+        sc_head = QHBoxLayout()
+        sc_head.setSpacing(10)
+        sc_head.addWidget(SkeuoIconLabel("shots", 26))
         sc_title = QLabel("Скриншоты: хранение, поведение и клавиши")
         sc_title.setObjectName("DropTitle")
-        sc.addWidget(sc_title)
+        sc_head.addWidget(sc_title)
+        sc_head.addStretch()
+        sc.addLayout(sc_head)
 
         self.shot_storage_mode = SegmentedControl(
             [
@@ -399,8 +412,10 @@ class SettingsPage(QWidget):
         hk_head_row.addWidget(hk_title)
         hk_head_row.addStretch()
 
-        self.retry_hk_btn = QPushButton("↻  Перепроверить")
+        self.retry_hk_btn = QPushButton(" Перепроверить")
         self.retry_hk_btn.setObjectName("SmallButton")
+        self.retry_hk_btn.setIcon(get_icon("refresh", 15, self.settings.ui_theme, self.settings.ui_accent))
+        self.retry_hk_btn.setIconSize(QSize(15, 15))
         self.retry_hk_btn.setToolTip(
             "Повторно зарегистрировать горячие клавиши (например, после закрытия другой программы)"
         )
@@ -464,9 +479,14 @@ class SettingsPage(QWidget):
         yc.setContentsMargins(16, 14, 16, 14)
         yc.setSpacing(12)
 
+        yc_head = QHBoxLayout()
+        yc_head.setSpacing(10)
+        yc_head.addWidget(SkeuoIconLabel("youtube", 26))
         yc_title = QLabel("YouTube: хранение, прокси, cookies и yt-dlp")
         yc_title.setObjectName("DropTitle")
-        yc.addWidget(yc_title)
+        yc_head.addWidget(yc_title)
+        yc_head.addStretch()
+        yc.addLayout(yc_head)
 
         self.yt_storage_mode = SegmentedControl(
             [
@@ -565,9 +585,14 @@ class SettingsPage(QWidget):
         auc.setContentsMargins(16, 14, 16, 14)
         auc.setSpacing(12)
 
+        auc_head = QHBoxLayout()
+        auc_head.setSpacing(10)
+        auc_head.addWidget(SkeuoIconLabel("mp3", 26))
         auc_title = QLabel("Видео → MP3 и Нарезка аудио")
         auc_title.setObjectName("DropTitle")
-        auc.addWidget(auc_title)
+        auc_head.addWidget(auc_title)
+        auc_head.addStretch()
+        auc.addLayout(auc_head)
 
         self.mp3_bitrate_combo = QComboBox()
         self.mp3_bitrate_combo.setMinimumWidth(190)
@@ -1041,7 +1066,8 @@ class SettingsPage(QWidget):
         if self._version_worker is not None and self._version_worker.isRunning():
             self._version_worker.wait(2000)
 
-    def apply_theme(self, _theme_name: str, _accent_name: str) -> None:
+    def apply_theme(self, theme_name: str, accent_name: str) -> None:
+        self.retry_hk_btn.setIcon(get_icon("refresh", 15, theme_name, accent_name))
         self.tray_on_close_switch.update()
         self.shot_auto_save_switch.update()
         self.shot_hide_window_switch.update()

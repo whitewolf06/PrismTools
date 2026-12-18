@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -30,6 +30,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
+from .icons import SkeuoIconLabel, get_icon
 from .styles import SegmentedControl, TechnicalLogSection, make_card
 from .workers import YouTubeDownloadWorker
 
@@ -160,6 +161,7 @@ class YouTubeTab(QWidget):
         chips_row = QHBoxLayout()
         chips_row.setSpacing(8)
 
+        chips_row.addWidget(SkeuoIconLabel("folder", 18))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
         chips_row.addWidget(self.folder_pill)
@@ -174,8 +176,10 @@ class YouTubeTab(QWidget):
 
         chips_row.addStretch()
 
-        self.settings_btn = QPushButton("⚙  Папка, прокси, yt-dlp")
+        self.settings_btn = QPushButton(" Папка, прокси, yt-dlp")
         self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setIcon(get_icon("settings", 17))
+        self.settings_btn.setIconSize(QSize(17, 17))
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("yt"))
         chips_row.addWidget(self.settings_btn)
@@ -256,7 +260,9 @@ class YouTubeTab(QWidget):
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
         actions.addWidget(self.trim_result_btn)
 
-        self.open_folder_btn = QPushButton("Открыть папку")
+        self.open_folder_btn = QPushButton(" Открыть папку")
+        self.open_folder_btn.setIcon(get_icon("folder", 17))
+        self.open_folder_btn.setIconSize(QSize(17, 17))
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_output_folder)
         actions.addWidget(self.open_folder_btn)
@@ -290,7 +296,7 @@ class YouTubeTab(QWidget):
 
     def _refresh_settings_pills(self) -> None:
         yt_dir = self.settings.get_youtube_dir()
-        self.folder_pill.setText(f"📁  {_short_path(yt_dir)}")
+        self.folder_pill.setText(_short_path(yt_dir))
         self.folder_pill.setToolTip(yt_dir)
 
         if self.settings.yt_proxy:
