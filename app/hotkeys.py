@@ -117,7 +117,7 @@ class GlobalHotkeyManager(QObject):
 
         err = ctypes.get_last_error()
         if err == 1409:  # ERROR_HOTKEY_ALREADY_REGISTERED
-            return False, "Занята другой программой"
+            return False, "Занята другой программой или 2-й копией в трее"
         return False, f"Не удалось назначить (код {err})"
 
     def unregister_action(self, action: str) -> None:

@@ -35,6 +35,7 @@ from .hotkeys import GlobalHotkeyManager, get_hotkey_label
 from .styles import (
     WhiteKitBrandMark,
     apply_windows_titlebar_theme,
+    build_app_palette,
     get_app_stylesheet,
     get_theme,
     make_divider,
@@ -546,6 +547,7 @@ class MainWindow(QMainWindow):
 
         app = QApplication.instance()
         if app is not None:
+            app.setPalette(build_app_palette(tn, an))
             app.setStyleSheet(get_app_stylesheet(tn, an))
 
         self.brand_mark.set_theme(tn, an)

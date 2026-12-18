@@ -316,9 +316,19 @@ class SettingsPage(QWidget):
         sc.addWidget(make_divider())
 
         # Global hotkeys
+        hk_head_row = QHBoxLayout()
         hk_title = QLabel("Глобальные горячие клавиши")
         hk_title.setObjectName("SectionTitle")
-        sc.addWidget(hk_title)
+        hk_head_row.addWidget(hk_title)
+        hk_head_row.addStretch()
+
+        self.retry_hk_btn = QPushButton("↻  Перепроверить")
+        self.retry_hk_btn.setObjectName("SmallButton")
+        self.retry_hk_btn.setToolTip("Повторно зарегистрировать горячие клавиши (например, после закрытия другой программы)")
+        self.retry_hk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.retry_hk_btn.clicked.connect(self.hotkeys_changed.emit)
+        hk_head_row.addWidget(self.retry_hk_btn)
+        sc.addLayout(hk_head_row)
 
         area_wrap = QWidget()
         area_wrap.setStyleSheet("background: transparent;")
@@ -738,7 +748,14 @@ class SettingsPage(QWidget):
     # ---------- Hotkeys Status ----------
     def set_hotkey_status(self, area_ok: bool, area_text: str, full_ok: bool, full_text: str) -> None:
         self.area_hk_status.setText(f"✓ {area_text}" if area_ok else f"⚠ {area_text}")
+        self.area_hk_status.setObjectName("TagOk" if area_ok else "MutedLabel")
+        self.area_hk_status.style().unpolish(self.area_hk_status)
+        self.area_hk_status.style().polish(self.area_hk_status)
+
         self.full_hk_status.setText(f"✓ {full_text}" if full_ok else f"⚠ {full_text}")
+        self.full_hk_status.setObjectName("TagOk" if full_ok else "MutedLabel")
+        self.full_hk_status.style().unpolish(self.full_hk_status)
+        self.full_hk_status.style().polish(self.full_hk_status)
 
     # ---------- yt-dlp Version & Updater ----------
     def yt_dlp_version(self) -> str:

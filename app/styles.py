@@ -17,6 +17,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPaintEvent,
+    QPalette,
     QPen,
     QRadialGradient,
 )
@@ -369,6 +370,34 @@ def apply_windows_titlebar_theme(window: QWidget, is_dark: bool) -> None:
         pass
 
 
+def build_app_palette(theme_name: str = "dark", accent_name: str = "mint") -> QPalette:
+    """Build a matching Qt QPalette so Fusion popups (QComboBox, QToolTip, menus) never flash white."""
+    t = get_theme(theme_name, accent_name)
+    pal = QPalette()
+    pal.setColor(QPalette.ColorRole.Window, QColor(t["bg_page"]))
+    pal.setColor(QPalette.ColorRole.WindowText, QColor(t["text"]))
+    pal.setColor(QPalette.ColorRole.Base, QColor(t["bg_raised"]))
+    pal.setColor(QPalette.ColorRole.AlternateBase, QColor(t["bg_soft"]))
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor(t["sidebar_bg"]))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor(t["text"]))
+    pal.setColor(QPalette.ColorRole.Text, QColor(t["text"]))
+    pal.setColor(QPalette.ColorRole.Button, QColor(t["bg_soft"]))
+    pal.setColor(QPalette.ColorRole.ButtonText, QColor(t["text"]))
+    pal.setColor(QPalette.ColorRole.BrightText, QColor(t["text"]))
+    pal.setColor(QPalette.ColorRole.Highlight, QColor(t["accent_soft"]))
+    pal.setColor(QPalette.ColorRole.HighlightedText, QColor(t["accent"]))
+    pal.setColor(QPalette.ColorRole.Link, QColor(t["accent"]))
+    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(t["text_3"]))
+
+    # Disabled group
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor(t["text_3"]))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(t["text_3"]))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor(t["text_3"]))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Base, QColor(t["disabled_bg"]))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Button, QColor(t["disabled_bg"]))
+    return pal
+
+
 def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> str:
     """Build complete WhiteKit Dark-First QSS stylesheet."""
     set_active_theme_state(theme_name, accent_name)
@@ -692,7 +721,7 @@ QComboBox::down-arrow {{
 }}
 
 QComboBox QAbstractItemView {{
-    background-color: {t["bg_raised"]};
+    background-color: {t["sidebar_bg"]};
     color: {t["text"]};
     border: 1px solid {t["border_2"]};
     border-radius: 8px;
@@ -700,6 +729,29 @@ QComboBox QAbstractItemView {{
     selection-background-color: {t["accent_soft"]};
     selection-color: {t["accent"]};
     outline: 0;
+}}
+
+QComboBox QAbstractItemView::item {{
+    background-color: {t["sidebar_bg"]};
+    color: {t["text"]};
+    padding: 6px 10px;
+    border-radius: 6px;
+    min-height: 22px;
+}}
+
+QComboBox QAbstractItemView::item:hover,
+QComboBox QAbstractItemView::item:selected {{
+    background-color: {t["accent_soft"]};
+    color: {t["accent"]};
+}}
+
+QToolTip {{
+    background-color: {t["sidebar_bg"]};
+    color: {t["text"]};
+    border: 1px solid {t["border_2"]};
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
 }}
 
 /* ---------- Radio & Checkbox ---------- */
