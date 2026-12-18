@@ -1,6 +1,9 @@
 # История версий WhiteKit
 
-Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`GEMINI.md`](GEMINI.md).
+Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
+
+## [0.5.1] — 2026-12-18
+- Вынесены универсальные правила проекта в кросс-агентский [`AGENTS.md`](AGENTS.md); [`GEMINI.md`](GEMINI.md) переведён в роль компактного указателя на `AGENTS.md`.
 
 ## [0.5.0] — 2026-12-18
 - Зафиксировано семантическое версионирование (`MAJOR.MINOR.PATCH`), добавлены [`GEMINI.md`](GEMINI.md) и [`CHANGELOG.md`](CHANGELOG.md), отображение актуальной версии в сайдбаре и разделе «Настройки».
