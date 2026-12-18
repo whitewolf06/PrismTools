@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark" data-accent="mint" data-frame="desktop">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhiteKit — Dark-First Мультитул (Прототип v2)</title>
+  <style>
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-SemiBold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font: "Legato Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --r-sm: 7px;
+      --r-md: 10px;
+      --r-lg: 13px;
+      --r-xl: 16px;
+    }
+
+    /* ========================================================================
+       PRIMARY THEME: DARK (ShiftApp / WhiteVPN / Fono Obsidian Atmosphere)
+       ======================================================================== */
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --outer-bg: #07090d;
+      --bg: #0c1016;
+      --sidebar-bg: #0f141b;
+      --surface: #131922;
+      --surface-2: #18202b;
+      --surface-hover: #1d2633;
+      --input-bg: #0d1219;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #edf2f7;
+      --text-2: #94a3b8;
+      --text-3: #64748b;
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --ok-border: rgba(52, 211, 153, 0.32);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.13);
+      --danger-border: rgba(251, 113, 133, 0.34);
+      --mask: rgba(4, 6, 10, 0.72);
+      --shadow-win: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
+      --shadow-pop: 0 16px 44px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.09);
+      --hero-bg: linear-gradient(125deg, #101922 0%, #111c26 52%, #0e1722 100%);
+      --wave-muted: #334155;
+      --wave-dim: rgba(6, 9, 14, 0.52);
+      --playhead: #f8fafc;
+    }
+
+    /* ========================================================================
+       SECONDARY THEME: LIGHT (Clean Daylight sibling of WhiteWolf suite)
+       ======================================================================== */
+    [data-theme="light"] {
+      color-scheme: light;
+      --outer-bg: #e7ecf3;
+      --bg: #f4f7fb;
+      --sidebar-bg: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --surface-hover: #e8eef6;
+      --input-bg: #ffffff;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.2);
+      --text: #0f172a;
+      --text-2: #475569;
+      --text-3: #64748b;
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.11);
+      --ok-border: rgba(16, 185, 129, 0.3);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.11);
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.09);
+      --danger-border: rgba(225, 29, 72, 0.28);
+      --mask: rgba(15, 23, 42, 0.35);
+      --shadow-win: 0 24px 64px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
+      --shadow-pop: 0 16px 40px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);
+      --hero-bg: linear-gradient(125deg, #ffffff 0%, #f1f7fa 60%, #edf6f9 100%);
+      --wave-muted: #cbd5e1;
+      --wave-dim: rgba(15, 23, 42, 0.06);
+      --playhead: #0f172a;
+    }
+
+    /* ========================================================================
+       3 SIGNATURE WHITEWOLF ACCENT VIBES
+       ======================================================================== */
+    /* 1. ShiftApp Mint (Teal-Emerald) */
+    [data-accent="mint"][data-theme="dark"] {
+      --accent: #34d399;
+      --accent-2: #38bdf8;
+      --accent-hover: #4adeaa;
+      --on-accent: #071a14;
+      --accent-soft: rgba(52, 211, 153, 0.12);
+      --accent-soft-2: rgba(52, 211, 153, 0.18);
+      --accent-border: rgba(52, 211, 153, 0.44);
+      --accent-glow: rgba(52, 211, 153, 0.22);
+    }
+    [data-accent="mint"][data-theme="light"] {
+      --accent: #0d9488;
+      --accent-2: #0284c7;
+      --accent-hover: #0f766e;
+      --on-accent: #ffffff;
+      --accent-soft: rgba(13, 148, 136, 0.1);
+      --accent-soft-2: rgba(13, 148, 136, 0.16);
+      --accent-border: rgba(13, 148, 136, 0.38);
+      --accent-glow: rgba(13, 148, 136, 0.16);
+    }
+
+    /* 2. Fono Cyan (Luminous Sky + Indigo) */
+    [data-accent="cyan"][data-theme="dark"] {
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --accent-hover: #60ccfa;
+      --on-accent: #071724;
+      --accent-soft: rgba(56, 189, 248, 0.13);
+      --accent-soft-2: rgba(56, 189, 248, 0.2);
+      --accent-border: rgba(56, 189, 248, 0.45);
+      --accent-glow: rgba(56, 189, 248, 0.22);
+    }
+    [data-accent="cyan"][data-theme="light"] {
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --accent-hover: #0369a1;
+      --on-accent: #ffffff;
+      --accent-soft: rgba(2, 132, 199, 0.1);
+      --accent-soft-2: rgba(2, 132, 199, 0.16);
+      --accent-border: rgba(2, 132, 199, 0.36);
+      --accent-glow: rgba(2, 132, 199, 0.15);
+    }
+
+    /* 3. WhiteVPN Electric Blue */
+    [data-accent="blue"][data-theme="dark"] {
+      --accent: #4f8cff;
+      --accent-2: #34d399;
+      --accent-hover: #6aa0ff;
+      --on-accent: #ffffff;
+      --accent-soft: rgba(79, 140, 255, 0.15);
+      --accent-soft-2: rgba(79, 140, 255, 0.24);
+      --accent-border: rgba(79, 140, 255, 0.48);
+      --accent-glow: rgba(79, 140, 255, 0.26);
+    }
+    [data-accent="blue"][data-theme="light"] {
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --accent-hover: #1d4ed8;
+      --on-accent: #ffffff;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --accent-soft-2: rgba(37, 99, 235, 0.16);
+      --accent-border: rgba(37, 99, 235, 0.36);
+      --accent-glow: rgba(37, 99, 235, 0.15);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      font-size: 13.5px;
+      color: var(--text);
+      background: var(--outer-bg);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.22s var(--ease), color 0.22s var(--ease);
+    }
+    button, input, select { font-family: inherit; }
+
+    /* ========================================================================
+       Top Prototype Switcher Ribbon
+       ======================================================================== */
+    .lab {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 8px 18px;
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .lab__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .lab__dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .pill-seg {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+    }
+    .pill-seg button {
+      height: 24px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-seg button:hover { color: var(--text); }
+    .pill-seg button.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .lab__right { margin-left: auto; display: inline-flex; gap: 6px; }
+
+    /* ========================================================================
+       Desktop Stage & Frameless-Feel App Window
+       ======================================================================== */
+    .stage {
+      min-height: calc(100vh - 46px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 18px 34px;
+    }
+    [data-frame="full"] .stage { padding: 0; align-items: stretch; }
+
+    .win {
+      width: 1120px;
+      height: 720px;
+      max-width: 100%;
+      background: var(--bg);
+      border-radius: 14px;
+      box-shadow: var(--shadow-win);
+      overflow: hidden;
+      display: flex;
+      position: relative;
+      transition: width 0.25s var(--ease), height 0.25s var(--ease);
+    }
+    [data-frame="compact"] .win { width: 920px; height: 650px; }
+    [data-frame="full"] .win { width: 100%; height: calc(100vh - 46px); border-radius: 0; box-shadow: none; }
+
+    /* ========================================================================
+       Left Sidebar (ShiftApp / WhiteVPN / Fono Signature)
+       ======================================================================== */
+    .sidebar {
+      width: 214px;
+      flex: none;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 10px 12px;
+      user-select: none;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 2px 8px 14px;
+    }
+    .brand__logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--on-accent);
+      box-shadow: 0 4px 14px var(--accent-glow);
+      flex: none;
+    }
+    .brand__name {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .brand__ver {
+      font-size: 11px;
+      color: var(--text-3);
+      margin-left: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-section {
+      padding: 12px 10px 5px;
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-3);
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+    .nav-item {
+      height: 37px;
+      width: 100%;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+    }
+    .nav-item svg { width: 17px; height: 17px; flex: none; opacity: 0.78; }
+    .nav-item:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+    /* Signature ShiftApp Glowing Active Pill */
+    .nav-item.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-item.is-active svg { opacity: 1; }
+    .nav-item__label { flex: 1; text-align: left; }
+    .nav-item__count {
+      min-width: 20px;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-item.is-active .nav-item__count {
+      background: var(--accent-soft-2);
+      color: var(--accent);
+    }
+
+    .sidebar-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 6px;
+    }
+    .sidebar-foot {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sidebar-status {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-2);
+      cursor: pointer;
+      transition: border-color 0.16s;
+    }
+    .sidebar-status:hover { border-color: var(--accent-border); color: var(--text); }
+    .dot-ok {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+      flex: none;
+    }
+
+    /* ========================================================================
+       Main Area & Frameless Top Bar (ShiftApp style)
+       ======================================================================== */
+    .main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .topbar {
+      height: 52px;
+      flex: none;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      user-select: none;
+    }
+    .topbar__title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .topbar__right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .win-ctl-sep {
+      width: 1px; height: 16px; background: var(--border); margin: 0 2px;
+    }
+
+    /* Scrollable View Container */
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 4px 22px 22px;
+      animation: viewIn 0.2s var(--ease);
+    }
+    .view.is-active {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    @keyframes viewIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ========================================================================
+       Reusable WhiteWolf Suite Controls
+       ======================================================================== */
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s var(--ease);
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--accent-border); }
+    .btn:active { transform: scale(0.98); }
+    .btn svg { width: 15px; height: 15px; flex: none; }
+
+    .btn--primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      font-weight: 650;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+    .btn--primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--on-accent);
+    }
+
+    .btn--soft {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .btn--soft:hover { background: var(--accent-soft-2); }
+
+    .btn--ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .btn--ghost:hover { background: var(--accent-soft); border-color: transparent; }
+
+    .btn--danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .btn--sm { height: 30px; padding: 0 11px; font-size: 12.5px; border-radius: 7px; }
+    .btn--xs { height: 25px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 15px 16px;
+      transition: border-color 0.16s, background 0.16s, transform 0.16s;
+    }
+    .card--hover { cursor: pointer; }
+    .card--hover:hover {
+      border-color: var(--accent-border);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+
+    .input, .select {
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.16s, box-shadow 0.16s;
+    }
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .input::placeholder { color: var(--text-3); }
+
+    /* WhiteVPN / Fono Glow Switch */
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+    }
+    .switch input { display: none; }
+    .switch__track {
+      width: 38px; height: 21px;
+      border-radius: 999px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      flex: none;
+      transition: all 0.2s var(--ease);
+    }
+    .switch__track::after {
+      content: "";
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      background: var(--text-2);
+      transition: transform 0.2s var(--ease), background 0.2s;
+    }
+    .switch input:checked + .switch__track {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .switch input:checked + .switch__track::after {
+      transform: translateX(17px);
+      background: var(--on-accent);
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text-2);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      height: 22px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+    .tag--ok { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+    .tag--accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: -6px;
+    }
+    .sec-title {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    /* ========================================================================
+       HERO BANNER (ShiftApp Silk Wave + Fono Glow DNA!)
+       ======================================================================== */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--r-xl);
+      border: 1px solid var(--border);
+      background: var(--hero-bg);
+      padding: 22px 24px;
+      min-height: 142px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+    .hero__wave {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .hero__content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 560px;
+    }
+    .hero__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .hero__title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .hero__sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+    .hero__actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* ========================================================================
+       4-Card Quick-Launch Grid (WhiteVPN & Fono DNA!)
+       ======================================================================== */
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .mod-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mod-card__top {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .mod-icon {
+      width: 36px; height: 36px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .mod-title { font-size: 14px; font-weight: 650; color: var(--text); }
+    .mod-desc { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+    .mod-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    /* ShiftApp-style Activity Table */
+    .table-card {
+      padding: 0;
+      overflow: hidden;
+    }
+    .w-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .w-table th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-3);
+      border-bottom: 1px solid var(--border);
+    }
+    .w-table td {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .w-table tr:last-child td { border-bottom: none; }
+    .w-table tbody tr {
+      cursor: pointer;
+      transition: background 0.14s;
+    }
+    .w-table tbody tr:hover { background: var(--surface-2); }
+    .row-icon {
+      width: 28px; height: 28px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    /* Progress bar */
+    .prog {
+      height: 5px;
+      width: 100%;
+      border-radius: 99px;
+      background: var(--surface-hover);
+      overflow: hidden;
+    }
+    .prog__fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.2s var(--ease);
+    }
+
+    /* Screenshot Gallery */
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .shot-thumb {
+      height: 110px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .shot-thumb__hover {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 11, 16, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.16s;
+    }
+    .shot-thumb:hover .shot-thumb__hover { opacity: 1; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--r-lg);
+      background: var(--surface);
+      padding: 24px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .dropzone:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Waveform */
+    #waveCanvas {
+      width: 100%;
+      height: 122px;
+      display: block;
+      cursor: crosshair;
+      border-radius: 8px;
+    }
+
+    /* ========================================================================
+       SHIFTAPP-STYLE FLOATING TRAY POPOVER + SCREENSHOT TOAST
+       ======================================================================== */
+    .tray-popover {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      width: 332px;
+      z-index: 110;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow-pop);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transform: translateY(18px) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s var(--ease);
+    }
+    .tray-popover.is-open {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .tray-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+    }
+    .tray-seg button {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tray-seg button.is-active,
+    .tray-seg button:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+    .tray-menu-item {
+      height: 36px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      transition: background 0.14s;
+    }
+    .tray-menu-item:hover { background: var(--surface-2); }
+    .tray-menu-item span.right { margin-left: auto; color: var(--text-3); font-size: 12px; }
+
+    /* Screenshot Toast (separate corner position if tray popover is open) */
+    .shot-toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      width: 356px;
+      z-index: 120;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow-pop);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transform: translateY(18px) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s var(--ease);
+    }
+    .shot-toast.is-open { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+
+    /* Micro Snackbar */
+    .snack {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 90;
+      padding: 8px 14px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent-border);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-pop);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.18s var(--ease);
+    }
+    .snack.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Settings Drawer */
+    .mask {
+      position: absolute;
+      inset: 0;
+      background: var(--mask);
+      z-index: 70;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .mask.is-open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: absolute;
+      top: 0; right: 0; bottom: 0;
+      width: 380px;
+      max-width: 92%;
+      z-index: 80;
+      background: var(--sidebar-bg);
+      border-left: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-pop);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(104%);
+      transition: transform 0.24s var(--ease);
+    }
+    .drawer.is-open { transform: translateX(0); }
+
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row--between { justify-content: space-between; }
+    .row--wrap { flex-wrap: wrap; }
+    .muted { color: var(--text-2); font-size: 12.5px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+
+  <!-- Prototype Control Bar -->
+  <div class="lab">
+    <span class="lab__brand"><span class="lab__dot"></span> Прототип v2 · WhiteWolf Dark-First</span>
+
+    <div class="row" style="gap:6px">
+      <span>Тема:</span>
+      <div class="pill-seg" id="labTheme">
+        <button class="is-active" data-val="dark">Тёмная (основная)</button>
+        <button data-val="light">Светлая</button>
+      </div>
+    </div>
+
+    <div class="row" style="gap:6px">
+      <span>Акцент:</span>
+      <div class="pill-seg" id="labAccent">
+        <button class="is-active" data-val="mint">ShiftApp Mint</button>
+        <button data-val="cyan">Fono Cyan</button>
+        <button data-val="blue">WhiteVPN Blue</button>
+      </div>
+    </div>
+
+    <div class="row" style="gap:6px">
+      <span>Окно:</span>
+      <div class="pill-seg" id="labFrame">
+        <button class="is-active" data-val="desktop">1120×720</button>
+        <button data-val="compact">920×650</button>
+        <button data-val="full">Во весь экран</button>
+      </div>
+    </div>
+
+    <div class="lab__right">
+      <button class="btn btn--xs btn--soft" onclick="toggleTrayPopover()">📌 Поповер трея (как ShiftApp)</button>
+      <button class="btn btn--xs" onclick="showShotToast()">🔔 Тост скриншота</button>
+    </div>
+  </div>
+
+  <!-- Main Window Stage -->
+  <main class="stage">
+    <div class="win">
+
+      <!-- ====================================================================
+           LEFT SIDEBAR (ShiftApp / WhiteVPN / Fono DNA)
+           ==================================================================== -->
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand__logo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11 4 5"/><path d="M12 19h8"/></svg>
+          </span>
+          <span class="brand__name">WhiteKit</span>
+          <span class="brand__ver">v1.0</span>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item is-active" data-view="overview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span class="nav-item__label">Обзор</span>
+          </button>
+
+          <div class="nav-section">Инструменты</div>
+
+          <button class="nav-item" data-view="screenshots">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3H3v3m18-3h-3m3 0v3M3 18v3h3m15-3v3h-3"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+            <span class="nav-item__label">Скриншоты</span>
+            <span class="nav-item__count" id="navShotCount">3</span>
+          </button>
+
+          <button class="nav-item" data-view="youtube">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <span class="nav-item__label">YouTube</span>
+          </button>
+
+          <button class="nav-item" data-view="mp3">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+            <span class="nav-item__label">Видео → MP3</span>
+            <span class="nav-item__count">2</span>
+          </button>
+
+          <button class="nav-item" data-view="trim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h2m3-6v12m4-15v18m4-13v8m4-5v2"/></svg>
+            <span class="nav-item__label">Нарезка аудио</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-sep"></div>
+
+        <div class="sidebar-foot">
+          <button class="nav-item" onclick="openDrawer('hotkeys')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+            <span class="nav-item__label">Горячие клавиши</span>
+          </button>
+          <button class="nav-item" onclick="openDrawer('all')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span class="nav-item__label">Настройки</span>
+          </button>
+          <button class="nav-item" onclick="toggleTrayPopover()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18"/></svg>
+            <span class="nav-item__label">В трей</span>
+          </button>
+
+          <div class="sidebar-status" onclick="toggleTrayPopover()" title="Нажмите, чтобы посмотреть мини-окно трея">
+            <span class="row" style="gap:7px"><span class="dot-ok"></span> <strong style="color:var(--text); font-weight:600">Активен</strong></span>
+            <span class="mono" style="font-size:11px; color:var(--text-3)">62 МБ · 0%</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ====================================================================
+           MAIN CONTENT COLUMN
+           ==================================================================== -->
+      <div class="main-col">
+
+        <!-- Frameless Top Bar (ShiftApp style) -->
+        <header class="topbar">
+          <div class="topbar__title" id="topTitle">Обзор</div>
+          <div class="topbar__right">
+            <button class="btn btn--sm btn--soft" onclick="simulateShot('Область экрана', '1140 × 640')">✂ Скриншот <kbd style="margin-left:2px">Alt+Shift+S</kbd></button>
+            <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="Переключить тёмную/светлую тему">☀</button>
+            <span class="win-ctl-sep"></span>
+            <button class="icon-btn" onclick="snack('Свёрнуто')" title="Свернуть">—</button>
+            <button class="icon-btn" onclick="toggleFull()" title="На весь экран">▢</button>
+            <button class="icon-btn" onclick="toggleTrayPopover()" title="Свернуть в трей">✕</button>
+          </div>
+        </header>
+
+        <!-- ======================== VIEW 1: OVERVIEW (HUB) ======================== -->
+        <section class="view is-active" id="view-overview">
+
+          <!-- Signature Silk-Wave Hero Banner (ShiftApp + Fono vibe!) -->
+          <div class="hero">
+            <svg class="hero__wave" viewBox="0 0 900 180" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="silkGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="var(--accent)" stop-opacity="0"/>
+                  <stop offset="45%" stop-color="var(--accent)" stop-opacity="0.32"/>
+                  <stop offset="80%" stop-color="var(--accent-2)" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.1"/>
+                </linearGradient>
+                <radialGradient id="heroGlow" cx="78%" cy="45%" r="48%">
+                  <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="900" height="180" fill="url(#heroGlow)"/>
+              <g id="silkLines" fill="none" stroke="url(#silkGrad)" stroke-width="1"></g>
+            </svg>
+
+            <div class="hero__content">
+              <span class="hero__eyebrow"><span class="dot-ok"></span> Мультитул готов · 2 монитора 2K · FFmpeg + yt-dlp</span>
+              <h1 class="hero__title">Быстрые действия под рукой</h1>
+              <p class="hero__sub">Скриншоты с мгновенным буфером, загрузка YouTube, извлечение и нарезка MP3 в одном лёгком окне.</p>
+              <div class="hero__actions">
+                <button class="btn btn--primary" onclick="simulateShot('Область экрана', '1140 × 640')">✂ Выделить область</button>
+                <button class="btn btn--ghost" onclick="switchView('youtube')">Скачать с YouTube</button>
+                <button class="btn btn--ghost" onclick="switchView('trim')">Нарезать аудио</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Module Status Cards (WhiteVPN / Fono Quick-Launch DNA) -->
+          <div class="sec-head">
+            <span class="sec-title">Инструменты</span>
+            <span class="muted">Все движки локально в bin/</span>
+          </div>
+          <div class="module-grid">
+            <div class="card card--hover mod-card" onclick="switchView('screenshots')">
+              <div class="mod-card__top">
+                <span class="mod-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3H3v3m18-3h-3m3 0v3M3 18v3h3m15-3v3h-3"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+                </span>
+                <div style="flex:1">
+                  <div class="mod-title">Скриншоты и редактор</div>
+                  <div class="mod-desc">Сразу в буфер + своё уведомление без лагов</div>
+                </div>
+                <label class="switch" onclick="event.stopPropagation()" title="Глобальные хоткеи">
+                  <input type="checkbox" checked />
+                  <span class="switch__track"></span>
+                </label>
+              </div>
+              <div class="mod-foot">
+                <span class="row" style="gap:6px"><span class="dot-ok"></span> Alt+Shift+S · Alt+Shift+F</span>
+                <span style="color:var(--accent)">Открыть →</span>
+              </div>
+            </div>
+
+            <div class="card card--hover mod-card" onclick="switchView('youtube')">
+              <div class="mod-card__top">
+                <span class="mod-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                </span>
+                <div style="flex:1">
+                  <div class="mod-title">Скачать с YouTube</div>
+                  <div class="mod-desc">MP4 до лучшего качества или MP3 · прокси · cookies</div>
+                </div>
+                <span class="tag tag--ok">2026.12</span>
+              </div>
+              <div class="mod-foot">
+                <span class="row" style="gap:6px"><span class="dot-ok"></span> yt-dlp + Node.js готовы</span>
+                <span style="color:var(--accent)">Открыть →</span>
+              </div>
+            </div>
+
+            <div class="card card--hover mod-card" onclick="switchView('mp3')">
+              <div class="mod-card__top">
+                <span class="mod-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+                </span>
+                <div style="flex:1">
+                  <div class="mod-title">Видео → MP3</div>
+                  <div class="mod-desc">Пакетное извлечение звука Drag &amp; Drop</div>
+                </div>
+                <span class="tag">192 кбит/с</span>
+              </div>
+              <div class="mod-foot">
+                <span class="row" style="gap:6px"><span class="dot-ok"></span> FFmpeg · libmp3lame</span>
+                <span style="color:var(--accent)">Открыть →</span>
+              </div>
+            </div>
+
+            <div class="card card--hover mod-card" onclick="switchView('trim')">
+              <div class="mod-card__top">
+                <span class="mod-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h2m3-6v12m4-15v18m4-13v8m4-5v2"/></svg>
+                </span>
+                <div style="flex:1">
+                  <div class="mod-title">Нарезка аудио</div>
+                  <div class="mod-desc">Прослушивание в реальном времени и точная волна</div>
+                </div>
+                <span class="tag tag--accent">Реалтайм</span>
+              </div>
+              <div class="mod-foot">
+                <span class="row" style="gap:6px"><span class="dot-ok"></span> QtMultimedia + FFmpeg</span>
+                <span style="color:var(--accent)">Открыть →</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ShiftApp-style Recent Activity Table -->
+          <div class="sec-head">
+            <span class="sec-title">Последняя активность</span>
+            <span class="muted">Нажми на строку для быстрого действия</span>
+          </div>
+          <div class="card table-card">
+            <table class="w-table">
+              <thead>
+                <tr>
+                  <th>Объект</th>
+                  <th style="width:130px">Инструмент</th>
+                  <th style="width:120px">Параметры</th>
+                  <th style="width:120px">Статус</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr onclick="showShotToast()">
+                  <td><div class="row" style="gap:10px"><span class="row-icon">✂</span> <strong>Скриншот области (14:58)</strong></div></td>
+                  <td class="muted">Скриншоты</td>
+                  <td class="mono muted">1140 × 640</td>
+                  <td><span class="tag tag--accent">В буфере</span></td>
+                  <td class="muted">›</td>
+                </tr>
+                <tr onclick="switchView('trim')">
+                  <td><div class="row" style="gap:10px"><span class="row-icon">♪</span> <strong>interview_record_final.mp3</strong></div></td>
+                  <td class="muted">Видео → MP3</td>
+                  <td class="mono muted">192 кбит/с</td>
+                  <td><span class="tag tag--ok">Готово</span></td>
+                  <td class="muted">›</td>
+                </tr>
+                <tr onclick="switchView('youtube')">
+                  <td><div class="row" style="gap:10px"><span class="row-icon">↓</span> <strong>Me at the zoo.mp4</strong></div></td>
+                  <td class="muted">YouTube</td>
+                  <td class="mono muted">1080p MP4</td>
+                  <td><span class="tag tag--ok">Сохранено</span></td>
+                  <td class="muted">›</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ======================== VIEW 2: SCREENSHOTS ======================== -->
+        <section class="view" id="view-screenshots">
+          <div class="card row row--between row--wrap">
+            <div class="row row--wrap">
+              <button class="btn btn--primary" onclick="simulateShot('Область экрана', '1140 × 640')">✂ Выделить область <kbd>Alt+Shift+S</kbd></button>
+              <button class="btn btn--soft" onclick="simulateShot('Весь экран', '2560 × 1440')">🖥 Весь экран <kbd>Alt+Shift+F</kbd></button>
+              <button class="btn" onclick="simulateShot('Все мониторы', '5120 × 1440')">Все экраны</button>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="autoSaveShot" />
+              <span class="switch__track"></span>
+              <span>Сразу сохранять</span>
+            </label>
+          </div>
+
+          <div class="sec-head">
+            <span class="sec-title">Лента сессии</span>
+            <span class="muted">Кликни превью для редактирования · сразу в буфере</span>
+          </div>
+          <div class="shot-grid" id="shotGrid"></div>
+        </section>
+
+        <!-- ======================== VIEW 3: YOUTUBE ======================== -->
+        <section class="view" id="view-youtube">
+          <div class="card" style="display:flex; flex-direction:column; gap:12px">
+            <div class="row">
+              <input class="input" id="ytInput" value="https://www.youtube.com/watch?v=jNQXAC9IVRw" placeholder="Вставьте ссылку YouTube…" style="flex:1; height:40px" />
+              <button class="btn btn--soft" style="height:40px" onclick="snack('Ссылка вставлена из буфера')">Вставить</button>
+              <button class="btn btn--primary" style="height:40px" onclick="runYtDemo()">Скачать</button>
+            </div>
+            <div class="row row--between row--wrap">
+              <div class="row">
+                <div class="pill-seg" id="ytMode">
+                  <button class="is-active" data-val="video">Видео (MP4)</button>
+                  <button data-val="audio">Аудио (MP3)</button>
+                </div>
+                <select class="select" style="height:31px" id="ytQuality">
+                  <option>Лучшее</option><option>1080p</option><option>720p</option><option>480p</option>
+                </select>
+              </div>
+              <div class="row">
+                <span class="tag" style="cursor:pointer" onclick="openDrawer('yt')">Прокси / Cookies</span>
+                <span class="tag" style="cursor:pointer" onclick="snack('Открыта папка Downloads')">📁 Downloads</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; gap:10px">
+            <div class="row row--between">
+              <strong style="font-size:15px">Me at the zoo — jawed</strong>
+              <span class="mono" id="ytPct" style="color:var(--accent); font-weight:700">0%</span>
+            </div>
+            <div class="prog"><div class="prog__fill" id="ytBar" style="width:0%"></div></div>
+            <div class="row row--between muted">
+              <span id="ytStat">Ожидание запуска</span>
+              <div class="row">
+                <button class="btn btn--sm btn--soft" onclick="switchView('trim')">⫴ Нарезать…</button>
+                <button class="btn btn--sm" onclick="snack('Открыта папка')">Открыть папку</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================== VIEW 4: VIDEO -> MP3 ======================== -->
+        <section class="view" id="view-mp3">
+          <div class="dropzone" onclick="snack('Выбран новый видеофайл для конвертации')">
+            <div style="font-size:22px; color:var(--accent)">♪</div>
+            <strong>Перетащите видеофайлы сюда или нажмите для выбора</strong>
+            <span class="muted">MP4, MKV, MOV, AVI, WebM · Битрейт 192 кбит/с (FFmpeg)</span>
+          </div>
+
+          <div class="card table-card">
+            <table class="w-table">
+              <thead>
+                <tr><th>Файл</th><th style="width:100px">Длит.</th><th style="width:140px">Статус</th><th style="width:110px"></th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>interview_record_final.mp4</strong></td>
+                  <td class="mono muted">18:42</td>
+                  <td><span class="tag tag--ok">Готово ✓</span></td>
+                  <td><button class="btn btn--xs btn--soft" onclick="switchView('trim')">Нарезать</button></td>
+                </tr>
+                <tr>
+                  <td><strong>screen_capture_demo.mkv</strong></td>
+                  <td class="mono muted">03:15</td>
+                  <td><span class="tag">Ожидает</span></td>
+                  <td><button class="btn btn--xs" onclick="snack('Конвертация запущена!')">Старт</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ======================== VIEW 5: AUDIO TRIMMER ======================== -->
+        <section class="view" id="view-trim">
+          <div class="card" style="display:flex; flex-direction:column; gap:12px">
+            <div class="row row--between">
+              <div class="row">
+                <span class="row-icon">♪</span>
+                <div>
+                  <strong>podcast_intro.mp3</strong>
+                  <div class="muted mono" id="waveMeta">00:14.2 / 00:45.0 · Фрагмент: 00:18.5</div>
+                </div>
+              </div>
+              <button class="btn btn--sm" onclick="snack('Открыт выбор файла')">Другой файл…</button>
+            </div>
+
+            <div style="background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:6px">
+              <canvas id="waveCanvas" width="840" height="122"></canvas>
+            </div>
+
+            <div class="row row--between row--wrap">
+              <div class="row">
+                <button class="btn btn--primary" id="playBtn" onclick="togglePlay()">▶ Воспроизвести</button>
+                <button class="btn btn--sm" onclick="skip(-5)">−5 с</button>
+                <button class="btn btn--sm" onclick="skip(5)">+5 с</button>
+                <button class="btn btn--soft" onclick="playClip()">▶ Прослушать кусок</button>
+              </div>
+              <div class="row">
+                <button class="btn btn--sm" style="border-color:var(--ok-border); color:var(--ok); background:var(--ok-soft)" onclick="mark('s')">[ Начало здесь</button>
+                <button class="btn btn--sm btn--danger" onclick="mark('e')">Конец здесь ]</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card row row--wrap">
+            <span class="muted">Файл:</span>
+            <input class="input" id="clipName" value="podcast_intro_00-08_00-27" style="flex:1; min-width:180px" />
+            <span class="muted">.mp3</span>
+            <button class="btn btn--primary" onclick="snack('Вырезанный фрагмент сохранён ✓')">Вырезать и сохранить</button>
+          </div>
+        </section>
+
+        <!-- Settings Drawer -->
+        <div class="mask" id="mask" onclick="closeDrawer()"></div>
+        <aside class="drawer" id="drawer">
+          <div class="row row--between" style="padding:14px 18px; border-bottom:1px solid var(--border)">
+            <strong style="font-size:15px">Настройки WhiteKit</strong>
+            <button class="icon-btn" onclick="closeDrawer()">✕</button>
+          </div>
+          <div style="padding:16px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:16px">
+            <div style="display:flex; flex-direction:column; gap:8px">
+              <span class="nav-section" style="padding:0">Горячие клавиши</span>
+              <label class="muted">Область экрана</label>
+              <select class="select"><option selected>Alt + Shift + S</option><option>PrintScreen</option><option>Ctrl + Alt + S</option></select>
+              <label class="muted">Весь экран</label>
+              <select class="select"><option selected>Alt + Shift + F</option><option>Ctrl + PrintScreen</option></select>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--border)">
+              <span class="nav-section" style="padding:0">YouTube · Дополнительно</span>
+              <input class="input" placeholder="Прокси: http://127.0.0.1:10808" />
+              <select class="select"><option>Cookies: не использовать</option><option>Chrome</option><option>Edge</option><option>Firefox</option></select>
+              <button class="btn btn--sm btn--soft" onclick="snack('yt-dlp актуален (2026.12.12) ✓')">Обновить yt-dlp</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px solid var(--border)">
+              <span class="nav-section" style="padding:0">Поведение</span>
+              <label class="switch"><input type="checkbox" checked /><span class="switch__track"></span><span>Сворачивать в трей при закрытии</span></label>
+              <label class="switch"><input type="checkbox" /><span class="switch__track"></span><span>Запускать вместе с Windows</span></label>
+            </div>
+          </div>
+        </aside>
+
+        <div class="snack" id="snack"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       SHIFTAPP-STYLE FLOATING TRAY POPOVER!
+       ======================================================================== -->
+  <div class="tray-popover" id="trayPop">
+    <div class="row row--between">
+      <div class="row" style="gap:9px">
+        <span class="brand__logo" style="width:24px; height:24px">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 17 10 11 4 5"/><path d="M12 19h8"/></svg>
+        </span>
+        <strong style="font-size:15px">WhiteKit</strong>
+      </div>
+      <div class="row" style="gap:2px">
+        <button class="icon-btn" style="width:26px; height:26px" onclick="toggleTrayPopover(); openDrawer('all')" title="Настройки">···</button>
+        <button class="icon-btn" style="width:26px; height:26px" onclick="toggleTrayPopover()" title="Закрыть">✕</button>
+      </div>
+    </div>
+
+    <div class="tray-seg">
+      <button class="is-active" onclick="toggleTrayPopover(); simulateShot('Область экрана', '1140 × 640')">✂ Область</button>
+      <button onclick="toggleTrayPopover(); simulateShot('Весь экран', '2560 × 1440')">🖥 Экран</button>
+    </div>
+
+    <div class="row" style="gap:8px; font-size:12.5px; color:var(--text-2); padding:0 2px">
+      <span class="dot-ok"></span>
+      <span>Последний скрин в буфере · 1140×640</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:2px 2px 4px">
+      <div>
+        <div class="row row--between" style="font-size:11.5px; margin-bottom:5px"><span class="muted">RAM</span><strong class="mono">62 МБ</strong></div>
+        <div class="prog"><div class="prog__fill" style="width:18%"></div></div>
+      </div>
+      <div>
+        <div class="row row--between" style="font-size:11.5px; margin-bottom:5px"><span class="muted">CPU</span><strong class="mono">0%</strong></div>
+        <div class="prog"><div class="prog__fill" style="width:4%"></div></div>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding-top:6px; display:flex; flex-direction:column; gap:2px">
+      <button class="tray-menu-item" onclick="toggleTrayPopover(); switchView('overview')"><span>🖥</span> Открыть WhiteKit <span class="right">↗</span></button>
+      <button class="tray-menu-item" onclick="toggleTrayPopover(); showShotToast()"><span>✎</span> Править последний скрин <span class="right">›</span></button>
+      <button class="tray-menu-item" onclick="toggleTrayPopover(); switchView('youtube')"><span>↓</span> Скачать YouTube из буфера <span class="right">›</span></button>
+      <button class="tray-menu-item" onclick="toggleTrayPopover(); switchView('trim')"><span>⫴</span> Нарезать аудио <span class="right">›</span></button>
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding-top:6px">
+      <button class="tray-menu-item" style="color:var(--text-2)" onclick="toggleTrayPopover(); snack('Выход из WhiteKit')"><span>⏻</span> Выйти из WhiteKit</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       INSTANT BOTTOM-RIGHT SCREENSHOT TOAST
+       ======================================================================== -->
+  <div class="shot-toast" id="shotToast">
+    <div class="row row--between">
+      <span class="row" style="gap:7px; color:var(--ok); font-weight:650; font-size:13px"><span class="dot-ok"></span> Скопировано в буфер</span>
+      <div class="row" style="gap:6px">
+        <span class="tag mono" id="toastDim">1140 × 640</span>
+        <button class="icon-btn" style="width:24px; height:24px" onclick="hideShotToast()">✕</button>
+      </div>
+    </div>
+    <div class="shot-thumb" style="height:122px" onclick="hideShotToast(); snack('Открыт быстрый редактор скриншота')">
+      <svg width="100%" height="100%" viewBox="0 0 320 122" preserveAspectRatio="xMidYMid slice">
+        <rect width="320" height="122" fill="#0c1016"/>
+        <rect x="16" y="14" width="288" height="94" rx="9" fill="#131922" stroke="rgba(255,255,255,0.1)"/>
+        <rect x="30" y="28" width="110" height="10" rx="4" fill="#edf2f7" opacity="0.85"/>
+        <rect x="30" y="46" width="180" height="7" rx="3" fill="#94a3b8" opacity="0.45"/>
+        <rect x="30" y="66" width="84" height="24" rx="6" fill="var(--accent)"/>
+      </svg>
+      <div class="shot-thumb__hover"><span class="btn btn--xs btn--primary">Редактировать</span></div>
+    </div>
+    <div class="row">
+      <button class="btn btn--sm btn--primary" style="flex:1" onclick="hideShotToast(); snack('Открыт редактор скриншота ✓')">Редактировать</button>
+      <button class="btn btn--sm btn--soft" onclick="hideShotToast(); snack('Сохранено в Pictures/Screenshots ✓')">Сохранить</button>
+      <button class="btn btn--sm" onclick="snack('Скопировано (Ctrl+V)')">Копия</button>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const TITLES = { overview: "Обзор", screenshots: "Скриншоты", youtube: "Скачать с YouTube", mp3: "Видео → MP3", trim: "Нарезка аудио" };
+
+    /* Generate ShiftApp-style flowing silk mesh wave lines inside Hero SVG */
+    function buildSilkWave() {
+      const g = document.getElementById("silkLines");
+      let d = "";
+      for (let i = 0; i < 18; i++) {
+        const y0 = 130 - i * 4.2;
+        const c1y = 20 + i * 7.5;
+        const c2y = 175 - i * 6.8;
+        const y1 = 18 + i * 5.2;
+        d += `<path d="M 260 ${y0.toFixed(1)} C 480 ${c1y.toFixed(1)}, 660 ${c2y.toFixed(1)}, 920 ${y1.toFixed(1)}" opacity="${(0.16 + (i / 18) * 0.45).toFixed(2)}"/>`;
+      }
+      g.innerHTML = d;
+    }
+
+    function bindSeg(id, cb) {
+      const box = document.getElementById(id);
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        box.querySelectorAll("button").forEach((x) => x.classList.remove("is-active"));
+        b.classList.add("is-active");
+        cb(b.dataset.val);
+      });
+    }
+
+    function setTheme(t) {
+      root.setAttribute("data-theme", t);
+      document.getElementById("themeBtn").textContent = t === "dark" ? "☀" : "☾";
+      document.querySelectorAll("#labTheme button").forEach((b) => b.classList.toggle("is-active", b.dataset.val === t));
+      drawWave();
+    }
+    function toggleTheme() { setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"); }
+    function toggleFull() {
+      const n = root.getAttribute("data-frame") === "full" ? "desktop" : "full";
+      root.setAttribute("data-frame", n);
+      document.querySelectorAll("#labFrame button").forEach((b) => b.classList.toggle("is-active", b.dataset.val === n));
+      setTimeout(drawWave, 260);
+    }
+
+    bindSeg("labTheme", setTheme);
+    bindSeg("labAccent", (v) => { root.setAttribute("data-accent", v); drawWave(); });
+    bindSeg("labFrame", (v) => { root.setAttribute("data-frame", v); setTimeout(drawWave, 260); });
+    bindSeg("ytMode", (v) => {
+      const q = document.getElementById("ytQuality");
+      q.innerHTML = v === "audio"
+        ? "<option>192 кбит/с</option><option>256 кбит/с</option><option>320 кбит/с</option><option>128 кбит/с</option>"
+        : "<option>Лучшее</option><option>1080p</option><option>720p</option><option>480p</option>";
+    });
+
+    function switchView(v) {
+      document.querySelectorAll(".view").forEach((x) => x.classList.toggle("is-active", x.id === "view-" + v));
+      document.querySelectorAll("[data-view]").forEach((x) => x.classList.toggle("is-active", x.dataset.view === v));
+      document.getElementById("topTitle").textContent = TITLES[v] || "Обзор";
+      if (v === "trim") requestAnimationFrame(drawWave);
+    }
+    document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+
+    /* Snack & Popovers */
+    let snackT = null;
+    function snack(msg) {
+      const el = document.getElementById("snack");
+      el.textContent = msg;
+      el.classList.add("is-show");
+      clearTimeout(snackT);
+      snackT = setTimeout(() => el.classList.remove("is-show"), 2500);
+    }
+    function toggleTrayPopover() {
+      hideShotToast();
+      document.getElementById("trayPop").classList.toggle("is-open");
+    }
+    let toastT = null;
+    function showShotToast() {
+      document.getElementById("trayPop").classList.remove("is-open");
+      const el = document.getElementById("shotToast");
+      el.classList.add("is-open");
+      clearTimeout(toastT);
+      toastT = setTimeout(hideShotToast, 6500);
+    }
+    function hideShotToast() {
+      clearTimeout(toastT);
+      document.getElementById("shotToast").classList.remove("is-open");
+    }
+    function openDrawer() {
+      document.getElementById("mask").classList.add("is-open");
+      document.getElementById("drawer").classList.add("is-open");
+    }
+    function closeDrawer() {
+      document.getElementById("mask").classList.remove("is-open");
+      document.getElementById("drawer").classList.remove("is-open");
+    }
+
+    /* Screenshots Gallery */
+    const shots = [
+      { t: "14:58:12", dim: "1140 × 640", saved: false },
+      { t: "14:32:04", dim: "2560 × 1440", saved: true },
+      { t: "13:47:19", dim: "880 × 520", saved: false },
+    ];
+    function renderShots() {
+      document.getElementById("navShotCount").textContent = shots.length;
+      document.getElementById("shotGrid").innerHTML = shots.map((s) => `
+        <div class="card" style="padding:10px; display:flex; flex-direction:column; gap:8px">
+          <div class="shot-thumb" onclick="snack('Открыт редактор скриншота')">
+            <svg width="100%" height="100%" viewBox="0 0 260 110" preserveAspectRatio="xMidYMid slice">
+              <rect width="260" height="110" fill="var(--input-bg)"/>
+              <rect x="14" y="14" width="232" height="82" rx="7" fill="var(--surface)" stroke="var(--border)"/>
+              <rect x="26" y="28" width="96" height="9" rx="4" fill="var(--text)" opacity="0.78"/>
+              <rect x="26" y="45" width="150" height="6" rx="3" fill="var(--text-3)" opacity="0.5"/>
+              <rect x="26" y="64" width="68" height="20" rx="5" fill="var(--accent)"/>
+            </svg>
+            <div class="shot-thumb__hover">
+              <button class="btn btn--xs btn--primary" onclick="event.stopPropagation(); snack('Открыт редактор')">Править</button>
+              <button class="btn btn--xs" onclick="event.stopPropagation(); snack('Скопировано (Ctrl+V) ✓')">Копия</button>
+            </div>
+          </div>
+          <div class="row row--between" style="font-size:12px">
+            <span class="mono muted">${s.t} · ${s.dim}</span>
+            <span class="tag ${s.saved ? "tag--ok" : "tag--accent"}" style="height:20px; font-size:10.5px">${s.saved ? "Сохранён" : "В буфере"}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+    function simulateShot(name, dim) {
+      shots.unshift({ t: new Date().toTimeString().slice(0, 8), dim, saved: document.getElementById("autoSaveShot").checked });
+      if (shots.length > 6) shots.pop();
+      renderShots();
+      document.getElementById("toastDim").textContent = dim;
+      showShotToast();
+    }
+
+    /* YouTube Demo */
+    let ytTimer = null;
+    function runYtDemo() {
+      clearInterval(ytTimer);
+      let p = 0;
+      ytTimer = setInterval(() => {
+        p = Math.min(100, p + Math.floor(8 + Math.random() * 12));
+        document.getElementById("ytBar").style.width = p + "%";
+        document.getElementById("ytPct").textContent = p + "%";
+        document.getElementById("ytStat").textContent = p < 90 ? `Загрузка · ${(6.4 + Math.random() * 3).toFixed(1)} МБ/с` : p < 100 ? "Склейка потоков FFmpeg…" : "Готово ✓ Сохранено в Downloads";
+        if (p >= 100) clearInterval(ytTimer);
+      }, 220);
+    }
+
+    /* Interactive Waveform */
+    const total = 45.0;
+    let sPos = 8.5, ePos = 27.0, cur = 14.2, playing = false, clipOnly = false, drag = null, lastTs = 0;
+    const bars = Array.from({ length: 170 }, (_, i) => Math.max(0.08, Math.min(0.96, (0.24 + 0.68 * Math.abs(Math.sin((i / 170) * Math.PI * 5 + 0.5))) * (0.72 + 0.28 * Math.sin(i * 1.8)))));
+    const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+    function drawWave() {
+      const c = document.getElementById("waveCanvas");
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (r.width < 10) return;
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(r.width * dpr);
+      c.height = Math.round(r.height * dpr);
+      const ctx = c.getContext("2d");
+      ctx.scale(dpr, dpr);
+      const cs = getComputedStyle(root);
+      const w = r.width, h = r.height, pad = 10, top = 18, tw = w - pad * 2, th = h - top - 6, mid = top + th / 2;
+      const xOf = (t) => pad + (t / total) * tw;
+      const sx = xOf(sPos), ex = xOf(ePos), px = xOf(cur);
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = `10px ${cs.getPropertyValue("--mono")}`;
+      ctx.fillStyle = cs.getPropertyValue("--text-3").trim();
+      for (let t = 0; t <= total; t += 5) ctx.fillText(fmt(t).slice(0, 5), Math.min(w - 32, Math.max(4, xOf(t) - 12)), 11);
+
+      ctx.fillStyle = cs.getPropertyValue("--accent-soft").trim();
+      ctx.fillRect(sx, top, Math.max(1, ex - sx), th);
+      ctx.fillStyle = cs.getPropertyValue("--wave-dim").trim();
+      ctx.fillRect(pad, top, Math.max(0, sx - pad), th);
+      ctx.fillRect(ex, top, Math.max(0, pad + tw - ex), th);
+
+      const act = cs.getPropertyValue("--accent").trim();
+      const mut = cs.getPropertyValue("--wave-muted").trim();
+      const step = tw / bars.length, bw = Math.max(1.5, step * 0.62);
+      bars.forEach((amp, i) => {
+        const bx = pad + (i + 0.5) * step, hh = amp * th * 0.44;
+        ctx.fillStyle = (bx >= sx && bx <= ex) ? act : mut;
+        ctx.beginPath(); ctx.roundRect(bx - bw / 2, mid - hh, bw, hh * 2, bw / 2); ctx.fill();
+      });
+
+      const hnd = (x, col, left) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + th); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.roundRect(left ? x - 8 : x, mid - 12, 8, 24, 3); ctx.fill();
+      };
+      hnd(sx, cs.getPropertyValue("--ok").trim(), true);
+      hnd(ex, cs.getPropertyValue("--danger").trim(), false);
+
+      const ph = cs.getPropertyValue("--playhead").trim();
+      ctx.strokeStyle = ph; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, top - 2); ctx.lineTo(px, top + th + 2); ctx.stroke();
+
+      document.getElementById("waveMeta").textContent = `${fmt(cur)} / ${fmt(total)} · Фрагмент: ${fmt(ePos - sPos)}`;
+    }
+
+    const wc = document.getElementById("waveCanvas");
+    const secFrom = (e) => { const r = wc.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left - 10) / (r.width - 20))) * total; };
+    wc.addEventListener("mousedown", (e) => {
+      const r = wc.getBoundingClientRect(), tw = r.width - 20, mx = e.clientX - r.left;
+      if (Math.abs(mx - (10 + (sPos / total) * tw)) < 13) drag = "s";
+      else if (Math.abs(mx - (10 + (ePos / total) * tw)) < 13) drag = "e";
+      else { drag = "p"; cur = secFrom(e); clipOnly = false; drawWave(); }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!drag) return;
+      const v = secFrom(e);
+      if (drag === "s") sPos = Math.max(0, Math.min(v, ePos - 0.5));
+      else if (drag === "e") ePos = Math.min(total, Math.max(v, sPos + 0.5));
+      else cur = v;
+      drawWave();
+    });
+    window.addEventListener("mouseup", () => { drag = null; });
+    function togglePlay() { playing = !playing; clipOnly = false; document.getElementById("playBtn").textContent = playing ? "⏸ Пауза" : "▶ Воспроизвести"; if (playing) { lastTs = performance.now(); requestAnimationFrame(tick); } }
+    function playClip() { cur = sPos; playing = true; clipOnly = true; document.getElementById("playBtn").textContent = "⏸ Пауза"; lastTs = performance.now(); requestAnimationFrame(tick); }
+    function tick(now) {
+      if (!playing) return;
+      cur += (now - lastTs) / 1000; lastTs = now;
+      if (clipOnly && cur >= ePos) { cur = ePos; playing = false; clipOnly = false; document.getElementById("playBtn").textContent = "▶ Воспроизвести"; drawWave(); return; }
+      if (cur >= total) cur = 0;
+      drawWave(); requestAnimationFrame(tick);
+    }
+    function skip(d) { cur = Math.max(0, Math.min(total, cur + d)); drawWave(); }
+    function mark(w) { if (w === "s") sPos = Math.min(cur, ePos - 0.5); else ePos = Math.max(cur, sPos + 0.5); drawWave(); }
+
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); hideShotToast(); document.getElementById("trayPop").classList.remove("is-open"); } });
+    window.addEventListener("resize", drawWave);
+
+    buildSilkWave();
+    renderShots();
+  </script>
+</body>
+</html>
