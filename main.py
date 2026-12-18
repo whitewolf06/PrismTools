@@ -1,4 +1,4 @@
-"""Application entry point (Legato UI themed build)."""
+"""WhiteKit desktop multitool entry point."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main() -> int:
     load_legato_fonts()
 
     settings = load_settings()
-    app.setStyleSheet(get_app_stylesheet(settings.ui_theme))
+    app.setStyleSheet(get_app_stylesheet(settings.ui_theme, settings.ui_accent))
 
     icon_path = get_assets_dir() / "icon.ico"
     if icon_path.is_file():

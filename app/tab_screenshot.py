@@ -1,4 +1,4 @@
-"""Tab 4: Fast screenshots, instant bottom-right Legato toast, editor launcher, hotkeys & history."""
+"""Screenshots workspace: clean capture actions + visual Screenshot Library (session + disk)."""
 
 from __future__ import annotations
 
@@ -7,25 +7,22 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication, QPixmap, QScreen
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication, QImageReader, QMouseEvent, QPixmap, QScreen
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
-    QFileDialog,
-    QFormLayout,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
-from .config import AppSettings, open_in_explorer, safe_is_dir, safe_is_file, save_settings
-from .hotkeys import AREA_HOTKEY_PRESETS, FULL_HOTKEY_PRESETS, get_hotkey_label
+from .config import AppSettings, open_in_explorer, safe_is_dir, safe_is_file
+from .hotkeys import get_hotkey_label
 from .screenshot_capture import (
     MultiScreenAreaCapture,
     ScreenshotToast,
@@ -35,7 +32,10 @@ from .screenshot_capture import (
     save_pixmap_to_folder,
 )
 from .screenshot_editor import ScreenshotEditorWindow
-from .styles import CollapsibleSection, SegmentedControl, make_card
+from .styles import get_theme, make_card
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+MAX_DISK_CARDS = 24
 
 
 @dataclass
@@ -46,18 +46,83 @@ class ScreenshotRecord:
     saved_path: str = ""
 
 
-class ScreenshotTab(QWidget):
-    """Tab widget managing instant screen capture, custom toast, editor, hotkeys, and history."""
+@dataclass
+class _DiskShotItem:
+    path: Path
+    mtime: float
+    width: int
+    height: int
+    thumb: QPixmap
 
-    hotkeys_changed = Signal()
+
+class _ClickableThumb(QLabel):
+    clicked = Signal()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+def _short_path(path_str: str, max_len: int = 44) -> str:
+    if len(path_str) <= max_len:
+        return path_str
+    p = Path(path_str)
+    parts = p.parts
+    if len(parts) >= 3:
+        tail = str(Path(*parts[-2:]))
+        if len(tail) + 5 <= max_len:
+            return f"{parts[0]}…\\{tail}"
+    return "…" + path_str[-(max_len - 1) :]
+
+
+def _load_disk_thumbnail(path: Path, box_w: int = 340, box_h: int = 140) -> Optional[_DiskShotItem]:
+    """Read image metadata and scaled thumbnail cleanly without keeping full-res decoded bitmap in RAM."""
+    try:
+        st = path.stat()
+        reader = QImageReader(str(path))
+        reader.setAutoTransform(True)
+        orig_sz = reader.size()
+        if orig_sz.isValid() and orig_sz.width() > 0 and orig_sz.height() > 0:
+            scaled_sz = orig_sz.scaled(QSize(box_w, box_h), Qt.AspectRatioMode.KeepAspectRatio)
+            reader.setScaledSize(scaled_sz)
+            w, h = orig_sz.width(), orig_sz.height()
+        else:
+            w, h = 0, 0
+        img = reader.read()
+        if img.isNull():
+            return None
+        if w == 0 or h == 0:
+            w, h = img.width(), img.height()
+        pm = QPixmap.fromImage(img)
+        if pm.width() > box_w or pm.height() > box_h:
+            pm = pm.scaled(
+                box_w,
+                box_h,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        return _DiskShotItem(path=path, mtime=st.st_mtime, width=w, height=h, thumb=pm)
+    except OSError:
+        return None
+
+
+class ScreenshotTab(QWidget):
+    """Focused Screenshots tool with quick capture bar, custom toast, editor, and Screenshot Library."""
+
+    open_settings_requested = Signal(str)  # section key ("shots")
     hide_main_window_requested = Signal()
     restore_main_window_requested = Signal()
+    library_changed = Signal(int)  # total items count
+    activity_logged = Signal(str, str, str, str, object)  # icon, title, tool, meta, callback
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.settings = settings
-        self._loading = False
         self._records: list[ScreenshotRecord] = []
+        self._disk_items: list[_DiskShotItem] = []
         self._next_record_id = 1
         self._active_capture: Optional[MultiScreenAreaCapture] = None
         self._active_toast: Optional[ScreenshotToast] = None
@@ -65,9 +130,8 @@ class ScreenshotTab(QWidget):
         self._hid_window_for_capture = False
 
         self._build_ui()
-        self._load_from_settings()
-        self._refresh_button_labels()
-        self._render_history()
+        self.sync_from_settings()
+        self.reload_library()
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -77,23 +141,20 @@ class ScreenshotTab(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         content = QWidget()
         root = QVBoxLayout(content)
-        root.setContentsMargins(14, 14, 14, 12)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 16, 18, 18)
+        root.setSpacing(14)
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
-        # 1. Quick Capture Card
+        # 1. Clean Top Action Card (no inline settings clutter!)
         cap_card = make_card()
         cc = QVBoxLayout(cap_card)
-        cc.setContentsMargins(14, 12, 14, 12)
+        cc.setContentsMargins(15, 13, 15, 13)
         cc.setSpacing(10)
-
-        cap_title = QLabel("Быстрый скриншот")
-        cap_title.setObjectName("SectionTitle")
-        cc.addWidget(cap_title)
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
@@ -119,31 +180,41 @@ class ScreenshotTab(QWidget):
         btn_row.addWidget(self.all_screens_btn)
 
         btn_row.addStretch()
+
+        self.open_dir_btn = QPushButton("📁  Папка")
+        self.open_dir_btn.setToolTip("Открыть папку хранения скриншотов в Проводнике")
+        self.open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.open_dir_btn.clicked.connect(self.open_screenshots_folder)
+        btn_row.addWidget(self.open_dir_btn)
+
+        self.settings_btn = QPushButton("⚙  Настройки")
+        self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setToolTip("Папка хранения, формат, шаблон имени и горячие клавиши")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("shots"))
+        btn_row.addWidget(self.settings_btn)
         cc.addLayout(btn_row)
 
-        opts_row = QHBoxLayout()
-        opts_row.setSpacing(14)
+        # Compact status / rule pills row
+        meta_row = QHBoxLayout()
+        meta_row.setSpacing(8)
+        self.hk_pill = QLabel("")
+        self.hk_pill.setObjectName("KbdPill")
+        meta_row.addWidget(self.hk_pill)
 
-        delay_lbl = QLabel("Задержка:")
-        delay_lbl.setObjectName("MutedLabel")
-        opts_row.addWidget(delay_lbl)
+        self.folder_pill = QLabel("")
+        self.folder_pill.setObjectName("TagNeutral")
+        meta_row.addWidget(self.folder_pill)
 
-        self.delay_combo = QComboBox()
-        self.delay_combo.setMinimumWidth(135)
-        self.delay_combo.addItem("Без задержки", 0)
-        self.delay_combo.addItem("3 секунды", 3)
-        self.delay_combo.addItem("5 секунд", 5)
-        self.delay_combo.currentIndexChanged.connect(self._save_current_settings)
-        opts_row.addWidget(self.delay_combo)
+        self.rule_pill = QLabel("")
+        self.rule_pill.setObjectName("TagNeutral")
+        meta_row.addWidget(self.rule_pill)
 
-        self.hide_window_chk = QCheckBox("Скрывать окно приложения при съёмке")
-        self.hide_window_chk.stateChanged.connect(self._save_current_settings)
-        opts_row.addWidget(self.hide_window_chk)
-        opts_row.addStretch()
-        cc.addLayout(opts_row)
+        meta_row.addStretch()
+        cc.addLayout(meta_row)
 
         self.status_banner = QLabel(
-            "Скриншот мгновенно копируется в буфер (можно сразу жать Ctrl+V) и показывает компактное уведомление внизу."
+            "Скриншот мгновенно копируется в буфер (Ctrl+V) и появляется в библиотеке ниже."
         )
         self.status_banner.setObjectName("BannerNormal")
         self.status_banner.setWordWrap(True)
@@ -151,179 +222,72 @@ class ScreenshotTab(QWidget):
 
         root.addWidget(cap_card)
 
-        # 2. Behavior & Save Folder Card
-        beh_card = make_card()
-        bc = QVBoxLayout(beh_card)
-        bc.setContentsMargins(14, 12, 14, 12)
-        bc.setSpacing(10)
+        # 2. Screenshots Library Header + Grid
+        lib_head = QHBoxLayout()
+        lib_head.setSpacing(8)
+        self.library_title = QLabel("Библиотека скриншотов (0)")
+        self.library_title.setObjectName("DropTitle")
+        lib_head.addWidget(self.library_title)
+        lib_head.addStretch()
 
-        after_row = QHBoxLayout()
-        after_row.setSpacing(12)
-        after_lbl = QLabel("После съёмки:")
-        after_lbl.setObjectName("SectionTitle")
-        after_row.addWidget(after_lbl)
+        self.refresh_btn = QPushButton("↻  Обновить")
+        self.refresh_btn.setObjectName("SmallButton")
+        self.refresh_btn.setToolTip("Пересканировать папку скриншотов")
+        self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.refresh_btn.clicked.connect(self.reload_library)
+        lib_head.addWidget(self.refresh_btn)
 
-        self.after_segmented = SegmentedControl(
-            [("toast", "Уведомление внизу"), ("editor", "Сразу редактор")]
-        )
-        self.after_segmented.changed.connect(self._save_current_settings)
-        after_row.addWidget(self.after_segmented)
-        after_row.addStretch()
-        bc.addLayout(after_row)
+        self.clear_session_btn = QPushButton("Убрать несохранённые")
+        self.clear_session_btn.setObjectName("SmallButton")
+        self.clear_session_btn.setToolTip("Очистить временные скриншоты из памяти (файлы на диске не удаляются)")
+        self.clear_session_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_session_btn.clicked.connect(self._clear_unsaved_session)
+        lib_head.addWidget(self.clear_session_btn)
+        root.addLayout(lib_head)
 
-        self.auto_save_chk = QCheckBox(
-            "Автоматически сохранять файл сразу при съёмке (если выключено — сохраняется только по кнопке)"
-        )
-        self.auto_save_chk.stateChanged.connect(self._save_current_settings)
-        bc.addWidget(self.auto_save_chk)
+        self.grid_host = QWidget()
+        self.grid_host.setStyleSheet("background: transparent;")
+        self.grid_layout = QGridLayout(self.grid_host)
+        self.grid_layout.setContentsMargins(0, 0, 0, 0)
+        self.grid_layout.setHorizontalSpacing(12)
+        self.grid_layout.setVerticalSpacing(12)
+        root.addWidget(self.grid_host)
 
-        folder_lbl = QLabel("Папка для сохранения скриншотов:")
-        folder_lbl.setObjectName("SectionTitle")
-        bc.addWidget(folder_lbl)
-
-        dir_row = QHBoxLayout()
-        dir_row.setSpacing(8)
-        self.output_dir_edit = QLineEdit()
-        self.output_dir_edit.setReadOnly(True)
-        dir_row.addWidget(self.output_dir_edit, stretch=1)
-
-        self.browse_dir_btn = QPushButton("Обзор...")
-        self.browse_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.browse_dir_btn.clicked.connect(self._choose_output_dir)
-        dir_row.addWidget(self.browse_dir_btn)
-
-        self.open_dir_btn = QPushButton("Открыть папку")
-        self.open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_dir_btn.clicked.connect(self._open_screenshots_folder)
-        dir_row.addWidget(self.open_dir_btn)
-        bc.addLayout(dir_row)
-
-        root.addWidget(beh_card)
-
-        # 3. Collapsible Global Hotkeys & Tray section
-        self.hotkeys_section = CollapsibleSection("Горячие клавиши и работа в фоне (трей)", expanded=False)
-        hk_form = QFormLayout()
-        hk_form.setContentsMargins(0, 0, 0, 0)
-        hk_form.setSpacing(8)
-        hk_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        area_hk_row = QHBoxLayout()
-        area_hk_row.setSpacing(8)
-        self.area_hk_combo = QComboBox()
-        self.area_hk_combo.setMinimumWidth(190)
-        for key, label, _m, _v in AREA_HOTKEY_PRESETS:
-            self.area_hk_combo.addItem(label, key)
-        self.area_hk_combo.currentIndexChanged.connect(self._on_hotkey_combo_changed)
-        area_hk_row.addWidget(self.area_hk_combo)
-        self.area_hk_status = QLabel("")
-        self.area_hk_status.setObjectName("MutedLabel")
-        area_hk_row.addWidget(self.area_hk_status)
-        area_hk_row.addStretch()
-        hk_form.addRow("Скриншот области:", area_hk_row)
-
-        full_hk_row = QHBoxLayout()
-        full_hk_row.setSpacing(8)
-        self.full_hk_combo = QComboBox()
-        self.full_hk_combo.setMinimumWidth(190)
-        for key, label, _m, _v in FULL_HOTKEY_PRESETS:
-            self.full_hk_combo.addItem(label, key)
-        self.full_hk_combo.currentIndexChanged.connect(self._on_hotkey_combo_changed)
-        full_hk_row.addWidget(self.full_hk_combo)
-        self.full_hk_status = QLabel("")
-        self.full_hk_status.setObjectName("MutedLabel")
-        full_hk_row.addWidget(self.full_hk_status)
-        full_hk_row.addStretch()
-        hk_form.addRow("Скриншот всего экрана:", full_hk_row)
-
-        self.hotkeys_section.content_layout.addLayout(hk_form)
-
-        self.tray_on_close_chk = QCheckBox(
-            "Сворачивать в трей при закрытии окна (чтобы горячие клавиши работали всегда)"
-        )
-        self.tray_on_close_chk.stateChanged.connect(self._save_current_settings)
-        self.hotkeys_section.content_layout.addWidget(self.tray_on_close_chk)
-
-        root.addWidget(self.hotkeys_section)
-
-        # 4. Session History Card
-        hist_card = make_card()
-        hc = QVBoxLayout(hist_card)
-        hc.setContentsMargins(14, 12, 14, 12)
-        hc.setSpacing(8)
-
-        hist_head = QHBoxLayout()
-        self.history_title = QLabel("Последние скриншоты (0)")
-        self.history_title.setObjectName("SectionTitle")
-        hist_head.addWidget(self.history_title)
-        hist_head.addStretch()
-
-        self.clear_history_btn = QPushButton("Очистить ленту")
-        self.clear_history_btn.setObjectName("SmallButton")
-        self.clear_history_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.clear_history_btn.clicked.connect(self._clear_history)
-        hist_head.addWidget(self.clear_history_btn)
-        hc.addLayout(hist_head)
-
-        self.history_container = QWidget()
-        self.history_container.setStyleSheet("background: transparent;")
-        self.history_layout = QVBoxLayout(self.history_container)
-        self.history_layout.setContentsMargins(0, 0, 0, 0)
-        self.history_layout.setSpacing(8)
-        hc.addWidget(self.history_container)
-
-        root.addWidget(hist_card)
         root.addStretch(1)
 
-    def _load_from_settings(self) -> None:
-        self._loading = True
-        try:
-            d_idx = self.delay_combo.findData(self.settings.shot_delay_sec)
-            if d_idx >= 0:
-                self.delay_combo.setCurrentIndex(d_idx)
-            self.hide_window_chk.setChecked(self.settings.shot_hide_window)
-            self.after_segmented.set_value(self.settings.shot_after_capture, emit=False)
-            self.auto_save_chk.setChecked(self.settings.shot_auto_save)
-            self.output_dir_edit.setText(self.settings.shot_output_dir)
-
-            a_idx = self.area_hk_combo.findData(self.settings.shot_hotkey_area)
-            if a_idx >= 0:
-                self.area_hk_combo.setCurrentIndex(a_idx)
-            f_idx = self.full_hk_combo.findData(self.settings.shot_hotkey_full)
-            if f_idx >= 0:
-                self.full_hk_combo.setCurrentIndex(f_idx)
-            self.tray_on_close_chk.setChecked(self.settings.shot_tray_on_close)
-        finally:
-            self._loading = False
-
-    def _save_current_settings(self) -> None:
-        if self._loading:
-            return
-        self.settings.shot_delay_sec = int(self.delay_combo.currentData())
-        self.settings.shot_hide_window = self.hide_window_chk.isChecked()
-        self.settings.shot_after_capture = self.after_segmented.value()
-        self.settings.shot_auto_save = self.auto_save_chk.isChecked()
-        self.settings.shot_output_dir = self.output_dir_edit.text().strip()
-        self.settings.shot_hotkey_area = str(self.area_hk_combo.currentData())
-        self.settings.shot_hotkey_full = str(self.full_hk_combo.currentData())
-        self.settings.shot_tray_on_close = self.tray_on_close_chk.isChecked()
-        save_settings(self.settings)
-
-    def _on_hotkey_combo_changed(self) -> None:
-        if self._loading:
-            return
-        self._save_current_settings()
-        self._refresh_button_labels()
-        self.hotkeys_changed.emit()
-
-    def _refresh_button_labels(self) -> None:
+    # ---------- Sync & Settings ----------
+    def sync_from_settings(self) -> None:
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
-        self.area_btn.setText(f"✂  Выделить область ({area_hk})" if area_hk else "✂  Выделить область")
-        self.full_btn.setText(f"🖥  Весь экран ({full_hk})" if full_hk else "🖥  Весь экран")
+        self.area_btn.setText("✂  Выделить область")
+        self.area_btn.setToolTip(f"Скриншот области ({area_hk})" if area_hk else "Скриншот области")
+        self.full_btn.setText("🖥  Весь экран")
+        self.full_btn.setToolTip(f"Весь экран ({full_hk})" if full_hk else "Весь экран")
+        if area_hk:
+            self.hk_pill.setText(area_hk)
+            self.hk_pill.setToolTip(
+                f"Область: {area_hk}" + (f"  •  Весь экран: {full_hk}" if full_hk else "")
+            )
+            self.hk_pill.setVisible(True)
+        else:
+            self.hk_pill.setVisible(False)
 
-    def set_hotkey_status(self, area_ok: bool, area_text: str, full_ok: bool, full_text: str) -> None:
-        self.area_hk_status.setText(f"✓ {area_text}" if area_ok else f"⚠ {area_text}")
-        self.full_hk_status.setText(f"✓ {full_text}" if full_ok else f"⚠ {full_text}")
+        self.folder_pill.setText(f"📁  {_short_path(self.settings.shot_output_dir, max_len=34)}")
+        self.folder_pill.setToolTip(self.settings.shot_output_dir)
+
+        mode_str = "Автосохранение" if self.settings.shot_auto_save else "По кнопке"
+        after_str = "Редактор" if self.settings.shot_after_capture == "editor" else "Уведомление"
+        delay_str = f" · {self.settings.shot_delay_sec} с" if self.settings.shot_delay_sec else ""
+        self.rule_pill.setText(f"{self.settings.shot_format.upper()} · {mode_str} · {after_str}{delay_str}")
+
+    def open_screenshots_folder(self) -> None:
+        folder = Path(self.settings.shot_output_dir)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -337,29 +301,12 @@ class ScreenshotTab(QWidget):
         self.status_banner.style().unpolish(self.status_banner)
         self.status_banner.style().polish(self.status_banner)
 
-    def _choose_output_dir(self) -> None:
-        start = self.output_dir_edit.text().strip() or self.settings.shot_output_dir
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для сохранения скриншотов", start)
-        if chosen:
-            self.output_dir_edit.setText(chosen)
-            self._save_current_settings()
-
-    def _open_screenshots_folder(self) -> None:
-        folder = Path(self.output_dir_edit.text().strip())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
-
     # ---------- Capture Pipeline ----------
     def trigger_capture(self, mode: str, from_ui: bool = False) -> None:
         """Start area, active-screen, or all-screens capture cleanly."""
         if self._active_capture is not None:
             return
 
-        # Close any previous toast so it never appears inside the new screenshot
         if self._active_toast is not None:
             try:
                 self._active_toast.close()
@@ -380,12 +327,14 @@ class ScreenshotTab(QWidget):
         if delay_ms > 0:
             QTimer.singleShot(delay_ms, lambda m=mode: self._execute_capture(m))
         else:
-            # Tiny 20ms yield lets Qt finish closing any toast before grabbing pixels
             QTimer.singleShot(20, lambda m=mode: self._execute_capture(m))
 
     def _execute_capture(self, mode: str) -> None:
         if mode == "area":
-            cap = MultiScreenAreaCapture(theme_name=self.settings.ui_theme)
+            cap = MultiScreenAreaCapture(
+                theme_name=self.settings.ui_theme,
+                accent_name=self.settings.ui_accent,
+            )
             cap.captured.connect(self._on_captured)
             cap.cancelled.connect(self._on_capture_cancelled)
             self._active_capture = cap
@@ -408,18 +357,24 @@ class ScreenshotTab(QWidget):
         if pixmap.isNull():
             return
 
-        # 1. Instant clipboard copy (< 15ms) — Ctrl+V works immediately!
+        # 1. Instant clipboard copy (< 15ms)
         copy_pixmap_to_clipboard(pixmap)
 
-        # 2. Optional auto-save (OFF by default per user request!)
+        # 2. Optional auto-save (OFF by default per user preference)
         saved_path = ""
         if self.settings.shot_auto_save:
             try:
-                saved_path = str(save_pixmap_to_folder(pixmap, self.settings.shot_output_dir, ext="png"))
+                saved = save_pixmap_to_folder(
+                    pixmap,
+                    self.settings.shot_output_dir,
+                    ext=self.settings.shot_format,
+                    naming=self.settings.shot_naming,
+                )
+                saved_path = str(saved)
             except Exception as exc:
                 self._set_banner(f"Скопировано в буфер, но не удалось сохранить файл: {exc}", "warning")
 
-        # 3. Record in session history
+        # 3. Record in session memory
         rec = ScreenshotRecord(
             record_id=self._next_record_id,
             pixmap=pixmap,
@@ -430,7 +385,10 @@ class ScreenshotTab(QWidget):
         self._records.insert(0, rec)
         if len(self._records) > 12:
             self._records.pop()
-        self._render_history()
+
+        if saved_path:
+            self._scan_disk_folder()
+        self._render_library()
 
         status_msg = (
             f"Скриншот {pixmap.width()} × {pixmap.height()} px скопирован в буфер и сохранён."
@@ -439,7 +397,15 @@ class ScreenshotTab(QWidget):
         )
         self._set_banner(status_msg, "success")
 
-        # 4. Show instant bottom-right Legato toast OR open editor immediately
+        self.activity_logged.emit(
+            "✂",
+            Path(saved_path).name if saved_path else f"Скриншот {pixmap.width()}×{pixmap.height()}",
+            "Скриншоты",
+            "Сохранён" if saved_path else "В буфере",
+            lambda r=rec: self.open_editor_for_record(r),
+        )
+
+        # 4. Show instant floating toast OR open editor directly
         if self.settings.shot_after_capture == "editor":
             self.open_editor_for_record(rec)
         else:
@@ -457,6 +423,9 @@ class ScreenshotTab(QWidget):
             pixmap=rec.pixmap,
             output_dir=self.settings.shot_output_dir,
             theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+            file_format=self.settings.shot_format,
+            naming=self.settings.shot_naming,
             saved_path=rec.saved_path,
         )
         toast.edit_requested.connect(lambda _pm, _sp, r=rec: self.open_editor_for_record(r))
@@ -468,11 +437,15 @@ class ScreenshotTab(QWidget):
     def _on_toast_destroyed(self) -> None:
         self._active_toast = None
 
+    # ---------- Editor Launching ----------
     def open_editor_for_record(self, rec: ScreenshotRecord) -> ScreenshotEditorWindow:
         editor = ScreenshotEditorWindow(
             pixmap=rec.pixmap,
             output_dir=self.settings.shot_output_dir,
             theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+            file_format=self.settings.shot_format,
+            naming=self.settings.shot_naming,
             saved_path=rec.saved_path,
             parent=None,
         )
@@ -486,6 +459,53 @@ class ScreenshotTab(QWidget):
         editor.activateWindow()
         return editor
 
+    def open_editor_for_disk_file(self, file_path: Path) -> Optional[ScreenshotEditorWindow]:
+        if not safe_is_file(file_path):
+            self._set_banner("Файл скриншота не найден на диске.", "warning")
+            self.reload_library()
+            return None
+        pm = QPixmap(str(file_path))
+        if pm.isNull():
+            self._set_banner(f"Не удалось открыть изображение: {file_path.name}", "error")
+            return None
+
+        editor = ScreenshotEditorWindow(
+            pixmap=pm,
+            output_dir=self.settings.shot_output_dir,
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+            file_format=self.settings.shot_format,
+            naming=self.settings.shot_naming,
+            saved_path=str(file_path),
+            parent=None,
+        )
+        editor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        editor.screenshot_saved.connect(lambda _p, _pm: self.reload_library())
+        editor.destroyed.connect(lambda _obj=None, e=editor: self._on_editor_closed(e))
+        self._open_editors.append(editor)
+        editor.show()
+        editor.raise_()
+        editor.activateWindow()
+        return editor
+
+    def edit_latest_screenshot(self) -> None:
+        if self._records:
+            self.open_editor_for_record(self._records[0])
+        elif self._disk_items:
+            self.open_editor_for_disk_file(self._disk_items[0].path)
+
+    def get_latest_shot_summary(self) -> tuple[str, bool, int]:
+        """Return (status_line, has_any_shot, total_library_count) for TrayPopover."""
+        total = self._total_library_count()
+        if self._records:
+            rec = self._records[0]
+            where = "сохранён" if rec.saved_path else "в буфере"
+            return f"Последний скрин ({where}) · {rec.pixmap.width()}×{rec.pixmap.height()}", True, total
+        if self._disk_items:
+            item = self._disk_items[0]
+            return f"Последний скрин · {item.width}×{item.height}", True, total
+        return "", False, total
+
     def _on_editor_closed(self, editor: ScreenshotEditorWindow) -> None:
         self._open_editors = [e for e in self._open_editors if e is not editor]
 
@@ -493,111 +513,319 @@ class ScreenshotTab(QWidget):
         rec.pixmap = pixmap
         if saved_path:
             rec.saved_path = saved_path
-        self._render_history()
+            self._scan_disk_folder()
+        self._render_library()
 
+    # ---------- Record & Disk Actions ----------
     def _save_record_now(self, rec: ScreenshotRecord) -> None:
         if safe_is_file(rec.saved_path):
             open_in_explorer(rec.saved_path, select_file=True)
             return
         try:
-            saved = save_pixmap_to_folder(rec.pixmap, self.settings.shot_output_dir, ext="png")
+            saved = save_pixmap_to_folder(
+                rec.pixmap,
+                self.settings.shot_output_dir,
+                ext=self.settings.shot_format,
+                naming=self.settings.shot_naming,
+            )
             rec.saved_path = str(saved)
             self._set_banner(f"Сохранено: {saved.name}", "success")
-            self._render_history()
+            self._scan_disk_folder()
+            self._render_library()
         except Exception as exc:
             self._set_banner(f"Ошибка сохранения: {exc}", "error")
 
     def _copy_record_now(self, rec: ScreenshotRecord) -> None:
         copy_pixmap_to_clipboard(rec.pixmap)
-        self._set_banner("Скриншот снова скопирован в буфер обмена (Ctrl+V).", "success")
+        self._set_banner("Скриншот скопирован в буфер обмена (Ctrl+V).", "success")
 
-    def _clear_history(self) -> None:
-        self._records.clear()
-        self._render_history()
+    def _remove_record(self, rec: ScreenshotRecord) -> None:
+        self._records = [r for r in self._records if r.record_id != rec.record_id]
+        self._render_library()
 
-    def _render_history(self) -> None:
-        while self.history_layout.count():
-            child = self.history_layout.takeAt(0)
-            widget = child.widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
-
-        self.history_title.setText(f"Последние скриншоты ({len(self._records)})")
-        self.clear_history_btn.setEnabled(bool(self._records))
-
-        if not self._records:
-            empty = QLabel(
-                "Скриншотов пока нет. Нажмите «Выделить область» или горячую клавишу — "
-                "они появятся здесь для быстрого редактирования и повторного копирования."
-            )
-            empty.setObjectName("MutedLabel")
-            empty.setWordWrap(True)
-            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setContentsMargins(12, 16, 12, 16)
-            self.history_layout.addWidget(empty)
+    def _copy_disk_file(self, path: Path) -> None:
+        if not safe_is_file(path):
+            self.reload_library()
             return
+        pm = QPixmap(str(path))
+        if not pm.isNull():
+            copy_pixmap_to_clipboard(pm)
+            self._set_banner(f"Скопировано в буфер: {path.name}", "success")
+
+    def _delete_disk_file(self, path: Path) -> None:
+        reply = QMessageBox.question(
+            self,
+            "Удалить скриншот?",
+            f"Удалить файл с диска?\n{path.name}",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            path.unlink(missing_ok=True)
+            # Detach saved_path from any matching session record too
+            norm = str(path.resolve()).lower()
+            for rec in self._records:
+                if rec.saved_path:
+                    try:
+                        if str(Path(rec.saved_path).resolve()).lower() == norm:
+                            rec.saved_path = ""
+                    except OSError:
+                        pass
+            self._set_banner(f"Удалён файл: {path.name}", "normal")
+        except OSError as exc:
+            self._set_banner(f"Не удалось удалить файл: {exc}", "error")
+        self.reload_library()
+
+    def _clear_unsaved_session(self) -> None:
+        self._records = [r for r in self._records if r.saved_path]
+        self._render_library()
+
+    # ---------- Library Scanning & Rendering ----------
+    def reload_library(self) -> None:
+        self._scan_disk_folder()
+        self._render_library()
+
+    def _scan_disk_folder(self) -> None:
+        self._disk_items.clear()
+        folder_str = self.settings.shot_output_dir
+        if not safe_is_dir(folder_str):
+            return
+        folder = Path(folder_str)
+        try:
+            candidates: list[tuple[float, Path]] = []
+            for entry in folder.iterdir():
+                try:
+                    if entry.is_file() and entry.suffix.lower() in IMAGE_EXTENSIONS:
+                        candidates.append((entry.stat().st_mtime, entry))
+                except OSError:
+                    continue
+            candidates.sort(key=lambda pair: pair[0], reverse=True)
+            for _mt, img_path in candidates[:MAX_DISK_CARDS]:
+                item = _load_disk_thumbnail(img_path)
+                if item is not None:
+                    self._disk_items.append(item)
+        except OSError:
+            pass
+
+    def _merged_library_items(self) -> list[tuple[str, object]]:
+        """Return deduplicated list of ('session', ScreenshotRecord) + ('disk', _DiskShotItem)."""
+        items: list[tuple[str, object]] = []
+        seen_paths: set[str] = set()
 
         for rec in self._records:
-            row_card = QFrame()
-            row_card.setObjectName("Card")
-            rl = QHBoxLayout(row_card)
-            rl.setContentsMargins(10, 8, 10, 8)
-            rl.setSpacing(10)
+            items.append(("session", rec))
+            if rec.saved_path:
+                try:
+                    seen_paths.add(str(Path(rec.saved_path).resolve()).lower())
+                except OSError:
+                    seen_paths.add(rec.saved_path.lower())
 
-            thumb = QLabel()
-            thumb.setFixedSize(96, 54)
-            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumb.setPixmap(
-                rec.pixmap.scaled(
-                    92,
-                    50,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
+        for d_item in self._disk_items:
+            try:
+                norm = str(d_item.path.resolve()).lower()
+            except OSError:
+                norm = str(d_item.path).lower()
+            if norm not in seen_paths:
+                items.append(("disk", d_item))
+
+        return items
+
+    def _total_library_count(self) -> int:
+        return len(self._merged_library_items())
+
+    def _render_library(self) -> None:
+        while self.grid_layout.count():
+            child = self.grid_layout.takeAt(0)
+            w = child.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+
+        merged = self._merged_library_items()
+        total = len(merged)
+        self.library_title.setText(f"Библиотека скриншотов ({total})")
+        has_unsaved = any(not r.saved_path for r in self._records)
+        self.clear_session_btn.setEnabled(has_unsaved)
+        self.library_changed.emit(total)
+
+        if not merged:
+            empty_card = make_card()
+            el = QVBoxLayout(empty_card)
+            el.setContentsMargins(20, 26, 20, 26)
+            el.setSpacing(6)
+            area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
+            t1 = QLabel("Библиотека скриншотов пока пуста")
+            t1.setObjectName("DropTitle")
+            t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            el.addWidget(t1)
+
+            hint = (
+                f"Сделайте скриншот кнопкой выше или клавишей {area_hk}. "
+                "Здесь появятся свежие снимки из буфера и сохранённые файлы из вашей папки скриншотов."
+                if area_hk
+                else "Сделайте скриншот кнопкой выше. Здесь появятся свежие снимки из буфера и файлы из папки скриншотов."
             )
-            rl.addWidget(thumb)
+            t2 = QLabel(hint)
+            t2.setObjectName("MutedLabel")
+            t2.setWordWrap(True)
+            t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            el.addWidget(t2)
 
-            info_v = QVBoxLayout()
-            info_v.setSpacing(2)
-            top_txt = QLabel(f"{rec.created_at}  •  {rec.pixmap.width()} × {rec.pixmap.height()} px")
-            top_txt.setObjectName("SectionTitle")
-            info_v.addWidget(top_txt)
+            self.grid_layout.addWidget(empty_card, 0, 0, 1, 2)
+            return
 
-            sub_txt = QLabel(
-                f"Сохранён: {Path(rec.saved_path).name}"
-                if rec.saved_path
-                else "Только в буфере (не сохранён на диск)"
-            )
-            sub_txt.setObjectName("MutedLabel")
-            info_v.addWidget(sub_txt)
-            rl.addLayout(info_v, stretch=1)
+        cols = 2
+        for idx, (kind, payload) in enumerate(merged):
+            row = idx // cols
+            col = idx % cols
+            if kind == "session":
+                card = self._build_session_card(payload)  # type: ignore[arg-type]
+            else:
+                card = self._build_disk_card(payload)  # type: ignore[arg-type]
+            self.grid_layout.addWidget(card, row, col)
 
-            edit_btn = QPushButton("Редактировать")
-            edit_btn.setObjectName("SoftButton")
-            edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            edit_btn.clicked.connect(lambda _c=False, r=rec: self.open_editor_for_record(r))
-            rl.addWidget(edit_btn)
+        for c in range(cols):
+            self.grid_layout.setColumnStretch(c, 1)
 
-            copy_btn = QPushButton("Копия")
-            copy_btn.setObjectName("SmallButton")
-            copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            copy_btn.clicked.connect(lambda _c=False, r=rec: self._copy_record_now(r))
-            rl.addWidget(copy_btn)
+    def _build_card_shell(
+        self,
+        thumb_pm: QPixmap,
+        title: str,
+        subtitle: str,
+        badge_text: str,
+        badge_saved: bool,
+        on_open_editor,
+        on_copy,
+        save_label: str,
+        on_save_or_reveal,
+        on_remove,
+        remove_tooltip: str,
+    ) -> QFrame:
+        t = get_theme(self.settings.ui_theme, self.settings.ui_accent)
+        card = make_card()
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(10, 10, 10, 10)
+        cl.setSpacing(8)
 
-            save_btn = QPushButton("В папке" if rec.saved_path else "Сохранить")
-            save_btn.setObjectName("SmallButton")
-            save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            save_btn.clicked.connect(lambda _c=False, r=rec: self._save_record_now(r))
-            rl.addWidget(save_btn)
+        # Clickable thumbnail stage
+        thumb = _ClickableThumb()
+        thumb.setFixedHeight(144)
+        thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        thumb.setCursor(Qt.CursorShape.PointingHandCursor)
+        thumb.setToolTip("Нажмите, чтобы открыть в редакторе")
+        thumb.setStyleSheet(
+            f"QLabel {{ background-color: {t['input_bg']}; border: 1px solid {t['border']}; "
+            f"border-radius: 8px; padding: 4px; }}"
+            f"QLabel:hover {{ border-color: {t['accent']}; }}"
+        )
+        scaled = thumb_pm.scaled(
+            336,
+            134,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        thumb.setPixmap(scaled)
+        thumb.clicked.connect(on_open_editor)
+        cl.addWidget(thumb)
 
-            self.history_layout.addWidget(row_card)
+        # Title + Badge row
+        meta_top = QHBoxLayout()
+        meta_top.setSpacing(6)
+        title_lbl = QLabel(title)
+        title_lbl.setObjectName("SectionTitle")
+        title_lbl.setToolTip(title)
+        meta_top.addWidget(title_lbl, stretch=1)
 
-    def apply_theme(self, theme_name: str) -> None:
+        badge = QLabel(badge_text)
+        badge.setObjectName("TagOk" if badge_saved else "ThemeBadge")
+        meta_top.addWidget(badge)
+        cl.addLayout(meta_top)
+
+        sub_lbl = QLabel(subtitle)
+        sub_lbl.setObjectName("MutedLabel")
+        cl.addWidget(sub_lbl)
+
+        # Action row
+        act = QHBoxLayout()
+        act.setSpacing(5)
+
+        edit_btn = QPushButton("Править")
+        edit_btn.setObjectName("SoftSmallButton")
+        edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        edit_btn.clicked.connect(on_open_editor)
+        act.addWidget(edit_btn, stretch=1)
+
+        copy_btn = QPushButton("Копия")
+        copy_btn.setObjectName("SmallButton")
+        copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        copy_btn.clicked.connect(on_copy)
+        act.addWidget(copy_btn)
+
+        save_btn = QPushButton(save_label)
+        save_btn.setObjectName("SmallButton")
+        save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        save_btn.clicked.connect(on_save_or_reveal)
+        act.addWidget(save_btn)
+
+        rm_btn = QPushButton("✕")
+        rm_btn.setObjectName("SmallButton")
+        rm_btn.setFixedWidth(28)
+        rm_btn.setToolTip(remove_tooltip)
+        rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        rm_btn.clicked.connect(on_remove)
+        act.addWidget(rm_btn)
+
+        cl.addLayout(act)
+        return card
+
+    def _build_session_card(self, rec: ScreenshotRecord) -> QFrame:
+        is_saved = bool(rec.saved_path and safe_is_file(rec.saved_path))
+        title = Path(rec.saved_path).name if is_saved else f"Снимок {rec.created_at}"
+        if len(title) > 30:
+            title = title[:27] + "…"
+        sub = f"{rec.created_at}  ·  {rec.pixmap.width()} × {rec.pixmap.height()} px"
+        return self._build_card_shell(
+            thumb_pm=rec.pixmap,
+            title=title,
+            subtitle=sub,
+            badge_text="Сохранён" if is_saved else "В буфере",
+            badge_saved=is_saved,
+            on_open_editor=lambda r=rec: self.open_editor_for_record(r),
+            on_copy=lambda r=rec: self._copy_record_now(r),
+            save_label="В папке" if is_saved else "Сохранить",
+            on_save_or_reveal=lambda r=rec: self._save_record_now(r),
+            on_remove=lambda r=rec: self._remove_record(r),
+            remove_tooltip="Убрать из ленты сессии",
+        )
+
+    def _build_disk_card(self, item: _DiskShotItem) -> QFrame:
+        name = item.path.name
+        if len(name) > 30:
+            name = name[:27] + "…"
+        dt_str = datetime.fromtimestamp(item.mtime).strftime("%d.%m %H:%M")
+        sub = f"{dt_str}  ·  {item.width} × {item.height} px"
+        return self._build_card_shell(
+            thumb_pm=item.thumb,
+            title=name,
+            subtitle=sub,
+            badge_text=item.path.suffix.lstrip(".").upper(),
+            badge_saved=True,
+            on_open_editor=lambda p=item.path: self.open_editor_for_disk_file(p),
+            on_copy=lambda p=item.path: self._copy_disk_file(p),
+            save_label="В папке",
+            on_save_or_reveal=lambda p=item.path: open_in_explorer(p, select_file=True),
+            on_remove=lambda p=item.path: self._delete_disk_file(p),
+            remove_tooltip="Удалить файл с диска",
+        )
+
+    def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self._render_library()
         for editor in list(self._open_editors):
             try:
-                editor.apply_theme(theme_name)
+                editor.apply_theme(theme_name, accent_name)
             except Exception:
                 pass
 

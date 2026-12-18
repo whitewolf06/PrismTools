@@ -1,4 +1,4 @@
-"""Tab 1: Local Video -> MP3 audio extraction with Drag & Drop."""
+"""Video -> MP3 workspace (clean queue + bitrate; folder rules live in Settings)."""
 
 from __future__ import annotations
 
@@ -9,17 +9,14 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDropEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QButtonGroup,
     QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QProgressBar,
     QPushButton,
-    QRadioButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -37,6 +34,18 @@ from .config import (
 )
 from .styles import TechnicalLogSection, get_theme, make_card
 from .workers import AudioExtractWorker
+
+
+def _short_path(path_str: str, max_len: int = 38) -> str:
+    if len(path_str) <= max_len:
+        return path_str
+    p = Path(path_str)
+    parts = p.parts
+    if len(parts) >= 3:
+        tail = str(Path(*parts[-2:]))
+        if len(tail) + 5 <= max_len:
+            return f"{parts[0]}…\\{tail}"
+    return "…" + path_str[-(max_len - 1) :]
 
 
 def _collect_video_paths(paths: list[str]) -> tuple[list[str], int]:
@@ -71,7 +80,7 @@ class DropZoneFrame(QFrame):
         self.setProperty("dragActive", False)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setContentsMargins(16, 15, 16, 15)
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -88,6 +97,7 @@ class DropZoneFrame(QFrame):
         btn_row = QHBoxLayout()
         btn_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.browse_btn = QPushButton("Выбрать файлы...")
+        self.browse_btn.setObjectName("SoftButton")
         self.browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.browse_btn.clicked.connect(self.select_clicked.emit)
         btn_row.addWidget(self.browse_btn)
@@ -122,9 +132,12 @@ class DropZoneFrame(QFrame):
 
 
 class VideoToMp3Tab(QWidget):
-    """Tab widget for batch video-to-MP3 conversion."""
+    """Focused batch Video -> MP3 workspace."""
 
     send_to_trim_requested = Signal(str)
+    open_settings_requested = Signal(str)  # "audio"
+    queue_count_changed = Signal(int)
+    activity_logged = Signal(str, str, str, str, object)
 
     def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -132,21 +145,21 @@ class VideoToMp3Tab(QWidget):
         self.setAcceptDrops(True)
 
         self._files: list[str] = []
-        self._row_states: list[str] = []  # "idle" | "running" | "done" | "error" | "cancelled"
+        self._row_states: list[str] = []
         self._worker: Optional[AudioExtractWorker] = None
         self._last_result_file: str = ""
         self._last_result_dir: str = ""
         self._loading = False
-        self._theme = get_theme(settings.ui_theme)
+        self._theme = get_theme(settings.ui_theme, settings.ui_accent)
 
         self._build_ui()
-        self._load_from_settings()
+        self.sync_from_settings()
         self._update_controls_state()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 14, 14, 12)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 16, 18, 16)
+        root.setSpacing(11)
 
         # 1. Drop zone
         self.drop_zone = DropZoneFrame()
@@ -157,7 +170,7 @@ class VideoToMp3Tab(QWidget):
         # 2. File list header + table
         list_header = QHBoxLayout()
         list_header.setContentsMargins(2, 0, 2, 0)
-        self.count_label = QLabel("Список файлов (0)")
+        self.count_label = QLabel("Очередь файлов (0)")
         self.count_label.setObjectName("SectionTitle")
         list_header.addWidget(self.count_label)
         list_header.addStretch()
@@ -177,7 +190,7 @@ class VideoToMp3Tab(QWidget):
         self.file_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.file_table.setAcceptDrops(False)
         self.file_table.setAlternatingRowColors(False)
-        self.file_table.setMinimumHeight(135)
+        self.file_table.setMinimumHeight(145)
 
         header = self.file_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -187,66 +200,43 @@ class VideoToMp3Tab(QWidget):
         self.file_table.setColumnWidth(2, 42)
         root.addWidget(self.file_table, stretch=1)
 
-        # 3. Settings card
-        settings_card = make_card()
-        sc_layout = QVBoxLayout(settings_card)
-        sc_layout.setContentsMargins(14, 12, 14, 12)
-        sc_layout.setSpacing(10)
+        # 3. Compact Bitrate + Output folder summary strip
+        opts_card = make_card()
+        oc = QHBoxLayout(opts_card)
+        oc.setContentsMargins(15, 11, 15, 11)
+        oc.setSpacing(10)
 
-        # Bitrate row
-        br_row = QHBoxLayout()
-        br_row.setSpacing(10)
         br_label = QLabel("Битрейт MP3:")
         br_label.setObjectName("SectionTitle")
-        br_row.addWidget(br_label)
+        oc.addWidget(br_label)
 
         self.bitrate_combo = QComboBox()
-        self.bitrate_combo.setMinimumWidth(190)
+        self.bitrate_combo.setMinimumWidth(175)
         for br in BITRATE_OPTIONS:
-            suffix = " (по умолчанию)" if br == 192 else ""
+            suffix = " (по умолч.)" if br == 192 else ""
             self.bitrate_combo.addItem(f"{br} кбит/с{suffix}", br)
-        self.bitrate_combo.currentIndexChanged.connect(self._on_settings_changed)
-        br_row.addWidget(self.bitrate_combo)
-        br_row.addStretch()
-        sc_layout.addLayout(br_row)
+        self.bitrate_combo.currentIndexChanged.connect(self._on_bitrate_changed)
+        oc.addWidget(self.bitrate_combo)
 
-        # Output folder mode
-        out_title = QLabel("Папка сохранения:")
-        out_title.setObjectName("SectionTitle")
-        sc_layout.addWidget(out_title)
+        oc.addSpacing(6)
 
-        radio_row = QHBoxLayout()
-        radio_row.setSpacing(18)
-        self.folder_mode_group = QButtonGroup(self)
-        self.source_dir_radio = QRadioButton("Папка исходного файла")
-        self.custom_dir_radio = QRadioButton("Своя папка")
-        self.folder_mode_group.addButton(self.source_dir_radio)
-        self.folder_mode_group.addButton(self.custom_dir_radio)
-        self.source_dir_radio.toggled.connect(self._on_folder_mode_toggled)
-        radio_row.addWidget(self.source_dir_radio)
-        radio_row.addWidget(self.custom_dir_radio)
-        radio_row.addStretch()
-        sc_layout.addLayout(radio_row)
+        self.folder_pill = QLabel("")
+        self.folder_pill.setObjectName("TagNeutral")
+        oc.addWidget(self.folder_pill)
 
-        dir_row = QHBoxLayout()
-        dir_row.setSpacing(8)
-        self.custom_dir_edit = QLineEdit()
-        self.custom_dir_edit.setReadOnly(True)
-        self.custom_dir_edit.setPlaceholderText("Выберите папку для сохранения MP3...")
-        dir_row.addWidget(self.custom_dir_edit, stretch=1)
+        oc.addStretch()
 
-        self.browse_dir_btn = QPushButton("Обзор...")
-        self.browse_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.browse_dir_btn.clicked.connect(self._choose_output_dir)
-        dir_row.addWidget(self.browse_dir_btn)
-        sc_layout.addLayout(dir_row)
-
-        root.addWidget(settings_card)
+        self.settings_btn = QPushButton("⚙  Папка сохранения")
+        self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("audio"))
+        oc.addWidget(self.settings_btn)
+        root.addWidget(opts_card)
 
         # 4. Progress & Status card
         prog_card = make_card()
         prog_layout = QVBoxLayout(prog_card)
-        prog_layout.setContentsMargins(14, 10, 14, 12)
+        prog_layout.setContentsMargins(15, 11, 15, 12)
         prog_layout.setSpacing(8)
 
         status_row = QHBoxLayout()
@@ -266,7 +256,6 @@ class VideoToMp3Tab(QWidget):
         self.progress_bar.setValue(0)
         self.progress_bar.setTextVisible(False)
         prog_layout.addWidget(self.progress_bar)
-
         root.addWidget(prog_card)
 
         # 5. Action buttons row
@@ -289,54 +278,43 @@ class VideoToMp3Tab(QWidget):
 
         self.trim_result_btn = QPushButton("Нарезать…")
         self.trim_result_btn.setObjectName("SoftButton")
-        self.trim_result_btn.setToolTip("Открыть готовый MP3 во вкладке «Нарезка аудио»")
+        self.trim_result_btn.setToolTip("Открыть готовый MP3 в «Нарезке аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
         actions.addWidget(self.trim_result_btn)
 
-        self.open_folder_btn = QPushButton("Открыть папку с результатом")
+        self.open_folder_btn = QPushButton("Открыть папку")
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_result_folder)
         actions.addWidget(self.open_folder_btn)
-
         root.addLayout(actions)
 
         # 6. Expandable technical log
         self.tech_log = TechnicalLogSection()
         root.addWidget(self.tech_log)
 
-    def _load_from_settings(self) -> None:
+    def sync_from_settings(self) -> None:
         self._loading = True
         try:
             idx = self.bitrate_combo.findData(self.settings.mp3_bitrate)
             if idx >= 0:
                 self.bitrate_combo.setCurrentIndex(idx)
-            self.custom_dir_edit.setText(self.settings.mp3_custom_dir)
-            if self.settings.mp3_use_source_dir:
-                self.source_dir_radio.setChecked(True)
-            else:
-                self.custom_dir_radio.setChecked(True)
         finally:
             self._loading = False
-        self._sync_custom_dir_enabled()
 
-    def _on_settings_changed(self) -> None:
+        if self.settings.mp3_use_source_dir:
+            self.folder_pill.setText("📁  Папка исходного файла")
+            self.folder_pill.setToolTip("Готовый MP3 сохраняется рядом с каждым исходным видео")
+        else:
+            self.folder_pill.setText(f"📁  {_short_path(self.settings.mp3_custom_dir)}")
+            self.folder_pill.setToolTip(self.settings.mp3_custom_dir)
+        self._update_controls_state()
+
+    def _on_bitrate_changed(self) -> None:
         if self._loading:
             return
         self.settings.mp3_bitrate = int(self.bitrate_combo.currentData())
-        self.settings.mp3_use_source_dir = self.source_dir_radio.isChecked()
-        self.settings.mp3_custom_dir = self.custom_dir_edit.text().strip()
         save_settings(self.settings)
-
-    def _on_folder_mode_toggled(self) -> None:
-        self._sync_custom_dir_enabled()
-        self._on_settings_changed()
-        self._update_controls_state()
-
-    def _sync_custom_dir_enabled(self) -> None:
-        use_custom = self.custom_dir_radio.isChecked()
-        self.custom_dir_edit.setEnabled(use_custom and not self.is_busy())
-        self.browse_dir_btn.setEnabled(not self.is_busy())
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -350,7 +328,7 @@ class VideoToMp3Tab(QWidget):
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
-    # Support Drag & Drop anywhere on the tab
+    # Drag & Drop anywhere on the page
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if not self.is_busy() and event.mimeData().hasUrls():
             event.acceptProposedAction()
@@ -416,7 +394,8 @@ class VideoToMp3Tab(QWidget):
             self._append_table_row(norm)
             added += 1
 
-        self.count_label.setText(f"Список файлов ({len(self._files)})")
+        self.count_label.setText(f"Очередь файлов ({len(self._files)})")
+        self.queue_count_changed.emit(len(self._files))
         if added > 0:
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
@@ -437,8 +416,8 @@ class VideoToMp3Tab(QWidget):
         }
         return QColor(mapping.get(state, self._theme["text_2"]))
 
-    def apply_theme(self, theme_name: str) -> None:
-        self._theme = get_theme(theme_name)
+    def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self._theme = get_theme(theme_name, accent_name)
         for row, state in enumerate(self._row_states):
             item = self.file_table.item(row, 1)
             if item is not None:
@@ -474,7 +453,8 @@ class VideoToMp3Tab(QWidget):
             if idx < len(self._row_states):
                 self._row_states.pop(idx)
             self.file_table.removeRow(idx)
-            self.count_label.setText(f"Список файлов ({len(self._files)})")
+            self.count_label.setText(f"Очередь файлов ({len(self._files)})")
+            self.queue_count_changed.emit(len(self._files))
             self._update_controls_state()
 
     def _clear_files(self) -> None:
@@ -483,34 +463,23 @@ class VideoToMp3Tab(QWidget):
         self._files.clear()
         self._row_states.clear()
         self.file_table.setRowCount(0)
-        self.count_label.setText("Список файлов (0)")
+        self.count_label.setText("Очередь файлов (0)")
+        self.queue_count_changed.emit(0)
         self.progress_bar.setValue(0)
         self.percent_label.setText("0%")
         self._set_banner("Добавьте один или несколько видеофайлов для конвертации.", "normal")
         self._update_controls_state()
 
-    def _choose_output_dir(self) -> None:
-        if self.is_busy():
-            return
-        start_dir = self.custom_dir_edit.text().strip() or self.settings.mp3_custom_dir
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для сохранения MP3", start_dir)
-        if chosen:
-            self.custom_dir_edit.setText(chosen)
-            self.custom_dir_radio.setChecked(True)
-            self._on_settings_changed()
-            self._update_controls_state()
-
     def _start_conversion(self) -> None:
         if self.is_busy() or not self._files:
             return
 
-        use_source = self.source_dir_radio.isChecked()
-        custom_dir = self.custom_dir_edit.text().strip()
+        use_source = self.settings.mp3_use_source_dir
+        custom_dir = self.settings.mp3_custom_dir.strip()
         if not use_source and not custom_dir:
-            self._set_banner("Укажите папку для сохранения или выберите «Папка исходного файла».", "warning")
+            self._set_banner("Укажите папку сохранения в разделе «Настройки».", "warning")
             return
 
-        # Reset row statuses
         for row in range(self.file_table.rowCount()):
             if row < len(self._row_states):
                 self._row_states[row] = "idle"
@@ -613,15 +582,18 @@ class VideoToMp3Tab(QWidget):
             self.progress_bar.setValue(100)
             self.percent_label.setText("100%")
             if ok_count == 1 and last_file:
-                self._set_banner(
-                    f"Готово! MP3 сохранён: {Path(last_file).name}",
-                    "success",
-                )
+                self._set_banner(f"Готово! MP3 сохранён: {Path(last_file).name}", "success")
+                title = Path(last_file).name
             else:
-                self._set_banner(
-                    f"Готово! Успешно конвертировано файлов: {ok_count}.",
-                    "success",
-                )
+                self._set_banner(f"Готово! Успешно конвертировано файлов: {ok_count}.", "success")
+                title = f"Конвертировано MP3: {ok_count} шт."
+            self.activity_logged.emit(
+                "♫",
+                title,
+                "Видео → MP3",
+                f"{self.settings.mp3_bitrate} кбит/с",
+                (lambda fp=last_file, fd=last_dir: open_in_explorer(fp, select_file=True) if safe_is_file(fp) else open_in_explorer(fd)),
+            )
         elif ok_count > 0 and err_count > 0:
             self._set_banner(
                 f"Завершено с ошибками: успешно {ok_count}, ошибок {err_count}. "
@@ -630,7 +602,7 @@ class VideoToMp3Tab(QWidget):
             )
         else:
             self._set_banner(
-                "Не удалось конвертировать выбранные файлы. Наведите на статус или раскройте «Технический лог» ниже.",
+                "Не удалось конвертировать выбранные файлы. Раскройте «Технический лог» ниже.",
                 "error",
             )
 
@@ -663,8 +635,8 @@ class VideoToMp3Tab(QWidget):
         if safe_is_dir(self._last_result_dir):
             open_in_explorer(self._last_result_dir)
             return
-        if self.custom_dir_radio.isChecked() and safe_is_dir(self.custom_dir_edit.text().strip()):
-            open_in_explorer(self.custom_dir_edit.text().strip())
+        if not self.settings.mp3_use_source_dir and safe_is_dir(self.settings.mp3_custom_dir):
+            open_in_explorer(self.settings.mp3_custom_dir)
             return
         if self._files:
             parent_dir = Path(self._files[0]).parent
@@ -678,9 +650,6 @@ class VideoToMp3Tab(QWidget):
         self.drop_zone.browse_btn.setEnabled(not busy)
         self.clear_list_btn.setEnabled(not busy and has_files)
         self.bitrate_combo.setEnabled(not busy)
-        self.source_dir_radio.setEnabled(not busy)
-        self.custom_dir_radio.setEnabled(not busy)
-        self._sync_custom_dir_enabled()
 
         for row in range(self.file_table.rowCount()):
             w = self.file_table.cellWidget(row, 2)
@@ -695,7 +664,7 @@ class VideoToMp3Tab(QWidget):
 
         can_open = bool(
             safe_is_dir(self._last_result_dir)
-            or (self.custom_dir_radio.isChecked() and safe_is_dir(self.custom_dir_edit.text().strip()))
+            or (not self.settings.mp3_use_source_dir and safe_is_dir(self.settings.mp3_custom_dir))
             or (has_files and safe_is_dir(Path(self._files[0]).parent))
         )
         self.open_folder_btn.setEnabled(can_open)

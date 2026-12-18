@@ -1,11 +1,11 @@
-"""Main desktop multitool window styled with Legato UI (Legato & Legato Dark themes)."""
+"""Main WhiteKit desktop multitool window with Dark-First sidebar navigation and ShiftApp-style mini tray."""
 
 from __future__ import annotations
 
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QCloseEvent, QIcon, QShowEvent
+from PySide6.QtGui import QAction, QCloseEvent, QIcon, QMouseEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -14,15 +14,16 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QSizePolicy,
+    QPushButton,
+    QStackedWidget,
     QSystemTrayIcon,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from .config import (
     APP_NAME,
+    APP_VERSION,
     find_ffmpeg,
     find_ffprobe,
     find_yt_dlp,
@@ -32,20 +33,74 @@ from .config import (
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
 from .styles import (
-    LegatoBrandMark,
-    SegmentedControl,
+    WhiteKitBrandMark,
     apply_windows_titlebar_theme,
     get_app_stylesheet,
     get_theme,
+    make_divider,
 )
 from .tab_mp3 import VideoToMp3Tab
+from .tab_overview import OverviewPage
 from .tab_screenshot import ScreenshotTab
+from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
 from .tab_youtube import YouTubeTab
+from .tray_popover import TrayPopoverWidget
+
+
+class _ClickableStatusPill(QFrame):
+    """Bottom-left sidebar status card that opens the floating Mini Tray Popover on click."""
+
+    clicked = Signal_placeholder = None  # assigned below cleanly
+
+    def __init__(self, on_click, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._on_click = on_click
+        self.setObjectName("SidebarStatus")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Открыть мини-панель трея (быстрые скриншоты и подсказки горячих клавиш)")
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(8)
+
+        self.dot = QLabel("●")
+        self.dot.setStyleSheet("font-size: 9px; background: transparent;")
+        lay.addWidget(self.dot)
+
+        self.label = QLabel("Мини-трей")
+        self.label.setObjectName("SectionTitle")
+        self.label.setStyleSheet("font-size: 12.5px; background: transparent;")
+        lay.addWidget(self.label, stretch=1)
+
+        arrow = QLabel("↗")
+        arrow.setObjectName("MutedLabel")
+        arrow.setStyleSheet("font-size: 12px; background: transparent;")
+        lay.addWidget(arrow)
+
+    def set_dot_color(self, hex_color: str) -> None:
+        self.dot.setStyleSheet(f"color: {hex_color}; font-size: 9px; background: transparent;")
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self._on_click()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+PAGE_TITLES: dict[str, str] = {
+    "overview": "Обзор",
+    "shots": "Скриншоты",
+    "yt": "Скачать с YouTube",
+    "mp3": "Видео → MP3",
+    "trim": "Нарезка аудио",
+    "settings": "Настройки",
+}
 
 
 class MainWindow(QMainWindow):
-    """Main multitool window with Legato UI styling, global hotkeys, and system tray."""
+    """Main WhiteKit desktop window with left sidebar, dark-first theming, global hotkeys, and mini tray."""
 
     def __init__(self, enable_tray: bool = True) -> None:
         super().__init__()
@@ -54,55 +109,178 @@ class MainWindow(QMainWindow):
         self._force_quit = False
         self._tray_hint_shown = False
         self._tray: Optional[QSystemTrayIcon] = None
+        self._current_page: str = "overview"
 
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(760, 680)
-        self.resize(860, 810)
+        self.setMinimumSize(880, 620)
+        self.resize(1040, 740)
 
         icon_path = get_assets_dir() / "icon.ico"
         self._app_icon = QIcon(str(icon_path)) if icon_path.is_file() else QIcon()
         if not self._app_icon.isNull():
             self.setWindowIcon(self._app_icon)
 
-        central = QWidget()
-        layout = QVBoxLayout(central)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        # Build pages
+        self.overview_page = OverviewPage(self.settings, self)
+        self.screenshot_tab = ScreenshotTab(self.settings, self)
+        self.youtube_tab = YouTubeTab(self.settings, self)
+        self.mp3_tab = VideoToMp3Tab(self.settings, self)
+        self.trim_tab = AudioTrimTab(self.settings, self)
+        self.settings_page = SettingsPage(self.settings, self)
 
-        # Top Legato App Header with brand mark and live theme switcher
+        self._pages: dict[str, QWidget] = {
+            "overview": self.overview_page,
+            "shots": self.screenshot_tab,
+            "yt": self.youtube_tab,
+            "mp3": self.mp3_tab,
+            "trim": self.trim_tab,
+            "settings": self.settings_page,
+        }
+        self._nav_buttons: dict[str, QPushButton] = {}
+        self._nav_base_labels: dict[str, str] = {
+            "overview": "⌂   Обзор",
+            "shots": "✂   Скриншоты",
+            "yt": "▶   YouTube",
+            "mp3": "♫   Видео → MP3",
+            "trim": "〰  Нарезка аудио",
+            "settings": "⚙   Настройки",
+        }
+
+        # Floating ShiftApp-style Mini Tray Popover (no CPU/RAM)
+        self.tray_popover = TrayPopoverWidget(self.settings, parent=None)
+        self._connect_tray_popover()
+
+        self._build_shell()
+        self._connect_pages()
+        self.navigate_to("overview")
+        self._update_theme_toggle_icon()
+        self._sync_status_dot()
+
+        # Global Windows hotkeys (0% idle CPU)
+        self.hotkeys = GlobalHotkeyManager(self)
+        self.hotkeys.triggered.connect(self._on_global_hotkey)
+        self._sync_global_hotkeys()
+
+        # System tray icon
+        if enable_tray and QSystemTrayIcon.isSystemTrayAvailable():
+            self._setup_tray()
+
+        # Initial library badge & tray info sync
+        self._on_shots_library_changed(self.screenshot_tab.get_latest_shot_summary()[2])
+
+    def _build_shell(self) -> None:
+        central = QWidget()
+        shell_h = QHBoxLayout(central)
+        shell_h.setContentsMargins(0, 0, 0, 0)
+        shell_h.setSpacing(0)
+
+        # ------------------------------------------------------------------
+        # 1. Left Sidebar
+        # ------------------------------------------------------------------
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(218)
+        sb = QVBoxLayout(sidebar)
+        sb.setContentsMargins(12, 14, 12, 12)
+        sb.setSpacing(4)
+
+        # Brand header
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(4, 2, 4, 10)
+        brand_row.setSpacing(9)
+        self.brand_mark = WhiteKitBrandMark(
+            size=26,
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+        )
+        brand_row.addWidget(self.brand_mark)
+
+        brand_name = QLabel(APP_NAME)
+        brand_name.setObjectName("BrandName")
+        brand_row.addWidget(brand_name)
+
+        brand_ver = QLabel(f"v{APP_VERSION}")
+        brand_ver.setObjectName("BrandVer")
+        brand_row.addWidget(brand_ver, alignment=Qt.AlignmentFlag.AlignBottom)
+        brand_row.addStretch()
+        sb.addLayout(brand_row)
+
+        # Primary overview nav
+        sb.addWidget(self._make_nav_button("overview"))
+
+        # Tools group
+        grp = QLabel("ИНСТРУМЕНТЫ")
+        grp.setObjectName("NavGroupLabel")
+        sb.addWidget(grp)
+
+        for key in ("shots", "yt", "mp3", "trim"):
+            sb.addWidget(self._make_nav_button(key))
+
+        sb.addStretch(1)
+        sb.addWidget(make_divider())
+        sb.addSpacing(4)
+
+        # Footer nav
+        sb.addWidget(self._make_nav_button("settings"))
+
+        self.to_tray_btn = QPushButton("◱   В трей")
+        self.to_tray_btn.setObjectName("NavItem")
+        self.to_tray_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.to_tray_btn.setToolTip("Свернуть окно в системный трей")
+        self.to_tray_btn.clicked.connect(self._minimize_to_tray)
+        sb.addWidget(self.to_tray_btn)
+
+        sb.addSpacing(4)
+        self.status_pill = _ClickableStatusPill(self._toggle_tray_popover)
+        sb.addWidget(self.status_pill)
+
+        shell_h.addWidget(sidebar)
+
+        # ------------------------------------------------------------------
+        # 2. Right Workspace Column (Top Header + Stacked Pages)
+        # ------------------------------------------------------------------
+        right_col = QWidget()
+        rc = QVBoxLayout(right_col)
+        rc.setContentsMargins(0, 0, 0, 0)
+        rc.setSpacing(0)
+
+        # Top workspace header
         header = QFrame()
         header.setObjectName("AppHeader")
-        h_layout = QHBoxLayout(header)
-        h_layout.setContentsMargins(16, 10, 16, 10)
-        h_layout.setSpacing(10)
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(20, 11, 18, 11)
+        hl.setSpacing(10)
 
-        self.brand_mark = LegatoBrandMark(size=28, theme_name=self.settings.ui_theme)
-        h_layout.addWidget(self.brand_mark)
+        self.page_title_lbl = QLabel("Обзор")
+        self.page_title_lbl.setObjectName("PageTitle")
+        hl.addWidget(self.page_title_lbl)
 
-        title = QLabel(APP_NAME)
-        title.setObjectName("AppTitle")
-        h_layout.addWidget(title)
+        hl.addStretch()
 
-        badge = QLabel("Legato UI")
-        badge.setObjectName("ThemeBadge")
-        badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        h_layout.addWidget(badge, alignment=Qt.AlignmentFlag.AlignVCenter)
-
-        h_layout.addStretch()
-
-        self.theme_switcher = SegmentedControl(
-            [("legato", "Legato"), ("legato-dark", "Legato Dark")]
+        self.quick_shot_btn = QPushButton("✂  Скриншот")
+        self.quick_shot_btn.setObjectName("SoftSmallButton")
+        self.quick_shot_btn.setToolTip("Быстро выделить область экрана")
+        self.quick_shot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.quick_shot_btn.clicked.connect(
+            lambda: self.screenshot_tab.trigger_capture("area", from_ui=True)
         )
-        self.theme_switcher.set_value(self.settings.ui_theme, emit=False)
-        self.theme_switcher.changed.connect(self.set_theme)
-        h_layout.addWidget(self.theme_switcher)
-        layout.addWidget(header)
+        hl.addWidget(self.quick_shot_btn)
 
+        self.theme_toggle_btn = QPushButton("☀")
+        self.theme_toggle_btn.setObjectName("IconButton")
+        self.theme_toggle_btn.setFixedSize(32, 32)
+        self.theme_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_toggle_btn.clicked.connect(self._toggle_dark_light)
+        hl.addWidget(self.theme_toggle_btn)
+
+        rc.addWidget(header)
+
+        # Optional missing engines warning
         missing = self._check_missing_engines()
         if missing:
             warn_wrap = QWidget()
             wl = QVBoxLayout(warn_wrap)
-            wl.setContentsMargins(16, 10, 16, 0)
+            wl.setContentsMargins(18, 10, 18, 0)
             warn = QLabel(
                 f"Внимание: не найдены движки ({', '.join(missing)}) в папке bin/. "
                 "Часть функций может не работать."
@@ -110,38 +288,122 @@ class MainWindow(QMainWindow):
             warn.setObjectName("BannerWarning")
             warn.setWordWrap(True)
             wl.addWidget(warn)
-            layout.addWidget(warn_wrap)
+            rc.addWidget(warn_wrap)
 
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
-        self.mp3_tab = VideoToMp3Tab(self.settings, self)
-        self.youtube_tab = YouTubeTab(self.settings, self)
-        self.trim_tab = AudioTrimTab(self.settings, self)
-        self.screenshot_tab = ScreenshotTab(self.settings, self)
+        # Stacked workspace pages
+        self.stack = QStackedWidget()
+        for page in self._pages.values():
+            self.stack.addWidget(page)
+        rc.addWidget(self.stack, stretch=1)
 
+        shell_h.addWidget(right_col, stretch=1)
+        self.setCentralWidget(central)
+
+    def _make_nav_button(self, key: str) -> QPushButton:
+        btn = QPushButton(self._nav_base_labels[key])
+        btn.setObjectName("NavItem")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setProperty("active", False)
+        btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
+        self._nav_buttons[key] = btn
+        return btn
+
+    def _connect_pages(self) -> None:
+        # Overview navigation & quick capture
+        self.overview_page.navigate_requested.connect(self.navigate_to)
+        self.overview_page.capture_requested.connect(
+            lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
+        )
+
+        # Cross-tool handoffs
         self.mp3_tab.send_to_trim_requested.connect(self._open_in_trimmer)
         self.youtube_tab.send_to_trim_requested.connect(self._open_in_trimmer)
-        self.screenshot_tab.hotkeys_changed.connect(self._sync_global_hotkeys)
+
+        # Open Settings focused on relevant section
+        self.screenshot_tab.open_settings_requested.connect(self._open_settings_section)
+        self.youtube_tab.open_settings_requested.connect(self._open_settings_section)
+        self.mp3_tab.open_settings_requested.connect(self._open_settings_section)
+        self.trim_tab.open_settings_requested.connect(self._open_settings_section)
+
+        # Window hide/restore during capture
         self.screenshot_tab.hide_main_window_requested.connect(self.hide)
         self.screenshot_tab.restore_main_window_requested.connect(self._restore_from_tray)
 
-        self.tabs.addTab(self.mp3_tab, "Видео → MP3")
-        self.tabs.addTab(self.youtube_tab, "Скачать с YouTube")
-        self.tabs.addTab(self.trim_tab, "Нарезка аудио")
-        self.tabs.addTab(self.screenshot_tab, "Скриншоты")
-        layout.addWidget(self.tabs, stretch=1)
+        # Live badges & activity feed
+        self.screenshot_tab.library_changed.connect(self._on_shots_library_changed)
+        self.mp3_tab.queue_count_changed.connect(self._on_mp3_queue_changed)
 
-        self.setCentralWidget(central)
+        self.screenshot_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.youtube_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
 
-        # Global Windows hotkeys (0% idle CPU)
-        self.hotkeys = GlobalHotkeyManager(self)
-        self.hotkeys.triggered.connect(self._on_global_hotkey)
-        self._sync_global_hotkeys()
+        # Settings live propagation
+        self.settings_page.theme_changed.connect(self.set_theme)
+        self.settings_page.hotkeys_changed.connect(self._sync_global_hotkeys)
+        self.settings_page.settings_updated.connect(self._on_settings_updated)
+        self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
+        self.settings_page.yt_dlp_version_changed.connect(self.overview_page.set_yt_dlp_version)
 
-        # System tray icon for instant background screenshots
-        if enable_tray and QSystemTrayIcon.isSystemTrayAvailable():
-            self._setup_tray()
+    def _connect_tray_popover(self) -> None:
+        self.tray_popover.capture_requested.connect(
+            lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=False)
+        )
+        self.tray_popover.open_main_requested.connect(self._restore_from_tray)
+        self.tray_popover.open_settings_requested.connect(self._open_settings_from_tray)
+        self.tray_popover.edit_last_requested.connect(self.screenshot_tab.edit_latest_screenshot)
+        self.tray_popover.youtube_from_clipboard_requested.connect(self._youtube_from_tray_clipboard)
+        self.tray_popover.open_shots_folder_requested.connect(self.screenshot_tab.open_screenshots_folder)
+        self.tray_popover.quit_requested.connect(self.quit_application)
 
+    # ---------- Navigation ----------
+    def navigate_to(self, page_key: str) -> None:
+        if page_key not in self._pages:
+            return
+        self._current_page = page_key
+        self.stack.setCurrentWidget(self._pages[page_key])
+        self.page_title_lbl.setText(PAGE_TITLES.get(page_key, APP_NAME))
+
+        for k, btn in self._nav_buttons.items():
+            active = k == page_key
+            if btn.property("active") != active:
+                btn.setProperty("active", active)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+
+        if page_key == "settings":
+            self.settings_page.sync_from_settings()
+        elif page_key == "overview":
+            self.overview_page.refresh_from_settings()
+
+    def _open_settings_section(self, section_key: str) -> None:
+        self.navigate_to("settings")
+        self.settings_page.focus_section(section_key)
+
+    def _open_in_trimmer(self, file_path: str) -> None:
+        self.navigate_to("trim")
+        self.trim_tab.load_file(file_path)
+
+    # ---------- Live Counters & Settings Sync ----------
+    def _on_shots_library_changed(self, count: int) -> None:
+        base = self._nav_base_labels["shots"]
+        self._nav_buttons["shots"].setText(f"{base}  ({count})" if count > 0 else base)
+        self.overview_page.set_shots_count(count)
+        self._refresh_tray_popover()
+
+    def _on_mp3_queue_changed(self, count: int) -> None:
+        base = self._nav_base_labels["mp3"]
+        self._nav_buttons["mp3"].setText(f"{base}  ({count})" if count > 0 else base)
+
+    def _on_settings_updated(self) -> None:
+        self.screenshot_tab.sync_from_settings()
+        self.youtube_tab.sync_from_settings()
+        self.mp3_tab.sync_from_settings()
+        self.trim_tab.sync_from_settings()
+        self.overview_page.refresh_from_settings()
+        self._refresh_tray_popover()
+
+    # ---------- System Tray & Mini Popover ----------
     def _setup_tray(self) -> None:
         tray = QSystemTrayIcon(self._app_icon, self)
         tray.setToolTip(f"{APP_NAME} — быстрые скриншоты и медиа")
@@ -149,18 +411,28 @@ class MainWindow(QMainWindow):
 
         menu = QMenu()
         self._tray_area_action = QAction("✂  Скриншот области", self)
-        self._tray_area_action.triggered.connect(lambda: self.screenshot_tab.trigger_capture("area", from_ui=False))
+        self._tray_area_action.triggered.connect(
+            lambda: self.screenshot_tab.trigger_capture("area", from_ui=False)
+        )
         menu.addAction(self._tray_area_action)
 
         self._tray_full_action = QAction("🖥  Скриншот всего экрана", self)
-        self._tray_full_action.triggered.connect(lambda: self.screenshot_tab.trigger_capture("full", from_ui=False))
+        self._tray_full_action.triggered.connect(
+            lambda: self.screenshot_tab.trigger_capture("full", from_ui=False)
+        )
         menu.addAction(self._tray_full_action)
 
         menu.addSeparator()
 
-        open_action = QAction("Открыть окно", self)
+        open_action = QAction(f"Открыть {APP_NAME}", self)
         open_action.triggered.connect(self._restore_from_tray)
         menu.addAction(open_action)
+
+        settings_action = QAction("Настройки", self)
+        settings_action.triggered.connect(self._open_settings_from_tray)
+        menu.addAction(settings_action)
+
+        menu.addSeparator()
 
         quit_action = QAction("Выход", self)
         quit_action.triggered.connect(self.quit_application)
@@ -172,68 +444,124 @@ class MainWindow(QMainWindow):
         self._refresh_tray_labels()
 
     def _refresh_tray_labels(self) -> None:
-        if self._tray is None:
+        if self._tray is not None:
+            area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
+            full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
+            self._tray_area_action.setText(
+                f"✂  Скриншот области ({area_hk})" if area_hk else "✂  Скриншот области"
+            )
+            self._tray_full_action.setText(
+                f"🖥  Скриншот всего экрана ({full_hk})" if full_hk else "🖥  Скриншот всего экрана"
+            )
+        self._refresh_tray_popover()
+
+    def _refresh_tray_popover(self) -> None:
+        summary, has_shot, count = self.screenshot_tab.get_latest_shot_summary()
+        self.tray_popover.refresh_info(
+            last_shot_summary=summary,
+            has_last_shot=has_shot,
+            shots_count=count,
+        )
+
+    def _toggle_tray_popover(self) -> None:
+        if self.tray_popover.isVisible():
+            self.tray_popover.hide()
             return
-        area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
-        full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
-        self._tray_area_action.setText(
-            f"✂  Скриншот области ({area_hk})" if area_hk else "✂  Скриншот области"
-        )
-        self._tray_full_action.setText(
-            f"🖥  Скриншот всего экрана ({full_hk})" if full_hk else "🖥  Скриншот всего экрана"
-        )
-
-    def _sync_global_hotkeys(self) -> None:
-        a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
-        f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
-        self.screenshot_tab.set_hotkey_status(a_ok, a_txt, f_ok, f_txt)
-        self._refresh_tray_labels()
-
-    def _on_global_hotkey(self, action: str) -> None:
-        if action in ("area", "full"):
-            self.screenshot_tab.trigger_capture(action, from_ui=False)
+        self._refresh_tray_popover()
+        self.tray_popover.show_near_tray()
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
-        if reason in (
-            QSystemTrayIcon.ActivationReason.Trigger,
-            QSystemTrayIcon.ActivationReason.DoubleClick,
-        ):
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self._toggle_tray_popover()
+        elif reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.tray_popover.hide()
             self._restore_from_tray()
+
+    def _minimize_to_tray(self) -> None:
+        if self._tray is not None and self._tray.isVisible():
+            self.hide()
+        else:
+            self.showMinimized()
 
     def _restore_from_tray(self) -> None:
         self.showNormal()
         self.raise_()
         self.activateWindow()
 
+    def _open_settings_from_tray(self) -> None:
+        self._restore_from_tray()
+        self.navigate_to("settings")
+        self.settings_page.focus_section("all")
+
+    def _youtube_from_tray_clipboard(self) -> None:
+        self._restore_from_tray()
+        self.navigate_to("yt")
+        self.youtube_tab.paste_and_focus()
+
+    # ---------- Global Hotkeys ----------
+    def _sync_global_hotkeys(self) -> None:
+        a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
+        f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
+        self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt)
+        self.screenshot_tab.sync_from_settings()
+        self.overview_page.refresh_from_settings()
+        self._refresh_tray_labels()
+
+    def _on_global_hotkey(self, action: str) -> None:
+        if action in ("area", "full"):
+            self.tray_popover.hide()
+            self.screenshot_tab.trigger_capture(action, from_ui=False)
+
+    # ---------- Theme & Accent ----------
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         if not self._titlebar_synced:
             self._titlebar_synced = True
-            apply_windows_titlebar_theme(self, get_theme(self.settings.ui_theme)["is_dark"])
+            apply_windows_titlebar_theme(
+                self, get_theme(self.settings.ui_theme, self.settings.ui_accent)["is_dark"]
+            )
 
-    def set_theme(self, theme_name: str) -> None:
-        """Apply 'legato' or 'legato-dark' live across the entire window."""
-        if theme_name not in ("legato", "legato-dark"):
-            theme_name = "legato"
-        self.settings.ui_theme = theme_name
+    def _toggle_dark_light(self) -> None:
+        next_theme = "light" if self.settings.ui_theme == "dark" else "dark"
+        self.set_theme(next_theme, self.settings.ui_accent)
+
+    def _update_theme_toggle_icon(self) -> None:
+        is_dark = self.settings.ui_theme == "dark"
+        self.theme_toggle_btn.setText("☀" if is_dark else "☾")
+        self.theme_toggle_btn.setToolTip(
+            "Переключить на светлую тему" if is_dark else "Переключить на тёмную тему"
+        )
+
+    def _sync_status_dot(self) -> None:
+        t = get_theme(self.settings.ui_theme, self.settings.ui_accent)
+        self.status_pill.set_dot_color(t["success"])
+
+    def set_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        """Apply Dark/Light theme and accent preset live across every window, widget, and popover."""
+        tn = "light" if theme_name == "light" else "dark"
+        an = accent_name or self.settings.ui_accent
+        self.settings.ui_theme = tn
+        self.settings.ui_accent = an
         save_settings(self.settings)
 
         app = QApplication.instance()
         if app is not None:
-            app.setStyleSheet(get_app_stylesheet(theme_name))
+            app.setStyleSheet(get_app_stylesheet(tn, an))
 
-        self.theme_switcher.set_value(theme_name, emit=False)
-        self.brand_mark.set_theme(theme_name)
-        self.mp3_tab.apply_theme(theme_name)
-        self.youtube_tab.apply_theme(theme_name)
-        self.trim_tab.apply_theme(theme_name)
-        self.screenshot_tab.apply_theme(theme_name)
-        apply_windows_titlebar_theme(self, get_theme(theme_name)["is_dark"])
+        self.brand_mark.set_theme(tn, an)
+        self._update_theme_toggle_icon()
+        self._sync_status_dot()
+        self.settings_page.sync_theme_controls(tn, an)
+        self.settings_page.apply_theme(tn, an)
+        self.overview_page.apply_theme(tn, an)
+        self.screenshot_tab.apply_theme(tn, an)
+        self.youtube_tab.apply_theme(tn, an)
+        self.mp3_tab.apply_theme(tn, an)
+        self.trim_tab.apply_theme(tn, an)
+        self.tray_popover.apply_theme(tn, an)
+        apply_windows_titlebar_theme(self, get_theme(tn, an)["is_dark"])
 
-    def _open_in_trimmer(self, file_path: str) -> None:
-        self.tabs.setCurrentWidget(self.trim_tab)
-        self.trim_tab.load_file(file_path)
-
+    # ---------- Lifecycle & Close ----------
     @staticmethod
     def _check_missing_engines() -> list[str]:
         missing: list[str] = []
@@ -248,6 +576,7 @@ class MainWindow(QMainWindow):
     def quit_application(self) -> None:
         """Exit cleanly even when minimize-to-tray is enabled."""
         self._force_quit = True
+        self.tray_popover.hide()
         self.close()
         app = QApplication.instance()
         if app is not None:
@@ -265,15 +594,25 @@ class MainWindow(QMainWindow):
             if not self._tray_hint_shown:
                 self._tray_hint_shown = True
                 area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
-                hint = f"Горячая клавиша скриншота: {area_hk}. Для полного выхода — ПКМ по иконке в трее." if area_hk else "Приложение работает в трее. Для выхода — ПКМ по иконке."
+                hint = (
+                    f"WhiteKit свёрнут в трей. Скриншот области: {area_hk}. Нажмите на иконку в трее для мини-панели."
+                    if area_hk
+                    else "WhiteKit свёрнут в трей. Нажмите на иконку в трее для быстрого доступа."
+                )
                 self._tray.showMessage(APP_NAME, hint, self._app_icon, 2500)
             return
 
-        if self.mp3_tab.is_busy() or self.youtube_tab.is_busy() or self.trim_tab.is_busy():
+        if (
+            self.mp3_tab.is_busy()
+            or self.youtube_tab.is_busy()
+            or self.trim_tab.is_busy()
+            or self.settings_page.is_busy()
+        ):
             reply = QMessageBox.question(
                 self,
-                "Закрыть приложение?",
-                "Сейчас выполняется конвертация, загрузка или нарезка.\nОстановить операцию и закрыть окно?",
+                "Закрыть WhiteKit?",
+                "Сейчас выполняется конвертация, загрузка, нарезка или обновление yt-dlp.\n"
+                "Остановить операцию и закрыть приложение?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -283,12 +622,15 @@ class MainWindow(QMainWindow):
                 return
 
         self.hotkeys.unregister_all()
+        self.tray_popover.hide()
+        self.tray_popover.close()
         self.screenshot_tab.close_aux_windows()
         if self._tray is not None:
             self._tray.hide()
         self.mp3_tab.wait_for_stop()
         self.youtube_tab.wait_for_stop()
         self.trim_tab.wait_for_stop()
+        self.settings_page.wait_for_stop()
         event.accept()
         app = QApplication.instance()
         if app is not None:

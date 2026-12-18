@@ -35,17 +35,45 @@ from .config import make_unique_path, open_in_explorer
 from .styles import get_theme, load_legato_fonts
 
 
-def generate_screenshot_path(output_dir: str, ext: str = "png") -> Path:
+def format_screenshot_filename(
+    naming: str = "screenshot_ymd",
+    ext: str = "png",
+    dt: Optional[datetime] = None,
+) -> str:
+    """Format a screenshot filename using the selected naming rule and extension."""
+    now = dt or datetime.now()
+    clean_ext = ext.lstrip(".").lower()
+    if clean_ext not in ("png", "jpg", "jpeg"):
+        clean_ext = "png"
+    if naming == "ru_dmy":
+        stem = f"Скрин_{now.strftime('%d.%m.%Y_%H-%M-%S')}"
+    elif naming == "compact_ymd":
+        stem = now.strftime("%Y-%m-%d_%H-%M-%S")
+    else:
+        stem = f"Screenshot_{now.strftime('%Y-%m-%d_%H-%M-%S')}"
+    return f"{stem}.{clean_ext}"
+
+
+def generate_screenshot_path(
+    output_dir: str,
+    ext: str = "png",
+    naming: str = "screenshot_ymd",
+) -> Path:
     """Create a clean timestamped unique screenshot path inside output_dir."""
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    return make_unique_path(folder / f"Screenshot_{stamp}.{ext.lstrip('.')}")
+    filename = format_screenshot_filename(naming=naming, ext=ext)
+    return make_unique_path(folder / filename)
 
 
-def save_pixmap_to_folder(pixmap: QPixmap, output_dir: str, ext: str = "png") -> Path:
+def save_pixmap_to_folder(
+    pixmap: QPixmap,
+    output_dir: str,
+    ext: str = "png",
+    naming: str = "screenshot_ymd",
+) -> Path:
     """Save pixmap immediately into output_dir and return the saved file path."""
-    path = generate_screenshot_path(output_dir, ext=ext)
+    path = generate_screenshot_path(output_dir, ext=ext, naming=naming)
     fmt = "JPG" if ext.lower() in ("jpg", "jpeg") else "PNG"
     quality = 94 if fmt == "JPG" else -1
     if not pixmap.save(str(path), fmt, quality):
@@ -100,11 +128,17 @@ class _SingleScreenOverlay(QWidget):
     cancel_requested = Signal()
     interaction_started = Signal(object)  # self
 
-    def __init__(self, screen: QScreen, snapshot: QPixmap, theme_name: str = "legato") -> None:
+    def __init__(
+        self,
+        screen: QScreen,
+        snapshot: QPixmap,
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+    ) -> None:
         super().__init__(None)
         self.screen_obj = screen
         self.snapshot = snapshot
-        self._theme = get_theme(theme_name)
+        self._theme = get_theme(theme_name, accent_name)
         self._origin: Optional[QPoint] = None
         self._current: Optional[QPoint] = None
         self._hover_pos: Optional[QPoint] = None
@@ -203,7 +237,7 @@ class _SingleScreenOverlay(QWidget):
             p.fillRect(0, sel.top(), sel.left(), sel.height(), veil)
             p.fillRect(sel.right() + 1, sel.top(), w - sel.right() - 1, sel.height(), veil)
 
-            accent = QColor("#b9b4ff" if self._theme["is_dark"] else "#343289")
+            accent = QColor(self._theme["accent"])
             p.setPen(QPen(accent, 2.0))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(sel).adjusted(0.5, 0.5, -0.5, -0.5))
@@ -249,7 +283,9 @@ class _SingleScreenOverlay(QWidget):
 
             # Subtle crosshair alignment guides
             if self._hover_pos is not None:
-                guide_pen = QPen(QColor(185, 180, 255, 130), 1.0, Qt.PenStyle.DashLine)
+                guide_col = QColor(self._theme["accent"])
+                guide_col.setAlpha(140)
+                guide_pen = QPen(guide_col, 1.0, Qt.PenStyle.DashLine)
                 p.setPen(guide_pen)
                 p.drawLine(self._hover_pos.x(), 0, self._hover_pos.x(), h)
                 p.drawLine(0, self._hover_pos.y(), w, self._hover_pos.y())
@@ -279,9 +315,15 @@ class MultiScreenAreaCapture(QWidget):
     captured = Signal(QPixmap, QScreen)
     cancelled = Signal()
 
-    def __init__(self, theme_name: str = "legato", parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+        parent: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self._theme_name = theme_name
+        self._accent_name = accent_name
         self._overlays: list[_SingleScreenOverlay] = []
         self._active = False
 
@@ -299,7 +341,12 @@ class MultiScreenAreaCapture(QWidget):
         snapshots: list[tuple[QScreen, QPixmap]] = [(s, s.grabWindow(0)) for s in screens]
 
         for screen, snap in snapshots:
-            ov = _SingleScreenOverlay(screen, snap, theme_name=self._theme_name)
+            ov = _SingleScreenOverlay(
+                screen,
+                snap,
+                theme_name=self._theme_name,
+                accent_name=self._accent_name,
+            )
             ov.selection_finished.connect(self._on_selected)
             ov.cancel_requested.connect(self._on_cancelled)
             ov.interaction_started.connect(self._on_interaction_started)
@@ -362,7 +409,10 @@ class ScreenshotToast(QWidget):
         self,
         pixmap: QPixmap,
         output_dir: str,
-        theme_name: str = "legato",
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+        file_format: str = "png",
+        naming: str = "screenshot_ymd",
         saved_path: str = "",
         parent: Optional[QWidget] = None,
     ) -> None:
@@ -370,6 +420,9 @@ class ScreenshotToast(QWidget):
         self._pixmap = pixmap
         self._output_dir = output_dir
         self._theme_name = theme_name
+        self._accent_name = accent_name
+        self._file_format = file_format
+        self._naming = naming
         self._saved_path = saved_path
         self._hovered = False
 
@@ -476,7 +529,7 @@ class ScreenshotToast(QWidget):
         self.setFixedWidth(366)
 
     def _apply_theme_style(self) -> None:
-        t = get_theme(self._theme_name)
+        t = get_theme(self._theme_name, self._accent_name)
         font = load_legato_fonts()
         self.setStyleSheet(
             f"""
@@ -484,9 +537,9 @@ class ScreenshotToast(QWidget):
                 font-family: "{font}", "Segoe UI", Arial, sans-serif;
             }}
             QFrame#ToastCard {{
-                background-color: {t["bg_raised"]};
-                border: 1px solid {t["border"]};
-                border-radius: 12px;
+                background-color: {t["sidebar_bg"]};
+                border: 1px solid {t["border_2"]};
+                border-radius: 13px;
             }}
             QLabel#ToastStatus {{
                 color: {t["ok_text"]};
@@ -498,6 +551,7 @@ class ScreenshotToast(QWidget):
                 color: {t["text_2"]};
                 font-size: 11.5px;
                 background: {t["bg_soft"]};
+                border: 1px solid {t["border"]};
                 border-radius: 5px;
                 padding: 2px 6px;
             }}
@@ -558,7 +612,12 @@ class ScreenshotToast(QWidget):
             self.close()
             return
         try:
-            saved = save_pixmap_to_folder(self._pixmap, self._output_dir, ext="png")
+            saved = save_pixmap_to_folder(
+                self._pixmap,
+                self._output_dir,
+                ext=self._file_format,
+                naming=self._naming,
+            )
             self._saved_path = str(saved)
             self.status_lbl.setText("Сохранено в папку ✓")
             self.save_btn.setText("В папке")

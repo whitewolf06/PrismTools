@@ -1,4 +1,4 @@
-"""Legato UI design system tokens, QSS generator, font loader, and shared Qt widgets."""
+"""WhiteKit Dark-First design system (ShiftApp / WhiteVPN / Fono vibe) + Legato Sans."""
 
 from __future__ import annotations
 
@@ -9,15 +9,19 @@ from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFontDatabase,
     QImage,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPaintEvent,
     QPen,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QFrame,
     QHBoxLayout,
@@ -31,131 +35,261 @@ from PySide6.QtWidgets import (
 
 from .config import get_assets_dir
 
-# Exact tokens ported from Legato UI (packages/ui-kit/themes/legato.css & legato-dark.css)
-LEGATO_THEMES: dict[str, dict[str, Any]] = {
-    "legato": {
-        "name": "legato",
-        "label": "Legato",
+# Base surface palettes: Dark-First obsidian atmosphere & clean daylight Light sibling
+_BASE_THEMES: dict[str, dict[str, Any]] = {
+    "dark": {
+        "name": "dark",
+        "is_dark": True,
+        "bg": "#0c1016",
+        "bg_page": "#0c1016",
+        "sidebar_bg": "#0f141b",
+        "bg_raised": "#131922",
+        "bg_soft": "#18202b",
+        "bg_hover": "#1f2937",
+        "input_bg": "#0d1219",
+        "disabled_bg": "#151b24",
+        "border": "#222b38",
+        "border_2": "#374355",
+        "text": "#edf2f7",
+        "text_2": "#94a3b8",
+        "text_3": "#64748b",
+        "success": "#34d399",
+        "success_soft": "#102822",
+        "success_soft_hover": "#15362d",
+        "success_border": "#1f5a47",
+        "ok_text": "#6ee7b7",
+        "warn": "#fbbf24",
+        "warn_soft": "#2c2313",
+        "warn_border": "#6b501d",
+        "warn_text": "#fcd34d",
+        "danger": "#fb7185",
+        "danger_hover": "#fda4af",
+        "danger_soft": "#2d161f",
+        "danger_soft_hover": "#3d1d29",
+        "danger_border": "#722d40",
+        "err_text": "#fda4af",
+        "log_bg": "#080b10",
+        "log_border": "#1d2530",
+        "log_text": "#dbe4f0",
+        "wave_bg": "#0d1219",
+        "wave_outer": "#131922",
+        "wave_muted": "#334155",
+        "wave_dim_fill": (6, 9, 14, 130),
+        "wave_playhead": "#f8fafc",
+        "wave_start": "#34d399",
+        "wave_end": "#fb7185",
+        "hero_bg_1": "#101822",
+        "hero_bg_2": "#131f2b",
+        "chevron_color": "#94a3b8",
+    },
+    "light": {
+        "name": "light",
         "is_dark": False,
         "bg": "#ffffff",
-        "bg_page": "#f7f7f8",
+        "bg_page": "#f4f7fb",
+        "sidebar_bg": "#ffffff",
         "bg_raised": "#ffffff",
-        "bg_soft": "#f0efff",
-        "bg_hover": "#d4d3ed",
-        "disabled_bg": "#f1f1f3",
-        "border": "#dce0e4",
-        "border_2": "#79838d",
-        "text": "#201e33",
-        "text_2": "#4e5765",
-        "text_3": "#5d626c",
-        "accent": "#343289",
-        "accent_hover": "#2b2970",
-        "accent_active": "#211f61",
-        "accent_soft": "#f0efff",
-        "accent_soft_hover": "#d8d6f0",
-        "accent_border": "#b0afd7",
-        "accent_border_hover": "#343289",
-        "on_accent": "#ffffff",
-        "accent_disabled_bg": "#b0afd7",
-        "accent_disabled_text": "#ffffff",
-        "accent_warm": "#941747",
-        "accent_warm_soft": "#faedf2",
-        "success": "#2e9e68",
-        "success_soft": "#eaf6f0",
-        "success_soft_hover": "#d8efe3",
-        "success_border": "#cdeadb",
-        "ok_text": "#216044",
-        "warn": "#99500d",
-        "warn_soft": "#fff2df",
-        "warn_border": "#e3b279",
-        "warn_text": "#884506",
-        "danger": "#b32149",
-        "danger_hover": "#93193e",
-        "danger_soft": "#fcecf2",
-        "danger_soft_hover": "#f7dce6",
-        "danger_border": "#dca3b6",
-        "err_text": "#9e1d46",
-        "info_soft": "#eaf2ff",
-        "info_text": "#2160bd",
-        "log_bg": "#181726",
-        "log_border": "#2c2b3d",
-        "log_text": "#ebe9ef",
+        "bg_soft": "#eef2f7",
+        "bg_hover": "#e2e8f0",
+        "input_bg": "#ffffff",
+        "disabled_bg": "#f1f5f9",
+        "border": "#dce3ec",
+        "border_2": "#94a3b8",
+        "text": "#0f172a",
+        "text_2": "#475569",
+        "text_3": "#64748b",
+        "success": "#10b981",
+        "success_soft": "#ecfdf5",
+        "success_soft_hover": "#d1fae5",
+        "success_border": "#a7f3d0",
+        "ok_text": "#047857",
+        "warn": "#d97706",
+        "warn_soft": "#fffbeb",
+        "warn_border": "#fde68a",
+        "warn_text": "#b45309",
+        "danger": "#e11d48",
+        "danger_hover": "#be123c",
+        "danger_soft": "#fff1f2",
+        "danger_soft_hover": "#ffe4e6",
+        "danger_border": "#fecdd3",
+        "err_text": "#be123c",
+        "log_bg": "#11161f",
+        "log_border": "#1e293b",
+        "log_text": "#e2e8f0",
         "wave_bg": "#ffffff",
-        "wave_outer": "#f7f7f8",
-        "wave_sel_fill": (52, 50, 137, 24),
-        "wave_dim_fill": (32, 30, 51, 14),
-        "wave_active": "#343289",
-        "wave_muted": "#b9bdc6",
-        "wave_playhead": "#201e33",
-        "wave_start": "#2e9e68",
-        "wave_end": "#b32149",
-        "chevron_color": "#4e5765",
+        "wave_outer": "#f4f7fb",
+        "wave_muted": "#cbd5e1",
+        "wave_dim_fill": (15, 23, 42, 16),
+        "wave_playhead": "#0f172a",
+        "wave_start": "#10b981",
+        "wave_end": "#e11d48",
+        "hero_bg_1": "#ffffff",
+        "hero_bg_2": "#eef6fa",
+        "chevron_color": "#475569",
     },
-    "legato-dark": {
-        "name": "legato-dark",
-        "label": "Legato Dark",
-        "is_dark": True,
-        "bg": "#14141c",
-        "bg_page": "#14141c",
-        "bg_raised": "#1c1c26",
-        "bg_soft": "#22222e",
-        "bg_hover": "#2b2b38",
-        "disabled_bg": "#22222e",
-        "border": "#3e3d4c",
-        "border_2": "#7c798d",
-        "text": "#ebe9ef",
-        "text_2": "#bfbdca",
-        "text_3": "#a5a2b3",
-        "accent": "#b9b4ff",
-        "accent_hover": "#cfcaff",
-        "accent_active": "#a29ce9",
-        "accent_soft": "#26243e",
-        "accent_soft_hover": "#312d4c",
-        "accent_border": "#736d9d",
-        "accent_border_hover": "#aaa3e6",
-        "on_accent": "#211e40",
-        "accent_disabled_bg": "#3c395c",
-        "accent_disabled_text": "#7c798d",
-        "accent_warm": "#f09bb7",
-        "accent_warm_soft": "#35212d",
-        "success": "#8bd3af",
-        "success_soft": "#1a2b25",
-        "success_soft_hover": "#233a32",
-        "success_border": "#4b7963",
-        "ok_text": "#a2e4be",
-        "warn": "#f39b50",
-        "warn_soft": "#35261d",
-        "warn_border": "#996940",
-        "warn_text": "#ffc283",
-        "danger": "#f7819e",
-        "danger_hover": "#ffa1ba",
-        "danger_soft": "#341d2b",
-        "danger_soft_hover": "#462535",
-        "danger_border": "#97556c",
-        "err_text": "#ff9fbb",
-        "info_soft": "#212e47",
-        "info_text": "#82b4ff",
-        "log_bg": "#0e0e14",
-        "log_border": "#2b2b38",
-        "log_text": "#ebe9ef",
-        "wave_bg": "#14141c",
-        "wave_outer": "#1c1c26",
-        "wave_sel_fill": (185, 180, 255, 28),
-        "wave_dim_fill": (10, 9, 18, 95),
-        "wave_active": "#b9b4ff",
-        "wave_muted": "#4b4a5e",
-        "wave_playhead": "#ebe9ef",
-        "wave_start": "#8bd3af",
-        "wave_end": "#f7819e",
-        "chevron_color": "#a5a2b3",
+}
+
+# Signature WhiteWolf suite accent presets
+_ACCENT_PALETTES: dict[str, dict[str, dict[str, Any]]] = {
+    "mint": {
+        "dark": {
+            "accent": "#34d399",
+            "accent_2": "#38bdf8",
+            "accent_hover": "#4adeaa",
+            "accent_active": "#24b882",
+            "accent_soft": "#102825",
+            "accent_soft_hover": "#153632",
+            "accent_border": "#226756",
+            "accent_border_hover": "#34d399",
+            "on_accent": "#061b14",
+            "accent_disabled_bg": "#1e3d35",
+            "accent_disabled_text": "#5e8f81",
+            "wave_sel_fill": (52, 211, 153, 34),
+            "wave_active": "#34d399",
+        },
+        "light": {
+            "accent": "#0d9488",
+            "accent_2": "#0284c7",
+            "accent_hover": "#0f766e",
+            "accent_active": "#115e59",
+            "accent_soft": "#edfbfa",
+            "accent_soft_hover": "#d7f5f2",
+            "accent_border": "#99ddd6",
+            "accent_border_hover": "#0d9488",
+            "on_accent": "#ffffff",
+            "accent_disabled_bg": "#99d1cc",
+            "accent_disabled_text": "#ffffff",
+            "wave_sel_fill": (13, 148, 136, 28),
+            "wave_active": "#0d9488",
+        },
+    },
+    "cyan": {
+        "dark": {
+            "accent": "#38bdf8",
+            "accent_2": "#818cf8",
+            "accent_hover": "#5ccbfa",
+            "accent_active": "#22a7e3",
+            "accent_soft": "#102333",
+            "accent_soft_hover": "#153147",
+            "accent_border": "#245778",
+            "accent_border_hover": "#38bdf8",
+            "on_accent": "#061826",
+            "accent_disabled_bg": "#1e374a",
+            "accent_disabled_text": "#6389a6",
+            "wave_sel_fill": (56, 189, 248, 34),
+            "wave_active": "#38bdf8",
+        },
+        "light": {
+            "accent": "#0284c7",
+            "accent_2": "#4f46e5",
+            "accent_hover": "#0369a1",
+            "accent_active": "#075985",
+            "accent_soft": "#eef7fd",
+            "accent_soft_hover": "#dceefa",
+            "accent_border": "#a4d4f2",
+            "accent_border_hover": "#0284c7",
+            "on_accent": "#ffffff",
+            "accent_disabled_bg": "#9bc8e3",
+            "accent_disabled_text": "#ffffff",
+            "wave_sel_fill": (2, 132, 199, 26),
+            "wave_active": "#0284c7",
+        },
+    },
+    "blue": {
+        "dark": {
+            "accent": "#4f8cff",
+            "accent_2": "#34d399",
+            "accent_hover": "#6aa0ff",
+            "accent_active": "#3b76eb",
+            "accent_soft": "#15223a",
+            "accent_soft_hover": "#1c2e4f",
+            "accent_border": "#2e4e85",
+            "accent_border_hover": "#4f8cff",
+            "on_accent": "#ffffff",
+            "accent_disabled_bg": "#243554",
+            "accent_disabled_text": "#6e84ad",
+            "wave_sel_fill": (79, 140, 255, 36),
+            "wave_active": "#4f8cff",
+        },
+        "light": {
+            "accent": "#2563eb",
+            "accent_2": "#10b981",
+            "accent_hover": "#1d4ed8",
+            "accent_active": "#1e40af",
+            "accent_soft": "#eff6ff",
+            "accent_soft_hover": "#dbeafe",
+            "accent_border": "#bfdbfe",
+            "accent_border_hover": "#2563eb",
+            "on_accent": "#ffffff",
+            "accent_disabled_bg": "#93c5fd",
+            "accent_disabled_text": "#ffffff",
+            "wave_sel_fill": (37, 99, 235, 26),
+            "wave_active": "#2563eb",
+        },
+    },
+    "indigo": {
+        "dark": {
+            "accent": "#b9b4ff",
+            "accent_2": "#f09bb7",
+            "accent_hover": "#cfcaff",
+            "accent_active": "#a29ce9",
+            "accent_soft": "#24223c",
+            "accent_soft_hover": "#2f2c4c",
+            "accent_border": "#605a8c",
+            "accent_border_hover": "#b9b4ff",
+            "on_accent": "#1e1b3a",
+            "accent_disabled_bg": "#363354",
+            "accent_disabled_text": "#7c7999",
+            "wave_sel_fill": (185, 180, 255, 34),
+            "wave_active": "#b9b4ff",
+        },
+        "light": {
+            "accent": "#343289",
+            "accent_2": "#941747",
+            "accent_hover": "#2b2970",
+            "accent_active": "#211f61",
+            "accent_soft": "#f0efff",
+            "accent_soft_hover": "#dedcf5",
+            "accent_border": "#b0afd7",
+            "accent_border_hover": "#343289",
+            "on_accent": "#ffffff",
+            "accent_disabled_bg": "#b0afd7",
+            "accent_disabled_text": "#ffffff",
+            "wave_sel_fill": (52, 50, 137, 26),
+            "wave_active": "#343289",
+        },
     },
 }
 
 _LOADED_FONT_FAMILY: str = ""
+_CURRENT_THEME: str = "dark"
+_CURRENT_ACCENT: str = "mint"
 
 
-def get_theme(theme_name: str) -> dict[str, Any]:
-    return LEGATO_THEMES.get(theme_name, LEGATO_THEMES["legato"])
+def get_theme(theme_name: str | None = None, accent_name: str | None = None) -> dict[str, Any]:
+    """Return merged surface + accent tokens for ('dark'|'light', 'mint'|'cyan'|'blue'|'indigo')."""
+    tn = theme_name or _CURRENT_THEME
+    if tn in ("legato-dark", "graphite"):
+        tn = "dark"
+    elif tn in ("legato", "white"):
+        tn = "light"
+    if tn not in ("dark", "light"):
+        tn = "dark"
+
+    an = accent_name or _CURRENT_ACCENT
+    if an not in _ACCENT_PALETTES:
+        an = "mint"
+
+    merged = dict(_BASE_THEMES[tn])
+    merged.update(_ACCENT_PALETTES[an][tn])
+    merged["accent_name"] = an
+    return merged
+
+
+def set_active_theme_state(theme_name: str, accent_name: str) -> None:
+    global _CURRENT_THEME, _CURRENT_ACCENT
+    _CURRENT_THEME = "light" if theme_name == "light" else "dark"
+    _CURRENT_ACCENT = accent_name if accent_name in _ACCENT_PALETTES else "mint"
 
 
 def load_legato_fonts() -> str:
@@ -179,9 +313,8 @@ def load_legato_fonts() -> str:
 
 
 def _ensure_chevron_icon(theme_name: str) -> Path:
-    """Generate and cache a crisp theme-matched dropdown chevron PNG."""
     t = get_theme(theme_name)
-    out = get_assets_dir() / f"chevron_down_{theme_name}.png"
+    out = get_assets_dir() / f"chevron_wk_{t['name']}.png"
     if not out.is_file():
         size = 24
         img = QImage(size, size, QImage.Format.Format_ARGB32)
@@ -200,10 +333,9 @@ def _ensure_chevron_icon(theme_name: str) -> Path:
     return out
 
 
-def _ensure_check_icon(theme_name: str) -> Path:
-    """Generate and cache a crisp Legato checkmark PNG for checked QCheckBox."""
-    t = get_theme(theme_name)
-    out = get_assets_dir() / f"check_{theme_name}.png"
+def _ensure_check_icon(theme_name: str, accent_name: str) -> Path:
+    t = get_theme(theme_name, accent_name)
+    out = get_assets_dir() / f"check_wk_{t['name']}_{t['accent_name']}.png"
     if not out.is_file():
         size = 24
         img = QImage(size, size, QImage.Format.Format_ARGB32)
@@ -223,14 +355,13 @@ def _ensure_check_icon(theme_name: str) -> Path:
 
 
 def apply_windows_titlebar_theme(window: QWidget, is_dark: bool) -> None:
-    """Set Windows 10/11 immersive dark/light titlebar to match Legato / Legato Dark."""
+    """Sync Windows 10/11 native titlebar to dark/light mode."""
     if sys.platform != "win32":
         return
     try:
         hwnd = int(window.winId())
         value = ctypes.c_int(1 if is_dark else 0)
         dwmapi = ctypes.windll.dwmapi
-        # Attribute 20 (Windows 10 20H1+ / Windows 11), fallback 19 (older Windows 10)
         res = dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(value), ctypes.sizeof(value))
         if res != 0:
             dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(value), ctypes.sizeof(value))
@@ -238,12 +369,13 @@ def apply_windows_titlebar_theme(window: QWidget, is_dark: bool) -> None:
         pass
 
 
-def get_app_stylesheet(theme_name: str = "legato") -> str:
-    """Build complete Legato UI QSS stylesheet for 'legato' or 'legato-dark'."""
-    t = get_theme(theme_name)
+def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> str:
+    """Build complete WhiteKit Dark-First QSS stylesheet."""
+    set_active_theme_state(theme_name, accent_name)
+    t = get_theme(theme_name, accent_name)
     font = load_legato_fonts()
-    chevron_url = _ensure_chevron_icon(theme_name).as_posix()
-    check_url = _ensure_check_icon(theme_name).as_posix()
+    chevron_url = _ensure_chevron_icon(t["name"]).as_posix()
+    check_url = _ensure_check_icon(t["name"], t["accent_name"]).as_posix()
 
     return f"""
 QMainWindow, QWidget {{
@@ -257,14 +389,75 @@ QScrollArea, QScrollArea > QWidget > QWidget {{
     background-color: {t["bg_page"]};
 }}
 
-/* ---------- App Header ---------- */
-QFrame#AppHeader {{
+/* ---------- Sidebar Shell ---------- */
+QFrame#Sidebar {{
+    background-color: {t["sidebar_bg"]};
+    border-right: 1px solid {t["border"]};
+}}
+
+QLabel#BrandName {{
+    font-size: 15.5px;
+    font-weight: 700;
+    color: {t["text"]};
+    background-color: transparent;
+}}
+
+QLabel#BrandVer {{
+    font-size: 11px;
+    color: {t["text_3"]};
+    background-color: transparent;
+}}
+
+QLabel#NavGroupLabel {{
+    font-size: 10.5px;
+    font-weight: 600;
+    color: {t["text_3"]};
+    padding: 8px 10px 3px 10px;
+    background-color: transparent;
+}}
+
+QPushButton#NavItem {{
+    background-color: transparent;
+    color: {t["text_2"]};
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    min-height: 20px;
+}}
+
+QPushButton#NavItem:hover {{
     background-color: {t["bg_raised"]};
+    color: {t["text"]};
+}}
+
+QPushButton#NavItem[active="true"] {{
+    background-color: {t["accent_soft"]};
+    border: 1px solid {t["accent_border"]};
+    color: {t["accent"]};
+    font-weight: 600;
+}}
+
+QFrame#SidebarStatus {{
+    background-color: {t["bg_raised"]};
+    border: 1px solid {t["border"]};
+    border-radius: 9px;
+}}
+
+QFrame#SidebarStatus:hover {{
+    border-color: {t["accent_border"]};
+}}
+
+/* ---------- Top Workspace Header ---------- */
+QFrame#AppHeader {{
+    background-color: {t["bg_page"]};
     border-bottom: 1px solid {t["border"]};
 }}
 
-QLabel#AppTitle {{
-    font-size: 17px;
+QLabel#PageTitle {{
+    font-size: 19px;
     font-weight: 700;
     color: {t["text"]};
     background-color: transparent;
@@ -272,7 +465,7 @@ QLabel#AppTitle {{
 
 QLabel#ThemeBadge {{
     font-size: 11.5px;
-    font-weight: 500;
+    font-weight: 600;
     color: {t["accent"]};
     background-color: {t["accent_soft"]};
     border: 1px solid {t["accent_border"]};
@@ -280,50 +473,29 @@ QLabel#ThemeBadge {{
     padding: 2px 8px;
 }}
 
-/* ---------- Legato WlTabs (minimalist underline tabs) ---------- */
-QTabWidget {{
-    background-color: {t["bg_raised"]};
-}}
-
-QTabWidget::pane {{
-    border: none;
-    border-top: 1px solid {t["border"]};
-    background-color: {t["bg_page"]};
-    top: -1px;
-}}
-
-QTabWidget::tab-bar {{
-    left: 16px;
-}}
-
-QTabBar {{
-    background-color: {t["bg_raised"]};
-}}
-
-QTabBar::tab {{
-    background-color: transparent;
-    color: {t["text_2"]};
-    border: none;
-    border-bottom: 2px solid transparent;
-    padding: 9px 14px;
-    margin-right: 4px;
-    font-size: 13.5px;
-    font-weight: 500;
-}}
-
-QTabBar::tab:hover:!selected {{
-    color: {t["text"]};
-}}
-
-QTabBar::tab:selected {{
-    color: {t["accent"]};
-    border-bottom: 2px solid {t["accent"]};
+QLabel#TagOk {{
+    font-size: 11.5px;
     font-weight: 600;
+    color: {t["ok_text"]};
+    background-color: {t["success_soft"]};
+    border: 1px solid {t["success_border"]};
+    border-radius: 6px;
+    padding: 2px 8px;
 }}
 
-/* ---------- Legato WlSegmented ---------- */
-QFrame#WlSegmented {{
+QLabel#TagNeutral {{
+    font-size: 11.5px;
+    font-weight: 500;
+    color: {t["text_2"]};
     background-color: {t["bg_soft"]};
+    border: 1px solid {t["border"]};
+    border-radius: 6px;
+    padding: 2px 8px;
+}}
+
+/* ---------- Segmented Pill Control ---------- */
+QFrame#WlSegmented {{
+    background-color: {t["input_bg"]};
     border: 1px solid {t["border"]};
     border-radius: 10px;
 }}
@@ -334,7 +506,7 @@ QPushButton#WlSegmentedItem {{
     border: 1px solid transparent;
     border-radius: 7px;
     padding: 4px 12px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
     min-height: 22px;
 }}
@@ -344,9 +516,9 @@ QPushButton#WlSegmentedItem:hover {{
 }}
 
 QPushButton#WlSegmentedItem[active="true"] {{
-    background-color: {t["bg_raised"]};
-    color: {t["text"]};
-    border: 1px solid {t["border"]};
+    background-color: {t["accent_soft"]};
+    color: {t["accent"]};
+    border: 1px solid {t["accent_border"]};
     font-weight: 600;
 }}
 
@@ -354,11 +526,22 @@ QPushButton#WlSegmentedItem:disabled {{
     color: {t["text_3"]};
 }}
 
-/* ---------- Legato WlCard & WlFileUpload ---------- */
+/* ---------- Cards & Containers ---------- */
 QFrame#Card {{
     background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
-    border-radius: 8px;
+    border-radius: 12px;
+}}
+
+QFrame#InteractiveCard {{
+    background-color: {t["bg_raised"]};
+    border: 1px solid {t["border"]};
+    border-radius: 12px;
+}}
+
+QFrame#InteractiveCard:hover {{
+    background-color: {t["bg_soft"]};
+    border-color: {t["accent_border"]};
 }}
 
 QFrame#WlAccordion {{
@@ -370,12 +553,12 @@ QFrame#WlAccordion {{
 QFrame#DropZone {{
     background-color: {t["bg_raised"]};
     border: 1.5px dashed {t["border_2"]};
-    border-radius: 10px;
+    border-radius: 12px;
 }}
 
 QFrame#DropZone:hover {{
     border-color: {t["accent_border_hover"]};
-    background-color: {t["bg_soft"]};
+    background-color: {t["accent_soft"]};
 }}
 
 QFrame#DropZone[dragActive="true"] {{
@@ -383,9 +566,9 @@ QFrame#DropZone[dragActive="true"] {{
     border: 1.5px dashed {t["accent"]};
 }}
 
-/* ---------- Typography Roles ---------- */
+/* ---------- Typography ---------- */
 QLabel#SectionTitle {{
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 600;
     color: {t["text"]};
     background-color: transparent;
@@ -414,11 +597,21 @@ QLabel#VideoTitle {{
 QLabel#PercentLabel {{
     color: {t["accent"]};
     font-size: 12.5px;
-    font-weight: 600;
+    font-weight: 700;
     background-color: transparent;
 }}
 
-/* ---------- Legato WlAlert ---------- */
+QLabel#KbdPill {{
+    background-color: {t["input_bg"]};
+    color: {t["text_2"]};
+    border: 1px solid {t["border_2"]};
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 11px;
+}}
+
+/* ---------- Banners / Alerts ---------- */
 QLabel#BannerNormal {{
     color: {t["text_2"]};
     background-color: transparent;
@@ -429,7 +622,7 @@ QLabel#BannerSuccess {{
     color: {t["ok_text"]};
     background-color: {t["success_soft"]};
     border: 1px solid {t["success_border"]};
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
@@ -439,7 +632,7 @@ QLabel#BannerError {{
     color: {t["err_text"]};
     background-color: {t["danger_soft"]};
     border: 1px solid {t["danger_border"]};
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
@@ -449,18 +642,18 @@ QLabel#BannerWarning {{
     color: {t["warn_text"]};
     background-color: {t["warn_soft"]};
     border: 1px solid {t["warn_border"]};
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
 }}
 
-/* ---------- Legato WlInput & WlSelect ---------- */
+/* ---------- Inputs & Selects ---------- */
 QLineEdit, QComboBox {{
-    background-color: {t["bg"]};
+    background-color: {t["input_bg"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 6px 12px;
     min-height: 22px;
     font-size: 13.5px;
@@ -487,8 +680,8 @@ QComboBox::drop-down {{
     subcontrol-position: top right;
     width: 28px;
     border: none;
-    border-top-right-radius: 8px;
-    border-bottom-right-radius: 8px;
+    border-top-right-radius: 9px;
+    border-bottom-right-radius: 9px;
     background-color: transparent;
 }}
 
@@ -501,7 +694,7 @@ QComboBox::down-arrow {{
 QComboBox QAbstractItemView {{
     background-color: {t["bg_raised"]};
     color: {t["text"]};
-    border: 1px solid {t["border"]};
+    border: 1px solid {t["border_2"]};
     border-radius: 8px;
     padding: 4px;
     selection-background-color: {t["accent_soft"]};
@@ -509,13 +702,12 @@ QComboBox QAbstractItemView {{
     outline: 0;
 }}
 
-/* ---------- Legato WlRadio ---------- */
+/* ---------- Radio & Checkbox ---------- */
 QRadioButton {{
     spacing: 9px;
     background-color: transparent;
     color: {t["text"]};
     font-size: 13.5px;
-    font-weight: 400;
 }}
 
 QRadioButton::indicator {{
@@ -523,7 +715,7 @@ QRadioButton::indicator {{
     height: 14px;
     border-radius: 9px;
     border: 1.5px solid {t["border_2"]};
-    background-color: {t["bg"]};
+    background-color: {t["input_bg"]};
 }}
 
 QRadioButton::indicator:hover {{
@@ -542,13 +734,11 @@ QRadioButton:disabled {{
     color: {t["text_3"]};
 }}
 
-/* ---------- Legato WlCheckbox ---------- */
 QCheckBox {{
     spacing: 9px;
     background-color: transparent;
     color: {t["text"]};
     font-size: 13.5px;
-    font-weight: 400;
 }}
 
 QCheckBox::indicator {{
@@ -556,7 +746,7 @@ QCheckBox::indicator {{
     height: 16px;
     border-radius: 5px;
     border: 1.5px solid {t["border_2"]};
-    background-color: {t["bg"]};
+    background-color: {t["input_bg"]};
 }}
 
 QCheckBox::indicator:hover {{
@@ -573,25 +763,25 @@ QCheckBox:disabled {{
     color: {t["text_3"]};
 }}
 
-/* ---------- Legato WlButton ---------- */
+/* ---------- Buttons ---------- */
 QPushButton {{
-    background-color: {t["bg"]};
+    background-color: {t["bg_soft"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 7px 14px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 500;
     min-height: 22px;
 }}
 
 QPushButton:hover {{
-    background-color: {t["bg_soft"]};
-    border-color: {t["border_2"]};
+    background-color: {t["bg_hover"]};
+    border-color: {t["accent_border"]};
 }}
 
 QPushButton:pressed {{
-    background-color: {t["bg_hover"]};
+    background-color: {t["bg_soft"]};
 }}
 
 QPushButton:disabled {{
@@ -630,7 +820,7 @@ QPushButton#SoftButton {{
     background-color: {t["accent_soft"]};
     color: {t["accent"]};
     border: 1px solid {t["accent_border"]};
-    font-weight: 500;
+    font-weight: 600;
 }}
 
 QPushButton#SoftButton:hover {{
@@ -642,6 +832,35 @@ QPushButton#SoftButton:disabled {{
     background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border-color: {t["border"]};
+}}
+
+QPushButton#GhostButton {{
+    background-color: transparent;
+    color: {t["accent"]};
+    border: 1px solid transparent;
+    font-weight: 500;
+    padding: 6px 10px;
+}}
+
+QPushButton#GhostButton:hover {{
+    background-color: {t["accent_soft"]};
+    border-color: transparent;
+}}
+
+QPushButton#IconButton {{
+    background-color: transparent;
+    color: {t["text_2"]};
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0px;
+    min-height: 0px;
+    font-size: 15px;
+}}
+
+QPushButton#IconButton:hover {{
+    background-color: {t["bg_soft"]};
+    border-color: {t["border"]};
+    color: {t["text"]};
 }}
 
 QPushButton#SuccessButton {{
@@ -684,10 +903,10 @@ QPushButton#DangerButton:disabled {{
 QPushButton#ToggleButton {{
     background-color: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 7px;
     color: {t["text"]};
-    font-size: 13.5px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
     text-align: left;
     padding: 5px 6px;
 }}
@@ -700,7 +919,7 @@ QPushButton#ToggleButton:hover {{
 QPushButton#SmallButton {{
     padding: 4px 10px;
     font-size: 12.5px;
-    border-radius: 6px;
+    border-radius: 7px;
     min-height: 18px;
 }}
 
@@ -711,7 +930,7 @@ QPushButton#SoftSmallButton {{
     font-weight: 600;
     padding: 4px 10px;
     font-size: 12.5px;
-    border-radius: 6px;
+    border-radius: 7px;
     min-height: 18px;
 }}
 
@@ -720,7 +939,7 @@ QPushButton#SoftSmallButton:hover {{
     border-color: {t["accent_border_hover"]};
 }}
 
-/* ---------- Legato WlProgress (sleek 6px bar) ---------- */
+/* ---------- Progress Bar (sleek 6px) ---------- */
 QProgressBar {{
     border: none;
     border-radius: 3px;
@@ -734,12 +953,12 @@ QProgressBar::chunk {{
     border-radius: 3px;
 }}
 
-/* ---------- Legato WlTable ---------- */
+/* ---------- Table ---------- */
 QTableWidget {{
     background-color: {t["bg_raised"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 8px;
+    border-radius: 10px;
     gridline-color: {t["bg_soft"]};
     selection-background-color: {t["accent_soft"]};
     selection-color: {t["text"]};
@@ -747,12 +966,12 @@ QTableWidget {{
 }}
 
 QTableWidget::item {{
-    padding: 4px 8px;
+    padding: 5px 10px;
 }}
 
 QHeaderView::section {{
     background-color: {t["bg_raised"]};
-    color: {t["text_2"]};
+    color: {t["text_3"]};
     border: none;
     border-bottom: 1px solid {t["border"]};
     padding: 7px 10px;
@@ -765,13 +984,13 @@ QTableCornerButton::section {{
     border: none;
 }}
 
-/* ---------- Tech Log (monospace) ---------- */
+/* ---------- Tech Log ---------- */
 QPlainTextEdit#TechLog {{
     background-color: {t["log_bg"]};
     color: {t["log_text"]};
     border: 1px solid {t["log_border"]};
     border-radius: 8px;
-    font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+    font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 12px;
     padding: 8px;
 }}
@@ -785,20 +1004,41 @@ QScrollBar:vertical {{
 }}
 
 QScrollBar::handle:vertical {{
-    background: {t["border"]};
+    background: {t["border_2"]};
     min-height: 28px;
     border-radius: 4px;
 }}
 
 QScrollBar::handle:vertical:hover {{
-    background: {t["border_2"]};
+    background: {t["text_3"]};
 }}
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
 }}
 
-/* ---------- Legato WlSlider ---------- */
+QScrollBar:horizontal {{
+    border: none;
+    background: transparent;
+    height: 8px;
+    margin: 0 2px;
+}}
+
+QScrollBar::handle:horizontal {{
+    background: {t["border_2"]};
+    min-width: 28px;
+    border-radius: 4px;
+}}
+
+QScrollBar::handle:horizontal:hover {{
+    background: {t["text_3"]};
+}}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+    width: 0px;
+}}
+
+/* ---------- Slider ---------- */
 QSlider::groove:horizontal {{
     border: none;
     height: 6px;
@@ -812,7 +1052,7 @@ QSlider::sub-page:horizontal {{
 }}
 
 QSlider::handle:horizontal {{
-    background: {t["bg"]};
+    background: {t["bg_raised"]};
     border: 2px solid {t["accent"]};
     width: 14px;
     height: 14px;
@@ -832,17 +1072,17 @@ QFrame#Divider {{
     min-height: 1px;
 }}
 
-/* ---------- MessageBox & Tray Menu ---------- */
+/* ---------- Dialogs & Menus ---------- */
 QMessageBox {{
     background-color: {t["bg_raised"]};
 }}
 
 QMenu {{
-    background-color: {t["bg_raised"]};
+    background-color: {t["sidebar_bg"]};
     color: {t["text"]};
-    border: 1px solid {t["border"]};
-    border-radius: 8px;
-    padding: 4px;
+    border: 1px solid {t["border_2"]};
+    border-radius: 10px;
+    padding: 5px;
 }}
 
 QMenu::item {{
@@ -863,85 +1103,187 @@ QMenu::separator {{
 """
 
 
-def make_card(parent: QWidget | None = None) -> QFrame:
-    """Create a Legato WlCard surface container."""
+def make_card(parent: QWidget | None = None, interactive: bool = False) -> QFrame:
     card = QFrame(parent)
-    card.setObjectName("Card")
+    card.setObjectName("InteractiveCard" if interactive else "Card")
     return card
 
 
 def make_divider(parent: QWidget | None = None) -> QFrame:
-    """Create a crisp 1px Legato divider line."""
     line = QFrame(parent)
     line.setObjectName("Divider")
     line.setFrameShape(QFrame.Shape.HLine)
     return line
 
 
-class LegatoBrandMark(QWidget):
-    """Crisp Legato UI square mark drawn directly with QPainter (matches legato-favicon.svg)."""
+class WhiteKitBrandMark(QWidget):
+    """Crisp ShiftApp/WhiteWolf geometric brand badge drawn with QPainter."""
 
-    def __init__(self, size: int = 28, theme_name: str = "legato", parent: QWidget | None = None) -> None:
+    def __init__(self, size: int = 26, theme_name: str = "dark", accent_name: str = "mint", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._size = size
-        self._theme = get_theme(theme_name)
+        self._theme = get_theme(theme_name, accent_name)
         self.setFixedSize(size, size)
 
-    def set_theme(self, theme_name: str) -> None:
-        self._theme = get_theme(theme_name)
+    def set_theme(self, theme_name: str, accent_name: str | None = None) -> None:
+        self._theme = get_theme(theme_name, accent_name)
         self.update()
 
     def paintEvent(self, _event: QPaintEvent) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         s = float(self._size)
-        scale = s / 32.0
-
+        grad = QLinearGradient(0, 0, s, s)
+        grad.setColorAt(0.0, QColor(self._theme["accent"]))
+        grad.setColorAt(1.0, QColor(self._theme["accent_2"]))
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(self._theme["accent"]))
-        p.drawRoundedRect(QRectF(0, 0, s, s), 7.25 * scale, 7.25 * scale)
+        p.setBrush(QBrush(grad))
+        p.drawRoundedRect(QRectF(0, 0, s, s), s * 0.27, s * 0.27)
 
-        # Draw stylized Legato wave/slur calligraphy path scaled to 32x32 viewBox
-        p.save()
-        p.scale(scale, scale)
-        path = QPainterPath()
-        path.setFillRule(Qt.FillRule.OddEvenFill)
-        path.moveTo(4.2, 22.7)
-        path.cubicTo(5.6, 21.2, 7.6, 20.8, 9.8, 21.3)
-        path.cubicTo(11.2, 19.4, 12.1, 17.1, 13.4, 14.1)
-        path.cubicTo(15.7, 8.6, 18.1, 4.6, 21.4, 4.4)
-        path.cubicTo(24.0, 4.2, 24.8, 6.0, 24.3, 8.1)
-        path.cubicTo(23.5, 11.4, 19.9, 14.4, 15.7, 15.9)
-        path.cubicTo(14.6, 18.3, 13.4, 20.5, 11.9, 22.2)
-        path.cubicTo(13.9, 22.7, 15.8, 23.5, 17.5, 23.9)
-        path.cubicTo(21.3, 24.9, 24.0, 24.1, 26.6, 21.3)
-        path.cubicTo(27.1, 20.8, 27.9, 21.3, 27.5, 22.1)
-        path.cubicTo(25.4, 25.9, 21.4, 27.7, 16.9, 26.6)
-        path.cubicTo(14.2, 26.0, 11.9, 24.8, 9.9, 24.2)
-        path.cubicTo(8.3, 25.6, 6.5, 26.4, 4.8, 26.1)
-        path.cubicTo(3.0, 25.8, 2.8, 24.0, 4.2, 22.7)
-        path.closeSubpath()
+        # Clean dual-chevron / Shift-inspired geometric mark
+        pen = QPen(QColor(self._theme["on_accent"]), max(1.8, s * 0.095))
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.drawPolyline(
+            [
+                QPointF(s * 0.25, s * 0.34),
+                QPointF(s * 0.48, s * 0.50),
+                QPointF(s * 0.25, s * 0.66),
+            ]
+        )
+        p.drawLine(QPointF(s * 0.54, s * 0.66), QPointF(s * 0.77, s * 0.66))
+        p.end()
 
-        path.moveTo(16.8, 13.4)
-        path.cubicTo(19.8, 11.9, 21.8, 10.0, 22.4, 7.8)
-        path.cubicTo(22.7, 6.6, 22.3, 6.0, 21.4, 6.3)
-        path.cubicTo(19.7, 6.8, 18.2, 9.8, 16.8, 13.4)
-        path.closeSubpath()
 
-        path.moveTo(5.4, 24.4)
-        path.cubicTo(6.4, 24.6, 7.5, 24.0, 8.5, 23.2)
-        path.cubicTo(7.3, 22.9, 6.1, 23.1, 5.4, 23.7)
-        path.cubicTo(5.0, 24.1, 5.0, 24.3, 5.4, 24.4)
-        path.closeSubpath()
+# Keep alias for backwards compatibility if referenced
+LegatoBrandMark = WhiteKitBrandMark
 
-        p.setBrush(QColor(self._theme["on_accent"]))
-        p.drawPath(path)
-        p.restore()
+
+class ToggleSwitch(QAbstractButton):
+    """Sleek WhiteVPN / Fono / ShiftApp pill toggle switch drawn with QPainter."""
+
+    def __init__(self, checked: bool = False, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setChecked(checked)
+        self.setFixedSize(40, 22)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        t = get_theme()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0)
+        radius = rect.height() / 2.0
+
+        if self.isChecked():
+            track_col = QColor(t["accent"])
+            border_col = QColor(t["accent"])
+            knob_col = QColor(t["on_accent"])
+            knob_x = self.width() - self.height() + 3.0
+        else:
+            track_col = QColor(t["bg_hover"])
+            border_col = QColor(t["border_2"])
+            knob_col = QColor(t["text_2"])
+            knob_x = 3.0
+
+        if not self.isEnabled():
+            track_col.setAlpha(110)
+            border_col.setAlpha(110)
+
+        p.setPen(QPen(border_col, 1.0))
+        p.setBrush(track_col)
+        p.drawRoundedRect(rect, radius, radius)
+
+        knob_d = self.height() - 6.0
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(knob_col)
+        p.drawEllipse(QRectF(knob_x, 3.0, knob_d, knob_d))
+        p.end()
+
+
+class SilkHeroBanner(QFrame):
+    """Atmospheric ShiftApp / Fono inspired hero banner with flowing silk Bezier waves."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("HeroBanner")
+        self._theme = get_theme()
+        self.setMinimumHeight(144)
+
+    def set_theme(self, theme_name: str, accent_name: str | None = None) -> None:
+        self._theme = get_theme(theme_name, accent_name)
+        self.update()
+
+    def paintEvent(self, _event: QPaintEvent) -> None:
+        t = self._theme
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = float(self.width()), float(self.height())
+        rect = QRectF(0.5, 0.5, w - 1.0, h - 1.0)
+
+        clip = QPainterPath()
+        clip.addRoundedRect(rect, 14.0, 14.0)
+        p.setClipPath(clip)
+
+        # Base atmospheric gradient
+        bg_grad = QLinearGradient(0, 0, w, h)
+        bg_grad.setColorAt(0.0, QColor(t["hero_bg_1"]))
+        bg_grad.setColorAt(1.0, QColor(t["hero_bg_2"]))
+        p.fillRect(rect, bg_grad)
+
+        # Soft radial accent aurora on the right half
+        glow_col = QColor(t["accent"])
+        glow_col.setAlpha(42 if t["is_dark"] else 28)
+        glow_end = QColor(t["accent"])
+        glow_end.setAlpha(0)
+        rad = QRadialGradient(QPointF(w * 0.78, h * 0.45), w * 0.42)
+        rad.setColorAt(0.0, glow_col)
+        rad.setColorAt(1.0, glow_end)
+        p.fillRect(rect, rad)
+
+        # Flowing silk mesh wave curves (ShiftApp aesthetic)
+        c1 = QColor(t["accent"])
+        c2 = QColor(t["accent_2"])
+        lines = 16
+        for i in range(lines):
+            ratio = i / max(1, lines - 1)
+            alpha = int((26 + ratio * 68) if t["is_dark"] else (20 + ratio * 52))
+            line_grad = QLinearGradient(w * 0.28, 0, w, 0)
+            s_col = QColor(c1)
+            s_col.setAlpha(0)
+            m_col = QColor(c1)
+            m_col.setAlpha(alpha)
+            e_col = QColor(c2)
+            e_col.setAlpha(int(alpha * 1.15))
+            line_grad.setColorAt(0.0, s_col)
+            line_grad.setColorAt(0.45, m_col)
+            line_grad.setColorAt(0.85, e_col)
+            line_grad.setColorAt(1.0, s_col)
+
+            path = QPainterPath()
+            y0 = h * (0.76 - ratio * 0.34)
+            cy1 = h * (0.08 + ratio * 0.62)
+            cy2 = h * (1.02 - ratio * 0.68)
+            y1 = h * (0.10 + ratio * 0.46)
+            path.moveTo(w * 0.28, y0)
+            path.cubicTo(w * 0.54, cy1, w * 0.74, cy2, w * 1.03, y1)
+
+            p.setPen(QPen(QBrush(line_grad), 1.15))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+
+        # Crisp border outline
+        p.setClipping(False)
+        p.setPen(QPen(QColor(t["border"]), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(rect, 14.0, 14.0)
         p.end()
 
 
 class SegmentedControl(QFrame):
-    """Legato WlSegmented pill switcher."""
+    """Segmented pill switcher."""
 
     changed = Signal(str)
 
@@ -988,7 +1330,7 @@ class SegmentedControl(QFrame):
 
 
 class CollapsibleSection(QFrame):
-    """Legato WlAccordion expandable section."""
+    """Expandable/collapsible section card."""
 
     toggled = Signal(bool)
 
@@ -1032,7 +1374,7 @@ class CollapsibleSection(QFrame):
 
 
 class TechnicalLogSection(QWidget):
-    """Expandable monospace technical log panel with Copy and Clear buttons."""
+    """Expandable monospace technical log panel."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1071,7 +1413,7 @@ class TechnicalLogSection(QWidget):
         self.log_view.setObjectName("TechLog")
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(1500)
-        self.log_view.setFixedHeight(126)
+        self.log_view.setFixedHeight(124)
         self.log_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.log_view.setVisible(False)
         layout.addWidget(self.log_view)
@@ -1081,10 +1423,7 @@ class TechnicalLogSection(QWidget):
 
     def set_expanded(self, expanded: bool) -> None:
         self._expanded = expanded
-        if expanded:
-            self.toggle_btn.setText("▾  Скрыть технический лог")
-        else:
-            self.toggle_btn.setText("▸  Показать технический лог")
+        self.toggle_btn.setText("▾  Скрыть технический лог" if expanded else "▸  Показать технический лог")
         self.log_view.setVisible(expanded)
         self.copy_btn.setVisible(expanded)
         self.clear_btn.setVisible(expanded)

@@ -1,0 +1,512 @@
+"""ShiftApp-inspired floating Mini Tray Popover for WhiteKit (quick capture + hotkey hints, no CPU/RAM)."""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import (
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .config import APP_NAME, AppSettings
+from .hotkeys import get_hotkey_label
+from .styles import WhiteKitBrandMark, get_theme, load_legato_fonts
+
+
+class _PopoverActionRow(QFrame):
+    """Clickable ShiftApp-style menu row with leading icon, label, optional meta, and trailing glyph."""
+
+    clicked = Signal()
+
+    def __init__(
+        self,
+        icon_text: str,
+        title: str,
+        trailing: str = "›",
+        danger: bool = False,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._danger = danger
+        self.setObjectName("TrayRowDanger" if danger else "TrayRow")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(10)
+
+        self.icon_lbl = QLabel(icon_text)
+        self.icon_lbl.setObjectName("TrayRowIconDanger" if danger else "TrayRowIcon")
+        self.icon_lbl.setFixedWidth(18)
+        self.icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.icon_lbl)
+
+        self.title_lbl = QLabel(title)
+        self.title_lbl.setObjectName("TrayRowTitleDanger" if danger else "TrayRowTitle")
+        lay.addWidget(self.title_lbl, stretch=1)
+
+        self.meta_lbl = QLabel("")
+        self.meta_lbl.setObjectName("TrayRowMeta")
+        self.meta_lbl.setVisible(False)
+        lay.addWidget(self.meta_lbl)
+
+        self.trail_lbl = QLabel(trailing)
+        self.trail_lbl.setObjectName("TrayRowTrail")
+        self.trail_lbl.setVisible(bool(trailing))
+        lay.addWidget(self.trail_lbl)
+
+    def set_meta(self, text: str) -> None:
+        self.meta_lbl.setText(text)
+        self.meta_lbl.setVisible(bool(text))
+
+    def setEnabled(self, enabled: bool) -> None:  # noqa: N802
+        super().setEnabled(enabled)
+        self.setCursor(Qt.CursorShape.PointingHandCursor if enabled else Qt.CursorShape.ArrowCursor)
+        self.setProperty("disabledState", not enabled)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if (
+            self.isEnabled()
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(event.position().toPoint())
+        ):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class TrayPopoverWidget(QWidget):
+    """Floating mini-tray popover card (ShiftApp vibe) without CPU/RAM telemetry."""
+
+    capture_requested = Signal(str)  # "area" | "full"
+    open_main_requested = Signal()
+    open_settings_requested = Signal()
+    edit_last_requested = Signal()
+    youtube_from_clipboard_requested = Signal()
+    open_shots_folder_requested = Signal()
+    quit_requested = Signal()
+
+    def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.settings = settings
+        self._theme_name = settings.ui_theme
+        self._accent_name = settings.ui_accent
+        self._auto_hide_enabled = True
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        self._build_ui()
+        self.apply_theme(self._theme_name, self._accent_name)
+        self.refresh_info()
+
+    def _build_ui(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(12, 12, 12, 12)
+
+        self.card = QFrame()
+        self.card.setObjectName("TrayCard")
+        shadow = QGraphicsDropShadowEffect(self.card)
+        shadow.setBlurRadius(28)
+        shadow.setOffset(0, 8)
+        shadow.setColor(QColor(0, 0, 0, 110))
+        self.card.setGraphicsEffect(shadow)
+
+        lay = QVBoxLayout(self.card)
+        lay.setContentsMargins(14, 13, 14, 11)
+        lay.setSpacing(10)
+
+        # 1. Header: Brand mark + WhiteKit + Settings + Close
+        head = QHBoxLayout()
+        head.setSpacing(9)
+
+        self.brand_mark = WhiteKitBrandMark(22, self._theme_name, self._accent_name)
+        head.addWidget(self.brand_mark)
+
+        title = QLabel(APP_NAME)
+        title.setObjectName("TrayBrand")
+        head.addWidget(title)
+
+        head.addStretch()
+
+        self.settings_btn = QPushButton("⚙")
+        self.settings_btn.setObjectName("TrayIconBtn")
+        self.settings_btn.setFixedSize(26, 26)
+        self.settings_btn.setToolTip("Настройки WhiteKit")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(self._on_open_settings)
+        head.addWidget(self.settings_btn)
+
+        self.close_btn = QPushButton("✕")
+        self.close_btn.setObjectName("TrayIconBtn")
+        self.close_btn.setFixedSize(26, 26)
+        self.close_btn.setToolTip("Свернуть")
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_btn.clicked.connect(self.hide)
+        head.addWidget(self.close_btn)
+        lay.addLayout(head)
+
+        # 2. ShiftApp-style 2-button segmented quick-capture bar
+        mode_box = QFrame()
+        mode_box.setObjectName("TrayModeBox")
+        mb = QHBoxLayout(mode_box)
+        mb.setContentsMargins(4, 4, 4, 4)
+        mb.setSpacing(4)
+
+        self.area_btn = QPushButton("✂  Область")
+        self.area_btn.setObjectName("TrayModePrimary")
+        self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.area_btn.clicked.connect(lambda: self._emit_capture("area"))
+        mb.addWidget(self.area_btn, stretch=1)
+
+        self.full_btn = QPushButton("🖥  Экран")
+        self.full_btn.setObjectName("TrayModeSecondary")
+        self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.full_btn.clicked.connect(lambda: self._emit_capture("full"))
+        mb.addWidget(self.full_btn, stretch=1)
+        lay.addWidget(mode_box)
+
+        # 3. Compact status line (live dot + ready / last shot info)
+        st_row = QHBoxLayout()
+        st_row.setContentsMargins(2, 0, 2, 0)
+        st_row.setSpacing(7)
+
+        self.dot_lbl = QLabel("●")
+        self.dot_lbl.setObjectName("TrayDot")
+        st_row.addWidget(self.dot_lbl)
+
+        self.status_lbl = QLabel("Готов к работе")
+        self.status_lbl.setObjectName("TrayStatusText")
+        st_row.addWidget(self.status_lbl, stretch=1)
+        lay.addLayout(st_row)
+
+        # 4. Main global hotkeys cheatsheet box (compact, clean, no CPU/RAM)
+        hk_box = QFrame()
+        hk_box.setObjectName("TrayHotkeyBox")
+        hk_v = QVBoxLayout(hk_box)
+        hk_v.setContentsMargins(10, 8, 10, 8)
+        hk_v.setSpacing(6)
+
+        hk_head = QLabel("ГОРЯЧИЕ КЛАВИШИ")
+        hk_head.setObjectName("TraySubHeader")
+        hk_v.addWidget(hk_head)
+
+        r1 = QHBoxLayout()
+        r1.setSpacing(8)
+        l1 = QLabel("Скриншот области")
+        l1.setObjectName("TrayHkLabel")
+        r1.addWidget(l1)
+        r1.addStretch()
+        self.area_hk_pill = QLabel("Alt + Shift + S")
+        self.area_hk_pill.setObjectName("TrayKbd")
+        r1.addWidget(self.area_hk_pill)
+        hk_v.addLayout(r1)
+
+        r2 = QHBoxLayout()
+        r2.setSpacing(8)
+        l2 = QLabel("Весь экран")
+        l2.setObjectName("TrayHkLabel")
+        r2.addWidget(l2)
+        r2.addStretch()
+        self.full_hk_pill = QLabel("Alt + Shift + F")
+        self.full_hk_pill.setObjectName("TrayKbd")
+        r2.addWidget(self.full_hk_pill)
+        hk_v.addLayout(r2)
+
+        lay.addWidget(hk_box)
+
+        # 5. Divider + quick links
+        div1 = QFrame()
+        div1.setObjectName("TrayDivider")
+        div1.setFixedHeight(1)
+        lay.addWidget(div1)
+
+        links_v = QVBoxLayout()
+        links_v.setSpacing(2)
+
+        self.open_row = _PopoverActionRow("🖥", f"Открыть {APP_NAME}", trailing="↗")
+        self.open_row.clicked.connect(self._on_open_main)
+        links_v.addWidget(self.open_row)
+
+        self.edit_last_row = _PopoverActionRow("✎", "Редактировать последний скрин", trailing="›")
+        self.edit_last_row.clicked.connect(self._on_edit_last)
+        links_v.addWidget(self.edit_last_row)
+
+        self.yt_clip_row = _PopoverActionRow("▶", "Скачать YouTube из буфера", trailing="›")
+        self.yt_clip_row.clicked.connect(self._on_yt_clipboard)
+        links_v.addWidget(self.yt_clip_row)
+
+        self.folder_row = _PopoverActionRow("📁", "Папка скриншотов", trailing="›")
+        self.folder_row.clicked.connect(self._on_open_folder)
+        links_v.addWidget(self.folder_row)
+
+        lay.addLayout(links_v)
+
+        # 6. Divider + quit row
+        div2 = QFrame()
+        div2.setObjectName("TrayDivider")
+        div2.setFixedHeight(1)
+        lay.addWidget(div2)
+
+        self.quit_row = _PopoverActionRow("⏻", f"Выйти из {APP_NAME}", trailing="", danger=True)
+        self.quit_row.clicked.connect(self._on_quit)
+        lay.addWidget(self.quit_row)
+
+        outer.addWidget(self.card)
+        self.setFixedWidth(346)
+
+    def apply_theme(self, theme_name: str, accent_name: str) -> None:
+        self._theme_name = theme_name
+        self._accent_name = accent_name
+        self.brand_mark.set_theme(theme_name, accent_name)
+        t = get_theme(theme_name, accent_name)
+        font = load_legato_fonts()
+
+        self.setStyleSheet(
+            f"""
+            QWidget {{
+                font-family: "{font}", "Segoe UI", Arial, sans-serif;
+            }}
+            QFrame#TrayCard {{
+                background-color: {t["sidebar_bg"]};
+                border: 1px solid {t["border_2"]};
+                border-radius: 14px;
+            }}
+            QLabel#TrayBrand {{
+                color: {t["text"]};
+                font-size: 14.5px;
+                font-weight: 700;
+                background: transparent;
+            }}
+            QPushButton#TrayIconBtn {{
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 7px;
+                color: {t["text_2"]};
+                font-size: 13px;
+                padding: 0px;
+                min-height: 0px;
+            }}
+            QPushButton#TrayIconBtn:hover {{
+                background: {t["bg_soft"]};
+                border-color: {t["border"]};
+                color: {t["text"]};
+            }}
+            QFrame#TrayModeBox {{
+                background-color: {t["input_bg"]};
+                border: 1px solid {t["border"]};
+                border-radius: 10px;
+            }}
+            QPushButton#TrayModePrimary {{
+                background-color: {t["accent_soft"]};
+                border: 1px solid {t["accent_border"]};
+                border-radius: 7px;
+                color: {t["accent"]};
+                font-size: 13px;
+                font-weight: 600;
+                padding: 8px 10px;
+                min-height: 18px;
+            }}
+            QPushButton#TrayModePrimary:hover {{
+                background-color: {t["accent_soft_hover"]};
+                border-color: {t["accent_border_hover"]};
+            }}
+            QPushButton#TrayModeSecondary {{
+                background-color: transparent;
+                border: 1px solid transparent;
+                border-radius: 7px;
+                color: {t["text_2"]};
+                font-size: 13px;
+                font-weight: 500;
+                padding: 8px 10px;
+                min-height: 18px;
+            }}
+            QPushButton#TrayModeSecondary:hover {{
+                background-color: {t["bg_soft"]};
+                border-color: {t["border"]};
+                color: {t["text"]};
+            }}
+            QLabel#TrayDot {{
+                color: {t["success"]};
+                font-size: 10px;
+                background: transparent;
+            }}
+            QLabel#TrayStatusText {{
+                color: {t["text_2"]};
+                font-size: 12px;
+                background: transparent;
+            }}
+            QFrame#TrayHotkeyBox {{
+                background-color: {t["bg_raised"]};
+                border: 1px solid {t["border"]};
+                border-radius: 9px;
+            }}
+            QLabel#TraySubHeader {{
+                color: {t["text_3"]};
+                font-size: 10px;
+                font-weight: 600;
+                background: transparent;
+            }}
+            QLabel#TrayHkLabel {{
+                color: {t["text_2"]};
+                font-size: 12px;
+                background: transparent;
+            }}
+            QLabel#TrayKbd {{
+                background-color: {t["input_bg"]};
+                color: {t["text"]};
+                border: 1px solid {t["border_2"]};
+                border-radius: 5px;
+                padding: 2px 7px;
+                font-family: "Cascadia Mono", Consolas, monospace;
+                font-size: 11px;
+            }}
+            QFrame#TrayDivider {{
+                background-color: {t["border"]};
+                border: none;
+            }}
+            QFrame#TrayRow, QFrame#TrayRowDanger {{
+                background-color: transparent;
+                border-radius: 8px;
+            }}
+            QFrame#TrayRow:hover {{
+                background-color: {t["bg_soft"]};
+            }}
+            QFrame#TrayRowDanger:hover {{
+                background-color: {t["danger_soft"]};
+            }}
+            QFrame#TrayRow[disabledState="true"]:hover {{
+                background-color: transparent;
+            }}
+            QLabel#TrayRowIcon, QLabel#TrayRowTitle {{
+                color: {t["text"]};
+                font-size: 13px;
+                font-weight: 500;
+                background: transparent;
+            }}
+            QFrame#TrayRow[disabledState="true"] QLabel {{
+                color: {t["text_3"]};
+            }}
+            QLabel#TrayRowIconDanger, QLabel#TrayRowTitleDanger {{
+                color: {t["text_2"]};
+                font-size: 13px;
+                font-weight: 500;
+                background: transparent;
+            }}
+            QFrame#TrayRowDanger:hover QLabel#TrayRowIconDanger,
+            QFrame#TrayRowDanger:hover QLabel#TrayRowTitleDanger {{
+                color: {t["err_text"]};
+            }}
+            QLabel#TrayRowMeta {{
+                color: {t["text_3"]};
+                font-size: 11.5px;
+                background: transparent;
+            }}
+            QLabel#TrayRowTrail {{
+                color: {t["text_3"]};
+                font-size: 14px;
+                background: transparent;
+            }}
+            """
+        )
+
+    def refresh_info(
+        self,
+        last_shot_summary: str = "",
+        has_last_shot: bool = False,
+        shots_count: int = 0,
+    ) -> None:
+        screens_n = len(QGuiApplication.screens())
+        if last_shot_summary:
+            self.status_lbl.setText(last_shot_summary)
+        else:
+            mon_word = "монитор" if screens_n == 1 else ("монитора" if 2 <= screens_n <= 4 else "мониторов")
+            self.status_lbl.setText(f"Готов к работе · {screens_n} {mon_word}")
+
+        area_hk = get_hotkey_label(self.settings.shot_hotkey_area) or "Откл."
+        full_hk = get_hotkey_label(self.settings.shot_hotkey_full) or "Откл."
+        self.area_hk_pill.setText(area_hk)
+        self.full_hk_pill.setText(full_hk)
+
+        self.edit_last_row.setEnabled(has_last_shot)
+        self.edit_last_row.set_meta("" if has_last_shot else "Нет")
+        self.folder_row.set_meta(f"{shots_count}" if shots_count > 0 else "")
+
+    def show_near_tray(self) -> None:
+        """Show popover anchored neatly above the bottom-right Windows taskbar."""
+        self.adjustSize()
+        cursor = QCursor.pos()
+        screen = QGuiApplication.screenAt(cursor) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            margin = 8
+            # Anchor right side above system tray, keeping inside visible screen bounds
+            x = avail.right() - self.width() - margin + 12
+            y = avail.bottom() - self.height() - margin + 12
+            self.move(max(avail.left(), x), max(avail.top(), y))
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def set_auto_hide_enabled(self, enabled: bool) -> None:
+        self._auto_hide_enabled = enabled
+
+    def changeEvent(self, event: QEvent) -> None:
+        if (
+            self._auto_hide_enabled
+            and event.type() == QEvent.Type.ActivationChange
+            and not self.isActiveWindow()
+            and self.isVisible()
+        ):
+            self.hide()
+        super().changeEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.hide()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def _emit_capture(self, mode: str) -> None:
+        self.hide()
+        self.capture_requested.emit(mode)
+
+    def _on_open_main(self) -> None:
+        self.hide()
+        self.open_main_requested.emit()
+
+    def _on_open_settings(self) -> None:
+        self.hide()
+        self.open_settings_requested.emit()
+
+    def _on_edit_last(self) -> None:
+        self.hide()
+        self.edit_last_requested.emit()
+
+    def _on_yt_clipboard(self) -> None:
+        self.hide()
+        self.youtube_from_clipboard_requested.emit()
+
+    def _on_open_folder(self) -> None:
+        self.hide()
+        self.open_shots_folder_requested.emit()
+
+    def _on_quit(self) -> None:
+        self.hide()
+        self.quit_requested.emit()

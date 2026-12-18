@@ -23,7 +23,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
-    QButtonGroup,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -32,7 +31,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QProgressBar,
     QPushButton,
-    QRadioButton,
     QScrollArea,
     QSlider,
     QVBoxLayout,
@@ -76,13 +74,18 @@ class AudioTimelineWidget(QWidget):
     _SIDE_PAD = 12
     _HANDLE_HIT_PX = 12
 
-    def __init__(self, theme_name: str = "legato", parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setMinimumHeight(112)
         self.setMaximumHeight(124)
         self.setMouseTracking(True)
 
-        self._theme = get_theme(theme_name)
+        self._theme = get_theme(theme_name, accent_name)
         self._peaks: list[float] = []
         self._duration_ms: int = 0
         self._start_ms: int = 0
@@ -91,8 +94,8 @@ class AudioTimelineWidget(QWidget):
         self._loading_waveform: bool = False
         self._drag_mode: Optional[str] = None  # "start" | "end" | "seek"
 
-    def set_theme(self, theme_name: str) -> None:
-        self._theme = get_theme(theme_name)
+    def set_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self._theme = get_theme(theme_name, accent_name)
         self.update()
 
     def set_loading(self, loading: bool) -> None:
@@ -393,6 +396,9 @@ class AudioTimelineWidget(QWidget):
 class AudioTrimTab(QWidget):
     """Tab widget for real-time listening and cutting MP3 fragments from audio/video files."""
 
+    open_settings_requested = Signal(str)  # "audio"
+    activity_logged = Signal(str, str, str, str, object)
+
     def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.settings = settings
@@ -425,7 +431,7 @@ class AudioTrimTab(QWidget):
         self._poll_timer.timeout.connect(self._on_poll_tick)
 
         self._build_ui()
-        self._load_from_settings()
+        self.sync_from_settings()
         self._update_controls_state()
 
     def _build_ui(self) -> None:
@@ -439,8 +445,8 @@ class AudioTrimTab(QWidget):
 
         content = QWidget()
         root = QVBoxLayout(content)
-        root.setContentsMargins(12, 10, 12, 10)
-        root.setSpacing(8)
+        root.setContentsMargins(18, 16, 18, 18)
+        root.setSpacing(12)
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
@@ -478,7 +484,10 @@ class AudioTrimTab(QWidget):
         pc_layout.setContentsMargins(12, 10, 12, 10)
         pc_layout.setSpacing(8)
 
-        self.timeline = AudioTimelineWidget(theme_name=self.settings.ui_theme)
+        self.timeline = AudioTimelineWidget(
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+        )
         self.timeline.range_changed.connect(self._on_timeline_range_changed)
         self.timeline.seek_requested.connect(self._on_timeline_seek)
         pc_layout.addWidget(self.timeline)
@@ -626,11 +635,11 @@ class AudioTrimTab(QWidget):
 
         root.addWidget(player_card)
 
-        # 3. Export settings card
+        # 3. Compact export card (folder rule lives in Settings)
         export_card = make_card()
         ec_layout = QVBoxLayout(export_card)
-        ec_layout.setContentsMargins(12, 10, 12, 10)
-        ec_layout.setSpacing(8)
+        ec_layout.setContentsMargins(14, 12, 14, 12)
+        ec_layout.setSpacing(10)
 
         name_br_row = QHBoxLayout()
         name_br_row.setSpacing(10)
@@ -661,34 +670,19 @@ class AudioTrimTab(QWidget):
         name_br_row.addWidget(self.bitrate_combo)
         ec_layout.addLayout(name_br_row)
 
-        out_lbl = QLabel("Папка сохранения:")
-        out_lbl.setObjectName("SectionTitle")
-        ec_layout.addWidget(out_lbl)
+        folder_strip = QHBoxLayout()
+        folder_strip.setSpacing(8)
+        self.folder_pill = QLabel("")
+        self.folder_pill.setObjectName("TagNeutral")
+        folder_strip.addWidget(self.folder_pill)
+        folder_strip.addStretch()
 
-        radio_row = QHBoxLayout()
-        radio_row.setSpacing(18)
-        self.folder_mode_group = QButtonGroup(self)
-        self.source_dir_radio = QRadioButton("Папка исходного файла")
-        self.custom_dir_radio = QRadioButton("Своя папка")
-        self.folder_mode_group.addButton(self.source_dir_radio)
-        self.folder_mode_group.addButton(self.custom_dir_radio)
-        self.source_dir_radio.toggled.connect(self._on_folder_mode_toggled)
-        radio_row.addWidget(self.source_dir_radio)
-        radio_row.addWidget(self.custom_dir_radio)
-        radio_row.addStretch()
-        ec_layout.addLayout(radio_row)
-
-        dir_row = QHBoxLayout()
-        dir_row.setSpacing(8)
-        self.custom_dir_edit = QLineEdit()
-        self.custom_dir_edit.setReadOnly(True)
-        dir_row.addWidget(self.custom_dir_edit, stretch=1)
-
-        self.browse_dir_btn = QPushButton("Обзор...")
-        self.browse_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.browse_dir_btn.clicked.connect(self._choose_output_dir)
-        dir_row.addWidget(self.browse_dir_btn)
-        ec_layout.addLayout(dir_row)
+        self.settings_btn = QPushButton("⚙  Папка сохранения")
+        self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("audio"))
+        folder_strip.addWidget(self.settings_btn)
+        ec_layout.addLayout(folder_strip)
 
         root.addWidget(export_card)
 
@@ -751,41 +745,33 @@ class AudioTrimTab(QWidget):
         self._space_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._space_shortcut.activated.connect(self._on_space_pressed)
 
-    def _load_from_settings(self) -> None:
+    def sync_from_settings(self) -> None:
         self._loading_settings = True
         try:
             idx = self.bitrate_combo.findData(self.settings.trim_bitrate)
             if idx >= 0:
                 self.bitrate_combo.setCurrentIndex(idx)
-            self.custom_dir_edit.setText(self.settings.trim_custom_dir)
-            if self.settings.trim_use_source_dir:
-                self.source_dir_radio.setChecked(True)
-            else:
-                self.custom_dir_radio.setChecked(True)
             self.volume_slider.setValue(self.settings.trim_volume)
             self._audio_output.setVolume(self.settings.trim_volume / 100.0)
         finally:
             self._loading_settings = False
-        self._sync_custom_dir_enabled()
+
+        if self.settings.trim_use_source_dir:
+            self.folder_pill.setText("📁  Папка исходного файла")
+            self.folder_pill.setToolTip("Вырезанный фрагмент сохраняется рядом с исходным файлом")
+        else:
+            raw = self.settings.trim_custom_dir
+            short = raw if len(raw) <= 40 else ("…" + raw[-39:])
+            self.folder_pill.setText(f"📁  {short}")
+            self.folder_pill.setToolTip(raw)
+        self._update_controls_state()
 
     def _save_current_settings(self) -> None:
         if self._loading_settings:
             return
         self.settings.trim_bitrate = int(self.bitrate_combo.currentData())
-        self.settings.trim_use_source_dir = self.source_dir_radio.isChecked()
-        self.settings.trim_custom_dir = self.custom_dir_edit.text().strip()
         self.settings.trim_volume = self.volume_slider.value()
         save_settings(self.settings)
-
-    def _on_folder_mode_toggled(self) -> None:
-        self._sync_custom_dir_enabled()
-        self._save_current_settings()
-        self._update_controls_state()
-
-    def _sync_custom_dir_enabled(self) -> None:
-        use_custom = self.custom_dir_radio.isChecked()
-        self.custom_dir_edit.setEnabled(use_custom and not self.is_busy())
-        self.browse_dir_btn.setEnabled(not self.is_busy())
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -1105,17 +1091,6 @@ class AudioTrimTab(QWidget):
         suggested = f"{stem}_{format_time_for_filename(self._start_ms)}_{format_time_for_filename(self._end_ms)}"
         self.output_name_edit.setText(suggested)
 
-    def _choose_output_dir(self) -> None:
-        if self.is_busy():
-            return
-        start_dir = self.custom_dir_edit.text().strip() or self.settings.trim_custom_dir
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для сохранения фрагмента", start_dir)
-        if chosen:
-            self.custom_dir_edit.setText(chosen)
-            self.custom_dir_radio.setChecked(True)
-            self._save_current_settings()
-            self._update_controls_state()
-
     def _start_trim(self) -> None:
         if self.is_busy() or not self._file_path or self._duration_ms <= 0:
             return
@@ -1124,10 +1099,14 @@ class AudioTrimTab(QWidget):
             self._set_banner("Выбранный фрагмент слишком короткий (меньше 0.1 с).", "warning")
             return
 
-        use_source = self.source_dir_radio.isChecked()
-        out_dir = str(Path(self._file_path).parent) if use_source else self.custom_dir_edit.text().strip()
+        use_source = self.settings.trim_use_source_dir
+        out_dir = (
+            str(Path(self._file_path).parent)
+            if use_source
+            else self.settings.trim_custom_dir.strip()
+        )
         if not out_dir:
-            self._set_banner("Выберите папку сохранения или вариант «Папка исходного файла».", "warning")
+            self._set_banner("Укажите папку сохранения в разделе «Настройки».", "warning")
             return
 
         self._save_current_settings()
@@ -1156,8 +1135,8 @@ class AudioTrimTab(QWidget):
         self._update_controls_state()
         self._trim_worker.start()
 
-    def apply_theme(self, theme_name: str) -> None:
-        self.timeline.set_theme(theme_name)
+    def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self.timeline.set_theme(theme_name, accent_name)
 
     def _on_trim_progress(self, percent: int, status_text: str) -> None:
         clamped = max(0, min(100, percent))
@@ -1178,7 +1157,14 @@ class AudioTrimTab(QWidget):
                 f"{message} — можно сразу выделить и вырезать следующий кусочек.",
                 "success",
             )
-            # Reset custom name flag only if name was auto-generated so next cut gets updated timestamps
+            clip_len = format_time_ms(max(0, self._end_ms - self._start_ms))
+            self.activity_logged.emit(
+                "〰",
+                Path(output_path).name if output_path else "Аудиофрагмент",
+                "Нарезка аудио",
+                clip_len,
+                (lambda fp=output_path: open_in_explorer(fp, select_file=True)) if output_path else None,
+            )
         else:
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
@@ -1216,8 +1202,8 @@ class AudioTrimTab(QWidget):
         if safe_is_file(self._last_saved_file):
             open_in_explorer(self._last_saved_file, select_file=True)
             return
-        if self.custom_dir_radio.isChecked():
-            folder = self.custom_dir_edit.text().strip()
+        if not self.settings.trim_use_source_dir:
+            folder = self.settings.trim_custom_dir.strip()
             if safe_is_dir(folder):
                 open_in_explorer(folder)
                 return
@@ -1247,16 +1233,13 @@ class AudioTrimTab(QWidget):
 
         self.output_name_edit.setEnabled(has_media and not busy)
         self.bitrate_combo.setEnabled(not busy)
-        self.source_dir_radio.setEnabled(not busy)
-        self.custom_dir_radio.setEnabled(not busy)
-        self._sync_custom_dir_enabled()
 
         self.save_clip_btn.setEnabled(has_media and not busy)
         self.cancel_btn.setEnabled(busy)
 
         can_open = bool(
             safe_is_file(self._last_saved_file)
-            or (self.custom_dir_radio.isChecked() and safe_is_dir(self.custom_dir_edit.text().strip()))
+            or (not self.settings.trim_use_source_dir and safe_is_dir(self.settings.trim_custom_dir))
             or (self._file_path and safe_is_dir(Path(self._file_path).parent))
         )
         self.open_folder_btn.setEnabled(can_open)

@@ -1,16 +1,14 @@
-"""Tab 2: Download video (MP4) or audio (MP3) from YouTube via yt-dlp."""
+"""YouTube Downloader workspace (clean UI; folder, proxy, cookies & yt-dlp update live in Settings)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -32,35 +30,40 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .styles import CollapsibleSection, SegmentedControl, TechnicalLogSection, make_card
-from .workers import YouTubeDownloadWorker, YtDlpUpdateWorker, get_yt_dlp_version
+from .styles import SegmentedControl, TechnicalLogSection, make_card
+from .workers import YouTubeDownloadWorker
 
 
-class _VersionCheckWorker(QThread):
-    version_ready = Signal(str)
-
-    def run(self) -> None:
-        self.version_ready.emit(get_yt_dlp_version())
+def _short_path(path_str: str, max_len: int = 40) -> str:
+    if len(path_str) <= max_len:
+        return path_str
+    p = Path(path_str)
+    parts = p.parts
+    if len(parts) >= 3:
+        tail = str(Path(*parts[-2:]))
+        if len(tail) + 5 <= max_len:
+            return f"{parts[0]}…\\{tail}"
+    return "…" + path_str[-(max_len - 1) :]
 
 
 class YouTubeTab(QWidget):
-    """Tab widget for downloading videos and MP3 audio from YouTube."""
+    """Focused YouTube download workspace with quick format controls and settings summary chips."""
 
     send_to_trim_requested = Signal(str)
+    open_settings_requested = Signal(str)  # "yt"
+    activity_logged = Signal(str, str, str, str, object)
 
     def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.settings = settings
         self._download_worker: Optional[YouTubeDownloadWorker] = None
-        self._update_worker: Optional[YtDlpUpdateWorker] = None
-        self._version_worker: Optional[_VersionCheckWorker] = None
         self._last_downloaded_file: str = ""
+        self._last_title: str = ""
         self._loading = False
 
         self._build_ui()
-        self._load_from_settings()
+        self.sync_from_settings()
         self._update_controls_state()
-        self._check_yt_dlp_version_async()
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -73,16 +76,16 @@ class YouTubeTab(QWidget):
 
         content = QWidget()
         root = QVBoxLayout(content)
-        root.setContentsMargins(14, 14, 14, 12)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 16, 18, 18)
+        root.setSpacing(12)
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
         # 1. URL input card
         url_card = make_card()
         uc_layout = QVBoxLayout(url_card)
-        uc_layout.setContentsMargins(14, 12, 14, 12)
-        uc_layout.setSpacing(8)
+        uc_layout.setContentsMargins(16, 14, 16, 14)
+        uc_layout.setSpacing(9)
 
         url_label = QLabel("Ссылка на видео YouTube")
         url_label.setObjectName("SectionTitle")
@@ -106,15 +109,15 @@ class YouTubeTab(QWidget):
 
         root.addWidget(url_card)
 
-        # 2. Format, Quality & Output directory card
+        # 2. Format & Quality card + compact clickable Settings pills
         opts_card = make_card()
         oc_layout = QVBoxLayout(opts_card)
-        oc_layout.setContentsMargins(14, 12, 14, 12)
-        oc_layout.setSpacing(10)
+        oc_layout.setContentsMargins(16, 14, 16, 14)
+        oc_layout.setSpacing(11)
 
         mode_row = QHBoxLayout()
         mode_row.setSpacing(12)
-        mode_label = QLabel("Режим:")
+        mode_label = QLabel("Формат:")
         mode_label.setObjectName("SectionTitle")
         mode_row.addWidget(mode_label)
 
@@ -123,115 +126,66 @@ class YouTubeTab(QWidget):
         )
         self.mode_segmented.changed.connect(self._on_mode_changed)
         mode_row.addWidget(self.mode_segmented)
-        mode_row.addStretch()
-        oc_layout.addLayout(mode_row)
 
-        # Quality / Bitrate selector row
-        param_row = QHBoxLayout()
-        param_row.setSpacing(10)
+        mode_row.addSpacing(8)
 
-        self.quality_label = QLabel("Качество видео:")
+        self.quality_label = QLabel("Качество:")
         self.quality_label.setObjectName("SectionTitle")
-        param_row.addWidget(self.quality_label)
+        mode_row.addWidget(self.quality_label)
 
         self.quality_combo = QComboBox()
-        self.quality_combo.setMinimumWidth(190)
+        self.quality_combo.setMinimumWidth(145)
         for q in QUALITY_OPTIONS:
             self.quality_combo.addItem(q, q)
         self.quality_combo.currentIndexChanged.connect(self._save_current_settings)
-        param_row.addWidget(self.quality_combo)
+        mode_row.addWidget(self.quality_combo)
 
-        self.bitrate_label = QLabel("Битрейт MP3:")
+        self.bitrate_label = QLabel("Битрейт:")
         self.bitrate_label.setObjectName("SectionTitle")
-        param_row.addWidget(self.bitrate_label)
+        mode_row.addWidget(self.bitrate_label)
 
         self.bitrate_combo = QComboBox()
-        self.bitrate_combo.setMinimumWidth(190)
+        self.bitrate_combo.setMinimumWidth(165)
         for br in BITRATE_OPTIONS:
-            suffix = " (по умолчанию)" if br == 192 else ""
+            suffix = " (по умолч.)" if br == 192 else ""
             self.bitrate_combo.addItem(f"{br} кбит/с{suffix}", br)
         self.bitrate_combo.currentIndexChanged.connect(self._save_current_settings)
-        param_row.addWidget(self.bitrate_combo)
+        mode_row.addWidget(self.bitrate_combo)
 
-        param_row.addStretch()
-        oc_layout.addLayout(param_row)
+        mode_row.addStretch()
+        oc_layout.addLayout(mode_row)
 
-        # Output folder row
-        folder_label = QLabel("Папка сохранения:")
-        folder_label.setObjectName("SectionTitle")
-        oc_layout.addWidget(folder_label)
+        # Compact Settings summary bar (Folder / Proxy / Cookies / Gear link)
+        chips_row = QHBoxLayout()
+        chips_row.setSpacing(8)
 
-        dir_row = QHBoxLayout()
-        dir_row.setSpacing(8)
-        self.output_dir_edit = QLineEdit()
-        self.output_dir_edit.setReadOnly(True)
-        dir_row.addWidget(self.output_dir_edit, stretch=1)
+        self.folder_pill = QLabel("")
+        self.folder_pill.setObjectName("TagNeutral")
+        chips_row.addWidget(self.folder_pill)
 
-        self.browse_dir_btn = QPushButton("Обзор...")
-        self.browse_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.browse_dir_btn.clicked.connect(self._choose_output_dir)
-        dir_row.addWidget(self.browse_dir_btn)
-        oc_layout.addLayout(dir_row)
+        self.proxy_pill = QLabel("")
+        self.proxy_pill.setObjectName("TagNeutral")
+        chips_row.addWidget(self.proxy_pill)
+
+        self.cookies_pill = QLabel("")
+        self.cookies_pill.setObjectName("TagNeutral")
+        chips_row.addWidget(self.cookies_pill)
+
+        chips_row.addStretch()
+
+        self.settings_btn = QPushButton("⚙  Папка, прокси, yt-dlp")
+        self.settings_btn.setObjectName("GhostButton")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("yt"))
+        chips_row.addWidget(self.settings_btn)
+        oc_layout.addLayout(chips_row)
 
         root.addWidget(opts_card)
 
-        # 3. Collapsible «Дополнительно»
-        self.advanced_section = CollapsibleSection("Дополнительно", expanded=False)
-        adv_form = QFormLayout()
-        adv_form.setContentsMargins(0, 0, 0, 0)
-        adv_form.setSpacing(8)
-        adv_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        self.proxy_edit = QLineEdit()
-        self.proxy_edit.setPlaceholderText("Например: http://127.0.0.1:10808 или socks5://127.0.0.1:1080")
-        self.proxy_edit.setClearButtonEnabled(True)
-        self.proxy_edit.editingFinished.connect(self._save_current_settings)
-        adv_form.addRow("Прокси:", self.proxy_edit)
-
-        cookies_container = QWidget()
-        cookies_container.setStyleSheet("background-color: transparent;")
-        cookies_v = QVBoxLayout(cookies_container)
-        cookies_v.setContentsMargins(0, 0, 0, 0)
-        cookies_v.setSpacing(3)
-
-        self.cookies_combo = QComboBox()
-        self.cookies_combo.setMinimumWidth(200)
-        for code, title in BROWSER_COOKIES_OPTIONS:
-            self.cookies_combo.addItem(title, code)
-        self.cookies_combo.currentIndexChanged.connect(self._save_current_settings)
-        cookies_v.addWidget(self.cookies_combo)
-
-        cookies_hint = QLabel(
-            "Помогает при возрастных ограничениях или запросе входа. "
-            "Для Chrome/Edge браузер может потребоваться закрыть на время загрузки."
-        )
-        cookies_hint.setObjectName("MutedLabel")
-        cookies_hint.setWordWrap(True)
-        cookies_v.addWidget(cookies_hint)
-        adv_form.addRow("Cookies из браузера:", cookies_container)
-
-        self.advanced_section.content_layout.addLayout(adv_form)
-
-        update_row = QHBoxLayout()
-        update_row.setSpacing(10)
-        self.yt_dlp_version_label = QLabel("Версия yt-dlp: проверка...")
-        self.yt_dlp_version_label.setObjectName("MutedLabel")
-        update_row.addWidget(self.yt_dlp_version_label)
-        update_row.addStretch()
-
-        self.update_ytdlp_btn = QPushButton("Обновить yt-dlp")
-        self.update_ytdlp_btn.setObjectName("SmallButton")
-        self.update_ytdlp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.update_ytdlp_btn.clicked.connect(self._start_yt_dlp_update)
-        update_row.addWidget(self.update_ytdlp_btn)
-        self.advanced_section.content_layout.addLayout(update_row)
-
-        root.addWidget(self.advanced_section)
-
-        # 4. Status & Progress card
+        # 3. Status & Progress card
         status_card = make_card()
         st_layout = QVBoxLayout(status_card)
-        st_layout.setContentsMargins(14, 12, 14, 12)
+        st_layout.setContentsMargins(16, 14, 16, 14)
         st_layout.setSpacing(8)
 
         title_row = QHBoxLayout()
@@ -276,7 +230,7 @@ class YouTubeTab(QWidget):
 
         root.addWidget(status_card)
 
-        # 5. Action buttons
+        # 4. Action buttons
         actions = QHBoxLayout()
         actions.setSpacing(8)
 
@@ -296,7 +250,7 @@ class YouTubeTab(QWidget):
 
         self.trim_result_btn = QPushButton("Нарезать…")
         self.trim_result_btn.setObjectName("SoftButton")
-        self.trim_result_btn.setToolTip("Открыть скачанный файл во вкладке «Нарезка аудио»")
+        self.trim_result_btn.setToolTip("Открыть скачанный файл в «Нарезке аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
         actions.addWidget(self.trim_result_btn)
@@ -308,38 +262,55 @@ class YouTubeTab(QWidget):
 
         root.addLayout(actions)
 
-        # 6. Expandable technical log
+        # 5. Expandable technical log
         self.tech_log = TechnicalLogSection()
         root.addWidget(self.tech_log)
-
         root.addStretch(1)
 
-    def _load_from_settings(self) -> None:
+    def sync_from_settings(self) -> None:
         self._loading = True
         try:
             self.mode_segmented.set_value(
                 "audio" if self.settings.yt_mode == "audio" else "video",
                 emit=False,
             )
-
             q_idx = self.quality_combo.findData(self.settings.yt_quality)
             if q_idx >= 0:
                 self.quality_combo.setCurrentIndex(q_idx)
-
             b_idx = self.bitrate_combo.findData(self.settings.yt_audio_bitrate)
             if b_idx >= 0:
                 self.bitrate_combo.setCurrentIndex(b_idx)
-
-            self.output_dir_edit.setText(self.settings.yt_output_dir)
-            self.proxy_edit.setText(self.settings.yt_proxy)
-
-            c_idx = self.cookies_combo.findData(self.settings.yt_cookies_browser)
-            if c_idx >= 0:
-                self.cookies_combo.setCurrentIndex(c_idx)
         finally:
             self._loading = False
 
         self._sync_mode_visibility()
+        self._refresh_settings_pills()
+        self._update_controls_state()
+
+    def _refresh_settings_pills(self) -> None:
+        self.folder_pill.setText(f"📁  {_short_path(self.settings.yt_output_dir)}")
+        self.folder_pill.setToolTip(self.settings.yt_output_dir)
+
+        if self.settings.yt_proxy:
+            self.proxy_pill.setText("Прокси: вкл.")
+            self.proxy_pill.setObjectName("TagOk")
+            self.proxy_pill.setToolTip(self.settings.yt_proxy)
+            self.proxy_pill.setVisible(True)
+        else:
+            self.proxy_pill.setVisible(False)
+        self.proxy_pill.style().unpolish(self.proxy_pill)
+        self.proxy_pill.style().polish(self.proxy_pill)
+
+        cookies_map = dict(BROWSER_COOKIES_OPTIONS)
+        if self.settings.yt_cookies_browser != "none":
+            bname = cookies_map.get(self.settings.yt_cookies_browser, self.settings.yt_cookies_browser)
+            self.cookies_pill.setText(f"Cookies: {bname}")
+            self.cookies_pill.setObjectName("TagOk")
+            self.cookies_pill.setVisible(True)
+        else:
+            self.cookies_pill.setVisible(False)
+        self.cookies_pill.style().unpolish(self.cookies_pill)
+        self.cookies_pill.style().polish(self.cookies_pill)
 
     def _save_current_settings(self) -> None:
         if self._loading:
@@ -347,9 +318,6 @@ class YouTubeTab(QWidget):
         self.settings.yt_mode = self.mode_segmented.value()
         self.settings.yt_quality = str(self.quality_combo.currentData())
         self.settings.yt_audio_bitrate = int(self.bitrate_combo.currentData())
-        self.settings.yt_output_dir = self.output_dir_edit.text().strip()
-        self.settings.yt_proxy = self.proxy_edit.text().strip()
-        self.settings.yt_cookies_browser = str(self.cookies_combo.currentData())
         save_settings(self.settings)
 
     def _on_mode_changed(self, _mode: str) -> None:
@@ -363,7 +331,7 @@ class YouTubeTab(QWidget):
         self.bitrate_label.setVisible(not is_video)
         self.bitrate_combo.setVisible(not is_video)
 
-    def apply_theme(self, _theme_name: str) -> None:
+    def apply_theme(self, _theme_name: str, _accent_name: Optional[str] = None) -> None:
         pass
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
@@ -384,26 +352,11 @@ class YouTubeTab(QWidget):
             self.url_edit.setText(text)
             self.url_edit.setFocus()
 
-    def _choose_output_dir(self) -> None:
-        if self.is_busy():
-            return
-        start_dir = self.output_dir_edit.text().strip() or self.settings.yt_output_dir
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для сохранения", start_dir)
-        if chosen:
-            self.output_dir_edit.setText(chosen)
-            self._save_current_settings()
-            self._update_controls_state()
-
-    def _check_yt_dlp_version_async(self) -> None:
-        self._version_worker = _VersionCheckWorker(self)
-        self._version_worker.version_ready.connect(self._on_version_checked)
-        self._version_worker.start()
-
-    def _on_version_checked(self, version: str) -> None:
-        if version:
-            self.yt_dlp_version_label.setText(f"Версия yt-dlp: {version}")
-        else:
-            self.yt_dlp_version_label.setText("Версия yt-dlp: не найден")
+    def paste_and_focus(self) -> None:
+        """Called from Mini Tray Popover 'Скачать YouTube из буфера'."""
+        self._paste_from_clipboard()
+        self.url_edit.setFocus()
+        self.url_edit.selectAll()
 
     def _start_download(self) -> None:
         if self.is_busy():
@@ -422,13 +375,14 @@ class YouTubeTab(QWidget):
             )
             return
 
-        out_dir = self.output_dir_edit.text().strip()
+        out_dir = self.settings.yt_output_dir.strip()
         if not out_dir:
-            self._set_banner("Выберите папку сохранения.", "warning")
+            self._set_banner("Укажите папку сохранения YouTube в разделе «Настройки».", "warning")
             return
 
         self._save_current_settings()
         self._last_downloaded_file = ""
+        self._last_title = ""
         self.tech_log.clear()
         self.video_title_label.setText("Название ролика: получение данных...")
         self.stage_label.setText("Статус: получение информации...")
@@ -441,8 +395,6 @@ class YouTubeTab(QWidget):
         mode = self.mode_segmented.value()
         quality = str(self.quality_combo.currentData())
         bitrate = int(self.bitrate_combo.currentData())
-        proxy = self.proxy_edit.text().strip()
-        cookies_browser = str(self.cookies_combo.currentData())
 
         self._download_worker = YouTubeDownloadWorker(
             url=url,
@@ -450,8 +402,8 @@ class YouTubeTab(QWidget):
             quality=quality,
             bitrate=bitrate,
             output_dir=out_dir,
-            proxy=proxy,
-            cookies_browser=cookies_browser,
+            proxy=self.settings.yt_proxy,
+            cookies_browser=self.settings.yt_cookies_browser,
             parent=self,
         )
         self._download_worker.title_received.connect(self._on_title_received)
@@ -465,6 +417,7 @@ class YouTubeTab(QWidget):
         self._download_worker.start()
 
     def _on_title_received(self, title: str) -> None:
+        self._last_title = title
         self.video_title_label.setText(title)
 
     def _on_status_changed(self, status_text: str) -> None:
@@ -501,6 +454,15 @@ class YouTubeTab(QWidget):
             self.stage_label.setText("Статус: готово")
             self.detail_label.setText("")
             self._set_banner(message, "success")
+            label = Path(file_path).name if file_path else (self._last_title or "Видео с YouTube")
+            mode_tag = "MP3" if self.settings.yt_mode == "audio" else "MP4"
+            self.activity_logged.emit(
+                "▶",
+                label,
+                "YouTube",
+                mode_tag,
+                (lambda fp=file_path: open_in_explorer(fp, select_file=True)) if file_path else None,
+            )
         else:
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
@@ -510,40 +472,6 @@ class YouTubeTab(QWidget):
 
     def _on_download_thread_done(self) -> None:
         self._download_worker = None
-        self._update_controls_state()
-
-    def _start_yt_dlp_update(self) -> None:
-        if self.is_busy():
-            return
-
-        self._save_current_settings()
-        self.tech_log.clear()
-        self.progress_bar.setRange(0, 0)
-        self.percent_label.setText("…")
-        self.stage_label.setText("Статус: обновление yt-dlp...")
-        self.speed_label.setText("Скорость: —")
-        self.detail_label.setText("")
-        self._set_banner("Проверяем и устанавливаем обновление yt-dlp...", "normal")
-
-        self._update_worker = YtDlpUpdateWorker(proxy=self.proxy_edit.text().strip(), parent=self)
-        self._update_worker.log_line.connect(self.tech_log.append_line)
-        self._update_worker.finished_update.connect(self._on_yt_dlp_updated)
-        self._update_worker.finished.connect(self._on_update_thread_done)
-
-        self._update_controls_state()
-        self._update_worker.start()
-
-    def _on_yt_dlp_updated(self, success: bool, message: str, new_version: str) -> None:
-        self.progress_bar.setRange(0, 100)
-        self.progress_bar.setValue(100 if success else 0)
-        self.percent_label.setText("100%" if success else "0%")
-        if new_version:
-            self.yt_dlp_version_label.setText(f"Версия yt-dlp: {new_version}")
-        self.stage_label.setText("Статус: обновление завершено" if success else "Статус: ошибка обновления")
-        self._set_banner(message, "success" if success else "error")
-
-    def _on_update_thread_done(self) -> None:
-        self._update_worker = None
         self._update_controls_state()
 
     def cancel_work(self) -> None:
@@ -556,15 +484,9 @@ class YouTubeTab(QWidget):
         if self._download_worker is not None and self._download_worker.isRunning():
             self._download_worker.cancel()
             self._download_worker.wait(5000)
-        if self._update_worker is not None and self._update_worker.isRunning():
-            self._update_worker.wait(5000)
-        if self._version_worker is not None and self._version_worker.isRunning():
-            self._version_worker.wait(2000)
 
     def is_busy(self) -> bool:
-        dl = self._download_worker is not None and self._download_worker.isRunning()
-        upd = self._update_worker is not None and self._update_worker.isRunning()
-        return dl or upd
+        return self._download_worker is not None and self._download_worker.isRunning()
 
     def _send_result_to_trim(self) -> None:
         if safe_is_file(self._last_downloaded_file):
@@ -574,14 +496,12 @@ class YouTubeTab(QWidget):
         if safe_is_file(self._last_downloaded_file):
             open_in_explorer(self._last_downloaded_file, select_file=True)
             return
-        folder = self.output_dir_edit.text().strip()
+        folder = self.settings.yt_output_dir.strip()
         if safe_is_dir(folder):
             open_in_explorer(folder)
 
     def _update_controls_state(self) -> None:
-        downloading = self._download_worker is not None and self._download_worker.isRunning()
-        updating = self._update_worker is not None and self._update_worker.isRunning()
-        busy = downloading or updating
+        busy = self.is_busy()
         has_url = bool(self.url_edit.text().strip())
 
         self.url_edit.setEnabled(not busy)
@@ -589,16 +509,12 @@ class YouTubeTab(QWidget):
         self.mode_segmented.setEnabled(not busy)
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)
-        self.browse_dir_btn.setEnabled(not busy)
-        self.proxy_edit.setEnabled(not busy)
-        self.cookies_combo.setEnabled(not busy)
-        self.update_ytdlp_btn.setEnabled(not busy)
 
         self.download_btn.setEnabled(not busy and has_url)
-        self.cancel_btn.setEnabled(downloading)
+        self.cancel_btn.setEnabled(busy)
 
         can_trim = bool(safe_is_file(self._last_downloaded_file) and not busy)
         self.trim_result_btn.setEnabled(can_trim)
 
-        folder = self.output_dir_edit.text().strip()
+        folder = self.settings.yt_output_dir.strip()
         self.open_folder_btn.setEnabled(safe_is_dir(folder))

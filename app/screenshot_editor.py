@@ -241,11 +241,17 @@ class EditorCanvas(QWidget):
     crop_pending_changed = Signal(bool)
     image_dimensions_changed = Signal(int, int)
 
-    def __init__(self, pixmap: QPixmap, theme_name: str = "legato", parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        pixmap: QPixmap,
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+        parent: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self._base_pixmap = pixmap.copy()
         self._base_pixmap.setDevicePixelRatio(1.0)
-        self._theme = get_theme(theme_name)
+        self._theme = get_theme(theme_name, accent_name)
         self._font_family = load_legato_fonts()
 
         self._tool: str = "arrow"
@@ -269,8 +275,8 @@ class EditorCanvas(QWidget):
         self.setCursor(Qt.CursorShape.CrossCursor)
         self._sync_canvas_size()
 
-    def set_theme(self, theme_name: str) -> None:
-        self._theme = get_theme(theme_name)
+    def set_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
+        self._theme = get_theme(theme_name, accent_name)
         self.update()
 
     def image_size(self) -> QSize:
@@ -650,18 +656,24 @@ class ScreenshotEditorWindow(QMainWindow):
         self,
         pixmap: QPixmap,
         output_dir: str,
-        theme_name: str = "legato",
+        theme_name: str = "dark",
+        accent_name: str = "mint",
+        file_format: str = "png",
+        naming: str = "screenshot_ymd",
         saved_path: str = "",
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._output_dir = output_dir
         self._theme_name = theme_name
+        self._accent_name = accent_name
+        self._file_format = file_format
+        self._naming = naming
         self._saved_path = saved_path
         self._titlebar_synced = False
         self._fitted_once = False
 
-        self.setWindowTitle("Редактор скриншота — Медиа-инструменты")
+        self.setWindowTitle("Редактор скриншота — WhiteKit")
         icon_path = get_assets_dir() / "icon.ico"
         if icon_path.is_file():
             self.setWindowIcon(QIcon(str(icon_path)))
@@ -805,7 +817,11 @@ class ScreenshotEditorWindow(QMainWindow):
         self.scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scroll.zoom_delta.connect(self._step_zoom)
 
-        self.canvas = EditorCanvas(pixmap, theme_name=self._theme_name)
+        self.canvas = EditorCanvas(
+            pixmap,
+            theme_name=self._theme_name,
+            accent_name=self._accent_name,
+        )
         self.canvas.history_changed.connect(self._update_toolbar_state)
         self.canvas.crop_pending_changed.connect(self._on_crop_pending)
         self.canvas.image_dimensions_changed.connect(self._on_dims_changed)
@@ -900,16 +916,22 @@ class ScreenshotEditorWindow(QMainWindow):
         super().showEvent(event)
         if not self._titlebar_synced:
             self._titlebar_synced = True
-            apply_windows_titlebar_theme(self, get_theme(self._theme_name)["is_dark"])
+            apply_windows_titlebar_theme(
+                self, get_theme(self._theme_name, self._accent_name)["is_dark"]
+            )
         if not self._fitted_once:
             self._fitted_once = True
             self._fit_canvas()
 
-    def apply_theme(self, theme_name: str) -> None:
+    def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
         self._theme_name = theme_name
-        self.canvas.set_theme(theme_name)
+        if accent_name:
+            self._accent_name = accent_name
+        self.canvas.set_theme(theme_name, self._accent_name)
         self._refresh_color_swatches()
-        apply_windows_titlebar_theme(self, get_theme(theme_name)["is_dark"])
+        apply_windows_titlebar_theme(
+            self, get_theme(self._theme_name, self._accent_name)["is_dark"]
+        )
 
     def _set_status(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -936,7 +958,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self._refresh_color_swatches()
 
     def _refresh_color_swatches(self) -> None:
-        t = get_theme(self._theme_name)
+        t = get_theme(self._theme_name, self._accent_name)
         active = getattr(self, "_active_color", EDITOR_COLORS[0][0])
         for hc, btn in self._color_buttons.items():
             if hc == active:
@@ -1014,7 +1036,12 @@ class ScreenshotEditorWindow(QMainWindow):
                 if not rendered.save(str(target), fmt, 94 if fmt == "JPG" else -1):
                     raise OSError(f"Не удалось записать {target}")
             else:
-                target = save_pixmap_to_folder(rendered, self._output_dir, ext="png")
+                target = save_pixmap_to_folder(
+                    rendered,
+                    self._output_dir,
+                    ext=self._file_format,
+                    naming=self._naming,
+                )
                 self._saved_path = str(target)
             copy_pixmap_to_clipboard(rendered)
             self.reveal_btn.setEnabled(True)
@@ -1025,7 +1052,13 @@ class ScreenshotEditorWindow(QMainWindow):
 
     def _save_as(self) -> None:
         rendered = self.canvas.render_final_pixmap()
-        suggested = str(generate_screenshot_path(self._output_dir, ext="png"))
+        suggested = str(
+            generate_screenshot_path(
+                self._output_dir,
+                ext=self._file_format,
+                naming=self._naming,
+            )
+        )
         chosen, selected_filter = QFileDialog.getSaveFileName(
             self,
             "Сохранить скриншот",

@@ -4,3 +4,5 @@ __pycache__/
 bin/*.exe
 bin/*.zip
 settings.json
+assets/check_wk_*.png
+assets/chevron_wk_*.png

@@ -1,0 +1,463 @@
+"""Home 'Обзор' dashboard inspired by ShiftApp + WhiteVPN + Fono (silk hero, quick modules, activity)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable, Optional
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication, QMouseEvent
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .config import AppSettings
+from .hotkeys import get_hotkey_label
+from .styles import SilkHeroBanner, get_theme, make_card, make_divider
+
+
+@dataclass
+class ActivityEntry:
+    icon: str
+    title: str
+    tool_label: str
+    meta: str
+    timestamp: str
+    callback: Optional[Callable[[], None]] = None
+
+
+class _ModuleQuickCard(QFrame):
+    """Clickable ShiftApp/WhiteVPN quick-launch tool card."""
+
+    clicked = Signal()
+
+    def __init__(
+        self,
+        icon_text: str,
+        title: str,
+        desc: str,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("InteractiveCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(15, 14, 15, 14)
+        lay.setSpacing(8)
+
+        top = QHBoxLayout()
+        top.setSpacing(10)
+
+        self.icon_box = QLabel(icon_text)
+        self.icon_box.setObjectName("ModuleIcon")
+        self.icon_box.setFixedSize(34, 34)
+        self.icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        top.addWidget(self.icon_box)
+
+        title_v = QVBoxLayout()
+        title_v.setSpacing(2)
+        self.title_lbl = QLabel(title)
+        self.title_lbl.setObjectName("DropTitle")
+        title_v.addWidget(self.title_lbl)
+
+        self.badge_lbl = QLabel("")
+        self.badge_lbl.setObjectName("TagNeutral")
+        title_v.addWidget(self.badge_lbl, alignment=Qt.AlignmentFlag.AlignLeft)
+        top.addLayout(title_v, stretch=1)
+
+        arrow = QLabel("›")
+        arrow.setObjectName("MutedLabel")
+        arrow.setStyleSheet("font-size: 18px; background: transparent;")
+        top.addWidget(arrow, alignment=Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(top)
+
+        self.desc_lbl = QLabel(desc)
+        self.desc_lbl.setObjectName("MutedLabel")
+        self.desc_lbl.setWordWrap(True)
+        lay.addWidget(self.desc_lbl)
+
+        self.meta_lbl = QLabel("")
+        self.meta_lbl.setObjectName("TagOk")
+        lay.addWidget(self.meta_lbl, alignment=Qt.AlignmentFlag.AlignLeft)
+
+    def set_badges(self, primary_tag: str, meta_tag: str, ok_style: bool = True) -> None:
+        self.badge_lbl.setText(primary_tag)
+        self.badge_lbl.setVisible(bool(primary_tag))
+        self.badge_lbl.adjustSize()
+        self.meta_lbl.setText(meta_tag)
+        self.meta_lbl.setObjectName("TagOk" if ok_style else "TagNeutral")
+        self.meta_lbl.style().unpolish(self.meta_lbl)
+        self.meta_lbl.style().polish(self.meta_lbl)
+        self.meta_lbl.setVisible(bool(meta_tag))
+        self.meta_lbl.adjustSize()
+
+    def set_icon_theme(self, theme_name: str, accent_name: str) -> None:
+        t = get_theme(theme_name, accent_name)
+        self.icon_box.setStyleSheet(
+            f"QLabel {{ background-color: {t['accent_soft']}; color: {t['accent']}; "
+            f"border: 1px solid {t['accent_border']}; border-radius: 9px; "
+            f"font-size: 15px; font-weight: 700; }}"
+        )
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class _ActivityRow(QFrame):
+    """Clickable recent activity row."""
+
+    clicked = Signal()
+
+    def __init__(self, entry: ActivityEntry, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._has_cb = entry.callback is not None
+        self.setObjectName("InteractiveCard" if self._has_cb else "Card")
+        if self._has_cb:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 9, 12, 9)
+        lay.setSpacing(10)
+
+        ic = QLabel(entry.icon)
+        ic.setFixedWidth(22)
+        ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ic.setStyleSheet("font-size: 14px; background: transparent;")
+        lay.addWidget(ic)
+
+        title_lbl = QLabel(entry.title)
+        title_lbl.setObjectName("SectionTitle")
+        lay.addWidget(title_lbl, stretch=1)
+
+        tool_pill = QLabel(entry.tool_label)
+        tool_pill.setObjectName("TagNeutral")
+        lay.addWidget(tool_pill)
+
+        if entry.meta:
+            meta_lbl = QLabel(entry.meta)
+            meta_lbl.setObjectName("MutedLabel")
+            lay.addWidget(meta_lbl)
+
+        ts_lbl = QLabel(entry.timestamp)
+        ts_lbl.setObjectName("MutedLabel")
+        lay.addWidget(ts_lbl)
+
+        if self._has_cb:
+            chev = QLabel("›")
+            chev.setObjectName("MutedLabel")
+            chev.setStyleSheet("font-size: 15px; background: transparent;")
+            lay.addWidget(chev)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if (
+            self._has_cb
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(event.position().toPoint())
+        ):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class OverviewPage(QWidget):
+    """Home hub with atmospheric SilkHeroBanner, 4 tool cards, and recent activity feed."""
+
+    navigate_requested = Signal(str)  # "shots" | "yt" | "mp3" | "trim" | "settings"
+    capture_requested = Signal(str)  # "area" | "full"
+
+    def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.settings = settings
+        self._entries: list[ActivityEntry] = []
+        self._shots_count: int = 0
+        self._yt_dlp_version: str = ""
+
+        self._build_ui()
+        self.apply_theme(settings.ui_theme, settings.ui_accent)
+        self.refresh_from_settings()
+        self._render_activity()
+
+    def _build_ui(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(18, 16, 18, 18)
+        root.setSpacing(16)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
+
+        # 1. Atmospheric ShiftApp Silk Hero Banner
+        self.hero = SilkHeroBanner()
+        hl = QVBoxLayout(self.hero)
+        hl.setContentsMargins(20, 18, 20, 18)
+        hl.setSpacing(10)
+
+        eyebrow_row = QHBoxLayout()
+        eyebrow_row.setSpacing(8)
+        self.hero_eyebrow = QLabel("●  Мультитул готов")
+        self.hero_eyebrow.setObjectName("TagOk")
+        eyebrow_row.addWidget(self.hero_eyebrow)
+        eyebrow_row.addStretch()
+
+        self.hero_hk_pill = QLabel("")
+        self.hero_hk_pill.setObjectName("KbdPill")
+        eyebrow_row.addWidget(self.hero_hk_pill)
+        hl.addLayout(eyebrow_row)
+
+        hero_title = QLabel("Быстрые действия под рукой")
+        hero_title.setStyleSheet("font-size: 20px; font-weight: 700; background: transparent;")
+        hl.addWidget(hero_title)
+
+        hero_sub = QLabel(
+            "Мгновенные скриншоты в буфер и библиотеку, загрузка с YouTube, "
+            "пакетное извлечение MP3 и нарезка аудио в реальном времени."
+        )
+        hero_sub.setObjectName("MutedLabel")
+        hero_sub.setWordWrap(True)
+        hl.addWidget(hero_sub)
+
+        cta_row = QHBoxLayout()
+        cta_row.setSpacing(8)
+
+        self.hero_area_btn = QPushButton("✂  Выделить область")
+        self.hero_area_btn.setObjectName("PrimaryButton")
+        self.hero_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hero_area_btn.clicked.connect(lambda: self.capture_requested.emit("area"))
+        cta_row.addWidget(self.hero_area_btn)
+
+        self.hero_full_btn = QPushButton("🖥  Весь экран")
+        self.hero_full_btn.setObjectName("SoftButton")
+        self.hero_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hero_full_btn.clicked.connect(lambda: self.capture_requested.emit("full"))
+        cta_row.addWidget(self.hero_full_btn)
+
+        yt_quick = QPushButton("YouTube")
+        yt_quick.setObjectName("GhostButton")
+        yt_quick.setCursor(Qt.CursorShape.PointingHandCursor)
+        yt_quick.clicked.connect(lambda: self.navigate_requested.emit("yt"))
+        cta_row.addWidget(yt_quick)
+
+        trim_quick = QPushButton("Нарезка аудио")
+        trim_quick.setObjectName("GhostButton")
+        trim_quick.setCursor(Qt.CursorShape.PointingHandCursor)
+        trim_quick.clicked.connect(lambda: self.navigate_requested.emit("trim"))
+        cta_row.addWidget(trim_quick)
+
+        cta_row.addStretch()
+        hl.addLayout(cta_row)
+        root.addWidget(self.hero)
+
+        # 2. Quick-Launch Modules (2x2 Grid)
+        mod_head = QHBoxLayout()
+        mod_lbl = QLabel("Инструменты")
+        mod_lbl.setObjectName("DropTitle")
+        mod_head.addWidget(mod_lbl)
+        mod_head.addStretch()
+
+        cfg_link = QPushButton("Настроить правила и папки  →")
+        cfg_link.setObjectName("GhostButton")
+        cfg_link.setCursor(Qt.CursorShape.PointingHandCursor)
+        cfg_link.clicked.connect(lambda: self.navigate_requested.emit("settings"))
+        mod_head.addWidget(cfg_link)
+        root.addLayout(mod_head)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+
+        self.card_shots = _ModuleQuickCard(
+            "✂",
+            "Скриншоты и редактор",
+            "Область или весь экран, мгновенный буфер, разметка и библиотека скринов.",
+        )
+        self.card_shots.clicked.connect(lambda: self.navigate_requested.emit("shots"))
+        grid.addWidget(self.card_shots, 0, 0)
+
+        self.card_yt = _ModuleQuickCard(
+            "▶",
+            "Скачать с YouTube",
+            "Видео до лучшего качества (MP4) или аудио (MP3) через встроенный yt-dlp.",
+        )
+        self.card_yt.clicked.connect(lambda: self.navigate_requested.emit("yt"))
+        grid.addWidget(self.card_yt, 0, 1)
+
+        self.card_mp3 = _ModuleQuickCard(
+            "♫",
+            "Видео → MP3",
+            "Пакетное извлечение звука из MP4, MKV, MOV, AVI и WebM перетаскиванием.",
+        )
+        self.card_mp3.clicked.connect(lambda: self.navigate_requested.emit("mp3"))
+        grid.addWidget(self.card_mp3, 1, 0)
+
+        self.card_trim = _ModuleQuickCard(
+            "〰",
+            "Нарезка аудио",
+            "Прослушивание в реальном времени, звуковая волна и точное сохранение фрагментов.",
+        )
+        self.card_trim.clicked.connect(lambda: self.navigate_requested.emit("trim"))
+        grid.addWidget(self.card_trim, 1, 1)
+
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        root.addLayout(grid)
+
+        # 3. Recent Activity Card
+        act_head = QHBoxLayout()
+        act_lbl = QLabel("Последняя активность")
+        act_lbl.setObjectName("DropTitle")
+        act_head.addWidget(act_lbl)
+        act_head.addStretch()
+
+        self.clear_act_btn = QPushButton("Очистить")
+        self.clear_act_btn.setObjectName("SmallButton")
+        self.clear_act_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_act_btn.clicked.connect(self._clear_activity)
+        act_head.addWidget(self.clear_act_btn)
+        root.addLayout(act_head)
+
+        self.activity_card = make_card()
+        ac_l = QVBoxLayout(self.activity_card)
+        ac_l.setContentsMargins(12, 12, 12, 12)
+        ac_l.setSpacing(6)
+
+        self.activity_container = QWidget()
+        self.activity_container.setStyleSheet("background: transparent;")
+        self.activity_layout = QVBoxLayout(self.activity_container)
+        self.activity_layout.setContentsMargins(0, 0, 0, 0)
+        self.activity_layout.setSpacing(6)
+        ac_l.addWidget(self.activity_container)
+
+        root.addWidget(self.activity_card)
+        root.addStretch(1)
+
+    def apply_theme(self, theme_name: str, accent_name: str) -> None:
+        self.hero.set_theme(theme_name, accent_name)
+        for card in (self.card_shots, self.card_yt, self.card_mp3, self.card_trim):
+            card.set_icon_theme(theme_name, accent_name)
+
+    def set_shots_count(self, count: int) -> None:
+        self._shots_count = count
+        self.refresh_from_settings()
+
+    def set_yt_dlp_version(self, version: str) -> None:
+        self._yt_dlp_version = version
+        self.refresh_from_settings()
+
+    def refresh_from_settings(self) -> None:
+        screens_n = len(QGuiApplication.screens())
+        mon_word = "монитор" if screens_n == 1 else ("монитора" if 2 <= screens_n <= 4 else "мониторов")
+        self.hero_eyebrow.setText(f"●  Готов к работе  ·  {screens_n} {mon_word}  ·  FFmpeg + yt-dlp")
+
+        area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
+        full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
+        self.hero_area_btn.setText("✂  Выделить область")
+        self.hero_area_btn.setToolTip(f"Скриншот области ({area_hk})" if area_hk else "Скриншот области")
+        self.hero_full_btn.setText("🖥  Весь экран")
+        self.hero_full_btn.setToolTip(f"Скриншот всего экрана ({full_hk})" if full_hk else "Скриншот всего экрана")
+        if area_hk:
+            self.hero_hk_pill.setText(area_hk)
+            self.hero_hk_pill.setToolTip(f"Горячая клавиша области: {area_hk}")
+            self.hero_hk_pill.setVisible(True)
+        else:
+            self.hero_hk_pill.setVisible(False)
+
+        self.card_shots.set_badges(
+            area_hk or "Горячие клавиши откл.",
+            f"В библиотеке: {self._shots_count}  ·  {self.settings.shot_format.upper()}",
+            ok_style=True,
+        )
+
+        yt_badge = f"yt-dlp {self._yt_dlp_version}" if self._yt_dlp_version else "yt-dlp готов"
+        yt_extra: list[str] = []
+        if self.settings.yt_proxy:
+            yt_extra.append("Прокси вкл.")
+        if self.settings.yt_cookies_browser != "none":
+            yt_extra.append(f"Cookies: {self.settings.yt_cookies_browser}")
+        yt_meta = " · ".join(yt_extra) if yt_extra else "Прямое подключение"
+        self.card_yt.set_badges(yt_badge, yt_meta, ok_style=bool(yt_extra))
+
+        mp3_rule = "Папка исходника" if self.settings.mp3_use_source_dir else "Своя папка"
+        self.card_mp3.set_badges(f"{self.settings.mp3_bitrate} кбит/с", mp3_rule, ok_style=False)
+
+        trim_rule = "Папка исходника" if self.settings.trim_use_source_dir else "Своя папка"
+        self.card_trim.set_badges("Волна + плеер", trim_rule, ok_style=False)
+
+    def add_activity(
+        self,
+        icon: str,
+        title: str,
+        tool_label: str,
+        meta: str = "",
+        callback: Optional[Callable[[], None]] = None,
+    ) -> None:
+        entry = ActivityEntry(
+            icon=icon,
+            title=title,
+            tool_label=tool_label,
+            meta=meta,
+            timestamp=datetime.now().strftime("%H:%M"),
+            callback=callback,
+        )
+        self._entries.insert(0, entry)
+        if len(self._entries) > 8:
+            self._entries.pop()
+        self._render_activity()
+
+    def _clear_activity(self) -> None:
+        self._entries.clear()
+        self._render_activity()
+
+    def _render_activity(self) -> None:
+        while self.activity_layout.count():
+            child = self.activity_layout.takeAt(0)
+            w = child.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+
+        self.clear_act_btn.setEnabled(bool(self._entries))
+
+        if not self._entries:
+            area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
+            hint = (
+                f"Пока действий в этой сессии нет. Нажмите {area_hk} для мгновенного скриншота "
+                "или выберите любой инструмент выше."
+                if area_hk
+                else "Пока действий в этой сессии нет. Выберите любой инструмент выше, чтобы начать."
+            )
+            empty = QLabel(hint)
+            empty.setObjectName("MutedLabel")
+            empty.setWordWrap(True)
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty.setContentsMargins(12, 16, 12, 16)
+            self.activity_layout.addWidget(empty)
+            return
+
+        for entry in self._entries:
+            row = _ActivityRow(entry)
+            if entry.callback is not None:
+                row.clicked.connect(entry.callback)
+            self.activity_layout.addWidget(row)

@@ -11,8 +11,26 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 
-APP_NAME = "Медиа-инструменты"
-APP_VERSION = "1.0.0"
+APP_NAME = "WhiteKit"
+APP_VERSION = "1.0"
+
+SHOT_FORMAT_OPTIONS = [
+    ("png", "PNG (без потерь)"),
+    ("jpg", "JPEG (компактный)"),
+]
+
+SHOT_NAMING_OPTIONS = [
+    ("screenshot_ymd", "Screenshot_ГГГГ-ММ-ДД_ЧЧ-ММ-СС"),
+    ("ru_dmy", "Скрин_ДД.ММ.ГГГГ_ЧЧ-ММ-СС"),
+    ("compact_ymd", "ГГГГ-ММ-ДД_ЧЧ-ММ-СС"),
+]
+
+ACCENT_OPTIONS = [
+    ("mint", "ShiftApp Mint"),
+    ("cyan", "Fono Cyan"),
+    ("blue", "WhiteVPN Blue"),
+    ("indigo", "Legato Indigo"),
+]
 
 VIDEO_EXTENSIONS = {
     ".mp4",
@@ -221,8 +239,9 @@ def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> b
 
 @dataclass
 class AppSettings:
-    # UI Theme ("legato" or "legato-dark")
-    ui_theme: str = "legato"
+    # UI Theme ("dark" primary or "light") and accent ("mint" | "cyan" | "blue" | "indigo")
+    ui_theme: str = "dark"
+    ui_accent: str = "mint"
 
     # Tab 1: Video -> MP3
     mp3_bitrate: int = 192
@@ -245,6 +264,8 @@ class AppSettings:
 
     # Tab 4: Screenshots
     shot_output_dir: str = ""
+    shot_format: str = "png"  # "png" | "jpg"
+    shot_naming: str = "screenshot_ymd"
     shot_after_capture: str = "toast"  # "toast" or "editor"
     shot_auto_save: bool = False
     shot_hide_window: bool = True
@@ -254,8 +275,16 @@ class AppSettings:
     shot_tray_on_close: bool = True
 
     def normalized(self) -> "AppSettings":
-        if self.ui_theme not in ("legato", "legato-dark"):
-            self.ui_theme = "legato"
+        # Migrate legacy Legato theme ids gracefully to dark-first
+        if self.ui_theme in ("legato-dark", "graphite"):
+            self.ui_theme = "dark"
+        elif self.ui_theme in ("legato", "white"):
+            self.ui_theme = "dark"  # default to dark-first on redesign upgrade
+        if self.ui_theme not in ("dark", "light"):
+            self.ui_theme = "dark"
+        valid_accents = {code for code, _ in ACCENT_OPTIONS}
+        if self.ui_accent not in valid_accents:
+            self.ui_accent = "mint"
         if self.mp3_bitrate not in BITRATE_OPTIONS:
             self.mp3_bitrate = 192
         if self.yt_audio_bitrate not in BITRATE_OPTIONS:
@@ -277,6 +306,11 @@ class AppSettings:
             self.trim_custom_dir = get_default_downloads_dir()
         if not self.shot_output_dir:
             self.shot_output_dir = get_default_screenshots_dir()
+        if self.shot_format not in ("png", "jpg"):
+            self.shot_format = "png"
+        valid_naming = {code for code, _ in SHOT_NAMING_OPTIONS}
+        if self.shot_naming not in valid_naming:
+            self.shot_naming = "screenshot_ymd"
         if self.shot_after_capture not in ("toast", "editor"):
             self.shot_after_capture = "toast"
         if self.shot_delay_sec not in (0, 3, 5):
