@@ -28,6 +28,7 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
     load_legato_fonts()
 

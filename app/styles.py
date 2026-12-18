@@ -200,6 +200,28 @@ def _ensure_chevron_icon(theme_name: str) -> Path:
     return out
 
 
+def _ensure_check_icon(theme_name: str) -> Path:
+    """Generate and cache a crisp Legato checkmark PNG for checked QCheckBox."""
+    t = get_theme(theme_name)
+    out = get_assets_dir() / f"check_{theme_name}.png"
+    if not out.is_file():
+        size = 24
+        img = QImage(size, size, QImage.Format.Format_ARGB32)
+        img.fill(Qt.GlobalColor.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(QColor(t["on_accent"]))
+        pen.setWidthF(2.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.drawPolyline([QPointF(5.5, 12.5), QPointF(10.0, 17.0), QPointF(18.5, 7.5)])
+        p.end()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        img.save(str(out), "PNG")
+    return out
+
+
 def apply_windows_titlebar_theme(window: QWidget, is_dark: bool) -> None:
     """Set Windows 10/11 immersive dark/light titlebar to match Legato / Legato Dark."""
     if sys.platform != "win32":
@@ -221,6 +243,7 @@ def get_app_stylesheet(theme_name: str = "legato") -> str:
     t = get_theme(theme_name)
     font = load_legato_fonts()
     chevron_url = _ensure_chevron_icon(theme_name).as_posix()
+    check_url = _ensure_check_icon(theme_name).as_posix()
 
     return f"""
 QMainWindow, QWidget {{
@@ -519,6 +542,37 @@ QRadioButton:disabled {{
     color: {t["text_3"]};
 }}
 
+/* ---------- Legato WlCheckbox ---------- */
+QCheckBox {{
+    spacing: 9px;
+    background-color: transparent;
+    color: {t["text"]};
+    font-size: 13.5px;
+    font-weight: 400;
+}}
+
+QCheckBox::indicator {{
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1.5px solid {t["border_2"]};
+    background-color: {t["bg"]};
+}}
+
+QCheckBox::indicator:hover {{
+    border-color: {t["accent"]};
+}}
+
+QCheckBox::indicator:checked {{
+    background-color: {t["accent"]};
+    border-color: {t["accent"]};
+    image: url("{check_url}");
+}}
+
+QCheckBox:disabled {{
+    color: {t["text_3"]};
+}}
+
 /* ---------- Legato WlButton ---------- */
 QPushButton {{
     background-color: {t["bg"]};
@@ -650,6 +704,22 @@ QPushButton#SmallButton {{
     min-height: 18px;
 }}
 
+QPushButton#SoftSmallButton {{
+    background-color: {t["accent_soft"]};
+    color: {t["accent"]};
+    border: 1px solid {t["accent_border"]};
+    font-weight: 600;
+    padding: 4px 10px;
+    font-size: 12.5px;
+    border-radius: 6px;
+    min-height: 18px;
+}}
+
+QPushButton#SoftSmallButton:hover {{
+    background-color: {t["accent_soft_hover"]};
+    border-color: {t["accent_border_hover"]};
+}}
+
 /* ---------- Legato WlProgress (sleek 6px bar) ---------- */
 QProgressBar {{
     border: none;
@@ -762,9 +832,33 @@ QFrame#Divider {{
     min-height: 1px;
 }}
 
-/* ---------- MessageBox ---------- */
+/* ---------- MessageBox & Tray Menu ---------- */
 QMessageBox {{
     background-color: {t["bg_raised"]};
+}}
+
+QMenu {{
+    background-color: {t["bg_raised"]};
+    color: {t["text"]};
+    border: 1px solid {t["border"]};
+    border-radius: 8px;
+    padding: 4px;
+}}
+
+QMenu::item {{
+    padding: 7px 14px;
+    border-radius: 6px;
+}}
+
+QMenu::item:selected {{
+    background-color: {t["accent_soft"]};
+    color: {t["accent"]};
+}}
+
+QMenu::separator {{
+    height: 1px;
+    background: {t["border"]};
+    margin: 4px 6px;
 }}
 """
 

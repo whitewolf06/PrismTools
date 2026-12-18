@@ -104,6 +104,16 @@ def get_default_downloads_dir() -> str:
     return str(Path.home())
 
 
+def get_default_screenshots_dir() -> str:
+    pictures = Path.home() / "Pictures"
+    if safe_is_dir(pictures):
+        return str(pictures / "Screenshots")
+    downloads = Path.home() / "Downloads"
+    if safe_is_dir(downloads):
+        return str(downloads / "Screenshots")
+    return str(Path.home() / "Screenshots")
+
+
 def find_binary(name: str) -> Optional[Path]:
     """Find a binary in local bin/ directory first, then fall back to PATH."""
     bin_dir = get_bin_dir()
@@ -233,6 +243,16 @@ class AppSettings:
     trim_custom_dir: str = ""
     trim_volume: int = 85
 
+    # Tab 4: Screenshots
+    shot_output_dir: str = ""
+    shot_after_capture: str = "toast"  # "toast" or "editor"
+    shot_auto_save: bool = False
+    shot_hide_window: bool = True
+    shot_delay_sec: int = 0
+    shot_hotkey_area: str = "alt+shift+s"
+    shot_hotkey_full: str = "alt+shift+f"
+    shot_tray_on_close: bool = True
+
     def normalized(self) -> "AppSettings":
         if self.ui_theme not in ("legato", "legato-dark"):
             self.ui_theme = "legato"
@@ -255,6 +275,12 @@ class AppSettings:
             self.mp3_custom_dir = get_default_downloads_dir()
         if not self.trim_custom_dir:
             self.trim_custom_dir = get_default_downloads_dir()
+        if not self.shot_output_dir:
+            self.shot_output_dir = get_default_screenshots_dir()
+        if self.shot_after_capture not in ("toast", "editor"):
+            self.shot_after_capture = "toast"
+        if self.shot_delay_sec not in (0, 3, 5):
+            self.shot_delay_sec = 0
         self.trim_volume = max(0, min(100, int(self.trim_volume)))
         return self
 
