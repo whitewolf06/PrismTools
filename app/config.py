@@ -1,4 +1,4 @@
-"""Core paths, settings persistence, and binary resolution."""
+"""Core paths, SemVer metadata, unified workspace storage rules, and binary resolution."""
 
 from __future__ import annotations
 
@@ -12,7 +12,14 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "1.0"
+APP_VERSION = "0.5.0"
+
+WORKSPACE_SUBDIRS: dict[str, str] = {
+    "shots": "Screenshots",
+    "yt": "YouTube",
+    "mp3": "MP3",
+    "trim": "Clips",
+}
 
 SHOT_FORMAT_OPTIONS = [
     ("png", "PNG (без потерь)"),
@@ -115,6 +122,17 @@ def safe_is_file(path: str | Path) -> bool:
         return False
 
 
+def get_default_workspace_root() -> str:
+    """Suggested default unified WhiteKit workspace directory."""
+    docs = Path.home() / "Documents"
+    if safe_is_dir(docs):
+        return str(docs / "WhiteKit")
+    downloads = Path.home() / "Downloads"
+    if safe_is_dir(downloads):
+        return str(downloads / "WhiteKit")
+    return str(Path.home() / "WhiteKit")
+
+
 def get_default_downloads_dir() -> str:
     downloads = Path.home() / "Downloads"
     if safe_is_dir(downloads):
@@ -123,13 +141,7 @@ def get_default_downloads_dir() -> str:
 
 
 def get_default_screenshots_dir() -> str:
-    pictures = Path.home() / "Pictures"
-    if safe_is_dir(pictures):
-        return str(pictures / "Screenshots")
-    downloads = Path.home() / "Downloads"
-    if safe_is_dir(downloads):
-        return str(downloads / "Screenshots")
-    return str(Path.home() / "Screenshots")
+    return str(Path(get_default_workspace_root()) / WORKSPACE_SUBDIRS["shots"])
 
 
 def find_binary(name: str) -> Optional[Path]:
@@ -243,27 +255,35 @@ class AppSettings:
     ui_theme: str = "dark"
     ui_accent: str = "mint"
 
-    # Tab 1: Video -> MP3
+    # Unified WhiteKit workspace root + onboarding flag
+    workspace_root: str = ""
+    workspace_configured: bool = False
+
+    # Video -> MP3
     mp3_bitrate: int = 192
-    mp3_use_source_dir: bool = True
+    mp3_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
+    mp3_use_source_dir: bool = False  # kept for legacy settings compatibility
     mp3_custom_dir: str = ""
 
-    # Tab 2: YouTube
+    # YouTube
     yt_mode: str = "video"  # "video" or "audio"
     yt_quality: str = "Лучшее"
     yt_audio_bitrate: int = 192
-    yt_output_dir: str = ""
+    yt_use_custom_dir: bool = False
+    yt_output_dir: str = ""  # custom override path when yt_use_custom_dir=True
     yt_proxy: str = ""
     yt_cookies_browser: str = "none"
 
-    # Tab 3: Audio Trimmer
+    # Audio Trimmer
     trim_bitrate: int = 192
-    trim_use_source_dir: bool = True
+    trim_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
+    trim_use_source_dir: bool = False  # kept for legacy settings compatibility
     trim_custom_dir: str = ""
     trim_volume: int = 85
 
-    # Tab 4: Screenshots
-    shot_output_dir: str = ""
+    # Screenshots
+    shot_use_custom_dir: bool = False
+    shot_output_dir: str = ""  # custom override path when shot_use_custom_dir=True
     shot_format: str = "png"  # "png" | "jpg"
     shot_naming: str = "screenshot_ymd"
     shot_after_capture: str = "toast"  # "toast" or "editor"
@@ -274,17 +294,74 @@ class AppSettings:
     shot_hotkey_full: str = "alt+shift+f"
     shot_tray_on_close: bool = True
 
+    # ---------- Resolved Effective Tool Directories ----------
+    def get_workspace_subdir(self, category: str) -> str:
+        root = Path(self.workspace_root or get_default_workspace_root())
+        sub = WORKSPACE_SUBDIRS.get(category, category)
+        return str(root / sub)
+
+    def get_shots_dir(self) -> str:
+        if self.shot_use_custom_dir and self.shot_output_dir.strip():
+            return self.shot_output_dir.strip()
+        return self.get_workspace_subdir("shots")
+
+    def get_youtube_dir(self) -> str:
+        if self.yt_use_custom_dir and self.yt_output_dir.strip():
+            return self.yt_output_dir.strip()
+        return self.get_workspace_subdir("yt")
+
+    def get_mp3_dir(self) -> str:
+        """Return effective target folder for MP3 when mode != 'source'."""
+        if self.mp3_output_mode == "custom" and self.mp3_custom_dir.strip():
+            return self.mp3_custom_dir.strip()
+        return self.get_workspace_subdir("mp3")
+
+    def get_trim_dir(self) -> str:
+        """Return effective target folder for Audio Trim when mode != 'source'."""
+        if self.trim_output_mode == "custom" and self.trim_custom_dir.strip():
+            return self.trim_custom_dir.strip()
+        return self.get_workspace_subdir("trim")
+
+    def ensure_workspace_folders(self) -> list[str]:
+        """Create workspace root and all reserved tool category folders (best-effort)."""
+        created: list[str] = []
+        root = Path(self.workspace_root or get_default_workspace_root())
+        for sub in WORKSPACE_SUBDIRS.values():
+            target = root / sub
+            try:
+                target.mkdir(parents=True, exist_ok=True)
+                created.append(str(target))
+            except OSError:
+                pass
+        return created
+
+    def apply_workspace_root(self, new_root: str, reset_overrides: bool = False) -> None:
+        """Set workspace root, optionally switch all tools to use it, and create category folders."""
+        cleaned = new_root.strip() or get_default_workspace_root()
+        self.workspace_root = cleaned
+        self.workspace_configured = True
+        if reset_overrides:
+            self.shot_use_custom_dir = False
+            self.yt_use_custom_dir = False
+            self.mp3_output_mode = "workspace"
+            self.mp3_use_source_dir = False
+            self.trim_output_mode = "workspace"
+            self.trim_use_source_dir = False
+        self.ensure_workspace_folders()
+
     def normalized(self) -> "AppSettings":
         # Migrate legacy Legato theme ids gracefully to dark-first
-        if self.ui_theme in ("legato-dark", "graphite"):
+        if self.ui_theme in ("legato-dark", "graphite", "legato", "white"):
             self.ui_theme = "dark"
-        elif self.ui_theme in ("legato", "white"):
-            self.ui_theme = "dark"  # default to dark-first on redesign upgrade
         if self.ui_theme not in ("dark", "light"):
             self.ui_theme = "dark"
         valid_accents = {code for code, _ in ACCENT_OPTIONS}
         if self.ui_accent not in valid_accents:
             self.ui_accent = "mint"
+
+        if not self.workspace_root.strip():
+            self.workspace_root = get_default_workspace_root()
+
         if self.mp3_bitrate not in BITRATE_OPTIONS:
             self.mp3_bitrate = 192
         if self.yt_audio_bitrate not in BITRATE_OPTIONS:
@@ -295,17 +372,28 @@ class AppSettings:
             self.yt_quality = "Лучшее"
         if self.yt_mode not in ("video", "audio"):
             self.yt_mode = "video"
+
+        if self.mp3_output_mode not in ("workspace", "source", "custom"):
+            self.mp3_output_mode = "source" if self.mp3_use_source_dir else "workspace"
+        self.mp3_use_source_dir = self.mp3_output_mode == "source"
+
+        if self.trim_output_mode not in ("workspace", "source", "custom"):
+            self.trim_output_mode = "source" if self.trim_use_source_dir else "workspace"
+        self.trim_use_source_dir = self.trim_output_mode == "source"
+
         valid_browsers = {code for code, _ in BROWSER_COOKIES_OPTIONS}
         if self.yt_cookies_browser not in valid_browsers:
             self.yt_cookies_browser = "none"
+
         if not self.yt_output_dir:
-            self.yt_output_dir = get_default_downloads_dir()
+            self.yt_output_dir = self.get_workspace_subdir("yt")
         if not self.mp3_custom_dir:
-            self.mp3_custom_dir = get_default_downloads_dir()
+            self.mp3_custom_dir = self.get_workspace_subdir("mp3")
         if not self.trim_custom_dir:
-            self.trim_custom_dir = get_default_downloads_dir()
+            self.trim_custom_dir = self.get_workspace_subdir("trim")
         if not self.shot_output_dir:
-            self.shot_output_dir = get_default_screenshots_dir()
+            self.shot_output_dir = self.get_workspace_subdir("shots")
+
         if self.shot_format not in ("png", "jpg"):
             self.shot_format = "png"
         valid_naming = {code for code, _ in SHOT_NAMING_OPTIONS}
@@ -326,6 +414,20 @@ def load_settings() -> AppSettings:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 known = {k: v for k, v in data.items() if k in AppSettings.__dataclass_fields__}
+                # Graceful migration from v0.4.x settings without workspace fields
+                if "workspace_configured" not in data:
+                    if "mp3_output_mode" not in data:
+                        known["mp3_output_mode"] = (
+                            "source" if data.get("mp3_use_source_dir", True) else "custom"
+                        )
+                    if "trim_output_mode" not in data:
+                        known["trim_output_mode"] = (
+                            "source" if data.get("trim_use_source_dir", True) else "custom"
+                        )
+                    if "yt_use_custom_dir" not in data and data.get("yt_output_dir"):
+                        known["yt_use_custom_dir"] = True
+                    if "shot_use_custom_dir" not in data and data.get("shot_output_dir"):
+                        known["shot_use_custom_dir"] = True
                 return AppSettings(**known).normalized()
         except Exception:
             pass

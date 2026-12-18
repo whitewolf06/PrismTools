@@ -1,4 +1,4 @@
-"""Dedicated Settings page centralizing Appearance, Screenshots storage/hotkeys, YouTube, and Audio rules."""
+"""Dedicated Settings page: Unified Workspace storage, Appearance, Screenshots, YouTube, and Audio rules."""
 
 from __future__ import annotations
 
@@ -20,11 +20,13 @@ from PySide6.QtWidgets import (
 )
 
 from .config import (
-    ACCENT_OPTIONS,
+    APP_NAME,
+    APP_VERSION,
     BITRATE_OPTIONS,
     BROWSER_COOKIES_OPTIONS,
     SHOT_FORMAT_OPTIONS,
     SHOT_NAMING_OPTIONS,
+    WORKSPACE_SUBDIRS,
     AppSettings,
     open_in_explorer,
     safe_is_dir,
@@ -75,12 +77,13 @@ def _make_setting_row(
 
 
 class SettingsPage(QWidget):
-    """Unified Settings page separating configuration from tool workspaces."""
+    """Unified Settings page with base workspace directory + independent per-tool overrides."""
 
     theme_changed = Signal(str, str)  # theme_name, accent_name
     hotkeys_changed = Signal()
     settings_updated = Signal()
     screenshots_dir_changed = Signal()
+    storage_paths_changed = Signal()
     yt_dlp_version_changed = Signal(str)
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
@@ -105,6 +108,7 @@ class SettingsPage(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         content = QWidget()
         root = QVBoxLayout(content)
@@ -113,12 +117,13 @@ class SettingsPage(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
 
-        # Top category filter bar
+        # Top category filter bar + Version badge
         filter_row = QHBoxLayout()
         filter_row.setSpacing(10)
         self.category_filter = SegmentedControl(
             [
-                ("all", "Все настройки"),
+                ("all", "Все"),
+                ("storage", "Хранилище"),
                 ("appearance", "Оформление"),
                 ("shots", "Скриншоты"),
                 ("yt", "YouTube"),
@@ -128,7 +133,81 @@ class SettingsPage(QWidget):
         self.category_filter.changed.connect(self._on_category_changed)
         filter_row.addWidget(self.category_filter)
         filter_row.addStretch()
+
+        ver_badge = QLabel(f"{APP_NAME} v{APP_VERSION}")
+        ver_badge.setObjectName("ThemeBadge")
+        filter_row.addWidget(ver_badge)
         root.addLayout(filter_row)
+
+        # ------------------------------------------------------------------
+        # Section 0: Unified WhiteKit Workspace Root
+        # ------------------------------------------------------------------
+        ws_card = make_card()
+        wc = QVBoxLayout(ws_card)
+        wc.setContentsMargins(16, 14, 16, 14)
+        wc.setSpacing(11)
+
+        ws_head = QHBoxLayout()
+        ws_title = QLabel("Общая рабочая папка WhiteKit")
+        ws_title.setObjectName("DropTitle")
+        ws_head.addWidget(ws_title)
+        ws_head.addStretch()
+
+        self.reset_all_ws_btn = QPushButton("Перевести все тулы в общую")
+        self.reset_all_ws_btn.setObjectName("SmallButton")
+        self.reset_all_ws_btn.setToolTip(
+            "Сбросить индивидуальные пути и сохранять все категории внутри общей папки"
+        )
+        self.reset_all_ws_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_all_ws_btn.clicked.connect(self._reset_all_to_workspace)
+        ws_head.addWidget(self.reset_all_ws_btn)
+        wc.addLayout(ws_head)
+
+        ws_desc = QLabel(
+            "Базовая директория, внутри которой автоматически зарезервированы подпапки по категориям "
+            "(Screenshots, YouTube, MP3, Clips). Ниже любой инструмент можно переназначить на отдельную папку."
+        )
+        ws_desc.setObjectName("MutedLabel")
+        ws_desc.setWordWrap(True)
+        wc.addWidget(ws_desc)
+
+        ws_row = QHBoxLayout()
+        ws_row.setSpacing(8)
+        self.ws_root_edit = QLineEdit()
+        self.ws_root_edit.setReadOnly(True)
+        ws_row.addWidget(self.ws_root_edit, stretch=1)
+
+        ws_browse = QPushButton("Обзор...")
+        ws_browse.setObjectName("SoftButton")
+        ws_browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        ws_browse.clicked.connect(self._choose_workspace_root)
+        ws_row.addWidget(ws_browse)
+
+        ws_open = QPushButton("Открыть папку")
+        ws_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        ws_open.clicked.connect(self._open_workspace_root)
+        ws_row.addWidget(ws_open)
+        wc.addLayout(ws_row)
+
+        # Live category badges inside workspace card
+        cat_row = QHBoxLayout()
+        cat_row.setSpacing(8)
+        self._ws_cat_badges: dict[str, QLabel] = {}
+        for key, label in (
+            ("shots", "Скриншоты"),
+            ("yt", "YouTube"),
+            ("mp3", "MP3"),
+            ("trim", "Нарезка"),
+        ):
+            b = QLabel(f"{label}: …")
+            b.setObjectName("TagNeutral")
+            cat_row.addWidget(b)
+            self._ws_cat_badges[key] = b
+        cat_row.addStretch()
+        wc.addLayout(cat_row)
+
+        root.addWidget(ws_card)
+        self._section_cards["storage"] = ws_card
 
         # ------------------------------------------------------------------
         # Section 1: Appearance & Tray Behavior
@@ -154,13 +233,9 @@ class SettingsPage(QWidget):
 
         ac.addWidget(make_divider())
 
-        accent_short = [
-            ("mint", "Mint"),
-            ("cyan", "Cyan"),
-            ("blue", "Blue"),
-            ("indigo", "Indigo"),
-        ]
-        self.accent_segmented = SegmentedControl(accent_short)
+        self.accent_segmented = SegmentedControl(
+            [("mint", "Mint"), ("cyan", "Cyan"), ("blue", "Blue"), ("indigo", "Indigo")]
+        )
         self.accent_segmented.changed.connect(self._on_appearance_changed)
         ac.addWidget(
             _make_setting_row(
@@ -186,7 +261,7 @@ class SettingsPage(QWidget):
         self._section_cards["appearance"] = app_card
 
         # ------------------------------------------------------------------
-        # Section 2: Screenshots (Storage Rules, Naming, Behavior & Hotkeys)
+        # Section 2: Screenshots (Storage Mode, Naming, Behavior & Hotkeys)
         # ------------------------------------------------------------------
         shots_card = make_card()
         sc = QVBoxLayout(shots_card)
@@ -197,18 +272,20 @@ class SettingsPage(QWidget):
         sc_title.setObjectName("DropTitle")
         sc.addWidget(sc_title)
 
-        # Storage directory block
-        dir_head = QLabel("Папка хранения скриншотов")
-        dir_head.setObjectName("SectionTitle")
-        sc.addWidget(dir_head)
-
-        dir_sub = QLabel(
-            "Сюда сохраняются скриншоты по кнопке «Сохранить» или автоматически, "
-            "а библиотека скриншотов автоматически подтягивает файлы из этой директории."
+        self.shot_storage_mode = SegmentedControl(
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['shots']})"),
+                ("custom", "Своя папка"),
+            ]
         )
-        dir_sub.setObjectName("MutedLabel")
-        dir_sub.setWordWrap(True)
-        sc.addWidget(dir_sub)
+        self.shot_storage_mode.changed.connect(self._on_storage_mode_changed)
+        sc.addWidget(
+            _make_setting_row(
+                "Хранение скриншотов",
+                "По умолчанию сохраняются в подпапку общей директории; можно указать отдельную папку в любом месте.",
+                self.shot_storage_mode,
+            )
+        )
 
         shot_dir_row = QHBoxLayout()
         shot_dir_row.setSpacing(8)
@@ -284,7 +361,7 @@ class SettingsPage(QWidget):
         sc.addWidget(
             _make_setting_row(
                 "Автосохранение сразу при съёмке",
-                "Если выключено (рекомендуется) — файл не засоряет диск, пока вы не нажмёте «Сохранить».",
+                "Если выключено — файл не засоряет диск, пока вы не нажмёте «Сохранить».",
                 self.shot_auto_save_switch,
             )
         )
@@ -324,7 +401,9 @@ class SettingsPage(QWidget):
 
         self.retry_hk_btn = QPushButton("↻  Перепроверить")
         self.retry_hk_btn.setObjectName("SmallButton")
-        self.retry_hk_btn.setToolTip("Повторно зарегистрировать горячие клавиши (например, после закрытия другой программы)")
+        self.retry_hk_btn.setToolTip(
+            "Повторно зарегистрировать горячие клавиши (например, после закрытия другой программы)"
+        )
         self.retry_hk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.retry_hk_btn.clicked.connect(self.hotkeys_changed.emit)
         hk_head_row.addWidget(self.retry_hk_btn)
@@ -385,13 +464,24 @@ class SettingsPage(QWidget):
         yc.setContentsMargins(16, 14, 16, 14)
         yc.setSpacing(12)
 
-        yc_title = QLabel("YouTube: папка, прокси, cookies и yt-dlp")
+        yc_title = QLabel("YouTube: хранение, прокси, cookies и yt-dlp")
         yc_title.setObjectName("DropTitle")
         yc.addWidget(yc_title)
 
-        yt_dir_lbl = QLabel("Папка сохранения загрузок с YouTube")
-        yt_dir_lbl.setObjectName("SectionTitle")
-        yc.addWidget(yt_dir_lbl)
+        self.yt_storage_mode = SegmentedControl(
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['yt']})"),
+                ("custom", "Своя папка"),
+            ]
+        )
+        self.yt_storage_mode.changed.connect(self._on_storage_mode_changed)
+        yc.addWidget(
+            _make_setting_row(
+                "Хранение загрузок YouTube",
+                "Скачанные ролики автоматически подхватываются в «Видео → MP3» и «Нарезке аудио».",
+                self.yt_storage_mode,
+            )
+        )
 
         yt_dir_row = QHBoxLayout()
         yt_dir_row.setSpacing(8)
@@ -495,15 +585,19 @@ class SettingsPage(QWidget):
 
         auc.addWidget(make_divider())
 
-        # Video -> MP3 output directory rule
+        # Video -> MP3 output mode (workspace / source / custom)
         self.mp3_folder_mode = SegmentedControl(
-            [("source", "Папка исходного файла"), ("custom", "Своя папка")]
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['mp3']})"),
+                ("source", "Исходник"),
+                ("custom", "Своя"),
+            ]
         )
-        self.mp3_folder_mode.changed.connect(self._on_audio_folder_changed)
+        self.mp3_folder_mode.changed.connect(self._on_storage_mode_changed)
         auc.addWidget(
             _make_setting_row(
                 "Сохранение «Видео → MP3»",
-                "По умолчанию готовый MP3 кладётся рядом с исходным видео.",
+                "Общая категория WhiteKit, папка исходного видео или произвольная директория.",
                 self.mp3_folder_mode,
             )
         )
@@ -516,19 +610,27 @@ class SettingsPage(QWidget):
         self.mp3_dir_edit = QLineEdit()
         self.mp3_dir_edit.setReadOnly(True)
         md_row.addWidget(self.mp3_dir_edit, stretch=1)
-        mp3_browse = QPushButton("Обзор...")
-        mp3_browse.setCursor(Qt.CursorShape.PointingHandCursor)
-        mp3_browse.clicked.connect(self._choose_mp3_dir)
-        md_row.addWidget(mp3_browse)
+        self.mp3_browse_btn = QPushButton("Обзор...")
+        self.mp3_browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mp3_browse_btn.clicked.connect(self._choose_mp3_dir)
+        md_row.addWidget(self.mp3_browse_btn)
+        mp3_open = QPushButton("Открыть")
+        mp3_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        mp3_open.clicked.connect(self._open_mp3_dir)
+        md_row.addWidget(mp3_open)
         auc.addWidget(self.mp3_dir_wrap)
 
         auc.addWidget(make_divider())
 
-        # Trim output directory rule
+        # Trim output mode (workspace / source / custom)
         self.trim_folder_mode = SegmentedControl(
-            [("source", "Папка исходного файла"), ("custom", "Своя папка")]
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['trim']})"),
+                ("source", "Исходник"),
+                ("custom", "Своя"),
+            ]
         )
-        self.trim_folder_mode.changed.connect(self._on_audio_folder_changed)
+        self.trim_folder_mode.changed.connect(self._on_storage_mode_changed)
         auc.addWidget(
             _make_setting_row(
                 "Сохранение «Нарезка аудио»",
@@ -545,10 +647,14 @@ class SettingsPage(QWidget):
         self.trim_dir_edit = QLineEdit()
         self.trim_dir_edit.setReadOnly(True)
         td_row.addWidget(self.trim_dir_edit, stretch=1)
-        trim_browse = QPushButton("Обзор...")
-        trim_browse.setCursor(Qt.CursorShape.PointingHandCursor)
-        trim_browse.clicked.connect(self._choose_trim_dir)
-        td_row.addWidget(trim_browse)
+        self.trim_browse_btn = QPushButton("Обзор...")
+        self.trim_browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.trim_browse_btn.clicked.connect(self._choose_trim_dir)
+        td_row.addWidget(self.trim_browse_btn)
+        trim_open = QPushButton("Открыть")
+        trim_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        trim_open.clicked.connect(self._open_trim_dir)
+        td_row.addWidget(trim_open)
         auc.addWidget(self.trim_dir_wrap)
 
         root.addWidget(audio_card)
@@ -559,12 +665,16 @@ class SettingsPage(QWidget):
     def _load_from_settings(self) -> None:
         self._loading = True
         try:
+            self.ws_root_edit.setText(self.settings.workspace_root)
+
             self.theme_segmented.set_value(self.settings.ui_theme, emit=False)
             self.accent_segmented.set_value(self.settings.ui_accent, emit=False)
             self.tray_on_close_switch.setChecked(self.settings.shot_tray_on_close)
 
             # Screenshots
-            self.shot_dir_edit.setText(self.settings.shot_output_dir)
+            self.shot_storage_mode.set_value(
+                "custom" if self.settings.shot_use_custom_dir else "workspace", emit=False
+            )
             f_idx = self.shot_format_combo.findData(self.settings.shot_format)
             if f_idx >= 0:
                 self.shot_format_combo.setCurrentIndex(f_idx)
@@ -586,7 +696,9 @@ class SettingsPage(QWidget):
                 self.full_hk_combo.setCurrentIndex(fl_idx)
 
             # YouTube
-            self.yt_dir_edit.setText(self.settings.yt_output_dir)
+            self.yt_storage_mode.set_value(
+                "custom" if self.settings.yt_use_custom_dir else "workspace", emit=False
+            )
             self.yt_proxy_edit.setText(self.settings.yt_proxy)
             c_idx = self.yt_cookies_combo.findData(self.settings.yt_cookies_browser)
             if c_idx >= 0:
@@ -596,19 +708,13 @@ class SettingsPage(QWidget):
             br_idx = self.mp3_bitrate_combo.findData(self.settings.mp3_bitrate)
             if br_idx >= 0:
                 self.mp3_bitrate_combo.setCurrentIndex(br_idx)
-            self.mp3_folder_mode.set_value(
-                "source" if self.settings.mp3_use_source_dir else "custom", emit=False
-            )
-            self.mp3_dir_edit.setText(self.settings.mp3_custom_dir)
-            self.trim_folder_mode.set_value(
-                "source" if self.settings.trim_use_source_dir else "custom", emit=False
-            )
-            self.trim_dir_edit.setText(self.settings.trim_custom_dir)
+            self.mp3_folder_mode.set_value(self.settings.mp3_output_mode, emit=False)
+            self.trim_folder_mode.set_value(self.settings.trim_output_mode, emit=False)
         finally:
             self._loading = False
 
         self._refresh_shot_name_preview()
-        self._sync_audio_dir_visibility()
+        self._sync_storage_path_displays()
 
     def sync_from_settings(self) -> None:
         self._load_from_settings()
@@ -622,7 +728,7 @@ class SettingsPage(QWidget):
             self._loading = False
 
     def focus_section(self, key: str = "all") -> None:
-        if key not in ("all", "appearance", "shots", "yt", "audio"):
+        if key not in ("all", "storage", "appearance", "shots", "yt", "audio"):
             key = "all"
         self.category_filter.set_value(key, emit=False)
         self._on_category_changed(key)
@@ -638,9 +744,46 @@ class SettingsPage(QWidget):
         sample = format_screenshot_filename(naming=naming, ext=ext)
         self.shot_name_preview.setText(f"Пример имени файла:  {sample}")
 
-    def _sync_audio_dir_visibility(self) -> None:
-        self.mp3_dir_wrap.setVisible(self.mp3_folder_mode.value() == "custom")
-        self.trim_dir_wrap.setVisible(self.trim_folder_mode.value() == "custom")
+    def _sync_storage_path_displays(self) -> None:
+        self.ws_root_edit.setText(self.settings.workspace_root)
+
+        self.shot_dir_edit.setText(self.settings.get_shots_dir())
+        self.yt_dir_edit.setText(self.settings.get_youtube_dir())
+
+        mp3_mode = self.settings.mp3_output_mode
+        self.mp3_dir_wrap.setVisible(mp3_mode != "source")
+        self.mp3_dir_edit.setText(self.settings.get_mp3_dir())
+
+        trim_mode = self.settings.trim_output_mode
+        self.trim_dir_wrap.setVisible(trim_mode != "source")
+        self.trim_dir_edit.setText(self.settings.get_trim_dir())
+
+        # Refresh workspace summary badges
+        specs = [
+            ("shots", "Скриншоты", not self.settings.shot_use_custom_dir, self.settings.get_shots_dir()),
+            ("yt", "YouTube", not self.settings.yt_use_custom_dir, self.settings.get_youtube_dir()),
+            ("mp3", "MP3", self.settings.mp3_output_mode == "workspace", self.settings.get_mp3_dir()),
+            ("trim", "Нарезка", self.settings.trim_output_mode == "workspace", self.settings.get_trim_dir()),
+        ]
+        for key, label, is_ws, resolved in specs:
+            b = self._ws_cat_badges[key]
+            if is_ws:
+                b.setText(f"{label}: \\{WORKSPACE_SUBDIRS[key]}")
+                b.setObjectName("TagOk")
+                b.setToolTip(resolved)
+            elif key in ("mp3", "trim") and (
+                (key == "mp3" and self.settings.mp3_output_mode == "source")
+                or (key == "trim" and self.settings.trim_output_mode == "source")
+            ):
+                b.setText(f"{label}: исходник")
+                b.setObjectName("TagNeutral")
+                b.setToolTip("Сохраняется в папке исходного файла")
+            else:
+                b.setText(f"{label}: своя папка")
+                b.setObjectName("TagNeutral")
+                b.setToolTip(resolved)
+            b.style().unpolish(b)
+            b.style().polish(b)
 
     def _on_appearance_changed(self, _val: str) -> None:
         if self._loading:
@@ -674,15 +817,30 @@ class SettingsPage(QWidget):
         save_settings(self.settings)
         self.settings_updated.emit()
 
-    def _on_audio_folder_changed(self, _val: str) -> None:
-        self._sync_audio_dir_visibility()
-        self._save_general_settings()
+    def _on_storage_mode_changed(self, _val: str) -> None:
+        if self._loading:
+            return
+        prev_shots = self.settings.get_shots_dir()
+
+        self.settings.shot_use_custom_dir = self.shot_storage_mode.value() == "custom"
+        self.settings.yt_use_custom_dir = self.yt_storage_mode.value() == "custom"
+        self.settings.mp3_output_mode = self.mp3_folder_mode.value()
+        self.settings.mp3_use_source_dir = self.settings.mp3_output_mode == "source"
+        self.settings.trim_output_mode = self.trim_folder_mode.value()
+        self.settings.trim_use_source_dir = self.settings.trim_output_mode == "source"
+
+        self.settings.ensure_workspace_folders()
+        save_settings(self.settings)
+        self._sync_storage_path_displays()
+        self.settings_updated.emit()
+        self.storage_paths_changed.emit()
+        if self.settings.get_shots_dir() != prev_shots:
+            self.screenshots_dir_changed.emit()
 
     def _save_general_settings(self, *_args) -> None:
         if self._loading:
             return
         self.settings.shot_tray_on_close = self.tray_on_close_switch.isChecked()
-        self.settings.shot_output_dir = self.shot_dir_edit.text().strip()
         self.settings.shot_format = str(self.shot_format_combo.currentData() or "png")
         self.settings.shot_naming = str(self.shot_naming_combo.currentData() or "screenshot_ymd")
         self.settings.shot_after_capture = self.after_segmented.value()
@@ -690,28 +848,54 @@ class SettingsPage(QWidget):
         self.settings.shot_hide_window = self.shot_hide_window_switch.isChecked()
         self.settings.shot_delay_sec = int(self.shot_delay_combo.currentData() or 0)
 
-        self.settings.yt_output_dir = self.yt_dir_edit.text().strip()
         self.settings.yt_proxy = self.yt_proxy_edit.text().strip()
         self.settings.yt_cookies_browser = str(self.yt_cookies_combo.currentData() or "none")
-
-        self.settings.mp3_use_source_dir = self.mp3_folder_mode.value() == "source"
-        self.settings.mp3_custom_dir = self.mp3_dir_edit.text().strip()
-        self.settings.trim_use_source_dir = self.trim_folder_mode.value() == "source"
-        self.settings.trim_custom_dir = self.trim_dir_edit.text().strip()
         save_settings(self.settings)
         self.settings_updated.emit()
 
     # ---------- Folder Pickers ----------
+    def _choose_workspace_root(self) -> None:
+        start = self.settings.workspace_root
+        chosen = QFileDialog.getExistingDirectory(self, "Выберите общую рабочую папку WhiteKit", start)
+        if chosen:
+            prev_shots = self.settings.get_shots_dir()
+            self.settings.apply_workspace_root(chosen, reset_overrides=False)
+            save_settings(self.settings)
+            self._sync_storage_path_displays()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+            if self.settings.get_shots_dir() != prev_shots:
+                self.screenshots_dir_changed.emit()
+
+    def _open_workspace_root(self) -> None:
+        self.settings.ensure_workspace_folders()
+        if safe_is_dir(self.settings.workspace_root):
+            open_in_explorer(self.settings.workspace_root)
+
+    def _reset_all_to_workspace(self) -> None:
+        prev_shots = self.settings.get_shots_dir()
+        self.settings.apply_workspace_root(self.settings.workspace_root, reset_overrides=True)
+        save_settings(self.settings)
+        self._load_from_settings()
+        self.settings_updated.emit()
+        self.storage_paths_changed.emit()
+        if self.settings.get_shots_dir() != prev_shots:
+            self.screenshots_dir_changed.emit()
+
     def _choose_shot_dir(self) -> None:
-        start = self.shot_dir_edit.text().strip() or self.settings.shot_output_dir
+        start = self.settings.get_shots_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для хранения скриншотов", start)
         if chosen:
-            self.shot_dir_edit.setText(chosen)
-            self._save_general_settings()
+            self.settings.shot_use_custom_dir = True
+            self.settings.shot_output_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
             self.screenshots_dir_changed.emit()
 
     def _open_shot_dir(self) -> None:
-        folder = Path(self.shot_dir_edit.text().strip())
+        folder = Path(self.settings.get_shots_dir())
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except Exception:
@@ -720,30 +904,66 @@ class SettingsPage(QWidget):
             open_in_explorer(folder)
 
     def _choose_yt_dir(self) -> None:
-        start = self.yt_dir_edit.text().strip() or self.settings.yt_output_dir
+        start = self.settings.get_youtube_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для загрузок с YouTube", start)
         if chosen:
-            self.yt_dir_edit.setText(chosen)
-            self._save_general_settings()
+            self.settings.yt_use_custom_dir = True
+            self.settings.yt_output_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
 
     def _open_yt_dir(self) -> None:
-        folder = self.yt_dir_edit.text().strip()
+        folder = Path(self.settings.get_youtube_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
         if safe_is_dir(folder):
             open_in_explorer(folder)
 
     def _choose_mp3_dir(self) -> None:
-        start = self.mp3_dir_edit.text().strip() or self.settings.mp3_custom_dir
+        start = self.settings.get_mp3_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для сохранения MP3", start)
         if chosen:
-            self.mp3_dir_edit.setText(chosen)
-            self._save_general_settings()
+            self.settings.mp3_output_mode = "custom"
+            self.settings.mp3_use_source_dir = False
+            self.settings.mp3_custom_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+
+    def _open_mp3_dir(self) -> None:
+        folder = Path(self.settings.get_mp3_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
 
     def _choose_trim_dir(self) -> None:
-        start = self.trim_dir_edit.text().strip() or self.settings.trim_custom_dir
+        start = self.settings.get_trim_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для фрагментов аудио", start)
         if chosen:
-            self.trim_dir_edit.setText(chosen)
-            self._save_general_settings()
+            self.settings.trim_output_mode = "custom"
+            self.settings.trim_use_source_dir = False
+            self.settings.trim_custom_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+
+    def _open_trim_dir(self) -> None:
+        folder = Path(self.settings.get_trim_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
 
     # ---------- Hotkeys Status ----------
     def set_hotkey_status(self, area_ok: bool, area_text: str, full_ok: bool, full_text: str) -> None:
@@ -822,7 +1042,6 @@ class SettingsPage(QWidget):
             self._version_worker.wait(2000)
 
     def apply_theme(self, _theme_name: str, _accent_name: str) -> None:
-        # Repaint custom ToggleSwitches
         self.tray_on_close_switch.update()
         self.shot_auto_save_switch.update()
         self.shot_hide_window_switch.update()

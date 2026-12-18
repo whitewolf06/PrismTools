@@ -1,4 +1,4 @@
-"""Video -> MP3 workspace (clean queue + bitrate; folder rules live in Settings)."""
+"""Video -> MP3 workspace with unified storage rules and adaptive YouTube/WhiteKit library picker."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -26,13 +27,15 @@ from PySide6.QtWidgets import (
 from .config import (
     BITRATE_OPTIONS,
     VIDEO_EXTENSIONS,
+    WORKSPACE_SUBDIRS,
     AppSettings,
     open_in_explorer,
     safe_is_dir,
     safe_is_file,
     save_settings,
 )
-from .styles import TechnicalLogSection, get_theme, make_card
+from .media_library import MediaItem, MediaLibraryService, format_file_size
+from .styles import CollapsibleSection, TechnicalLogSection, get_theme, make_card
 from .workers import AudioExtractWorker
 
 
@@ -80,7 +83,7 @@ class DropZoneFrame(QFrame):
         self.setProperty("dragActive", False)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 15, 16, 15)
+        layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -132,20 +135,29 @@ class DropZoneFrame(QFrame):
 
 
 class VideoToMp3Tab(QWidget):
-    """Focused batch Video -> MP3 workspace."""
+    """Focused batch Video -> MP3 workspace with adaptive YouTube library picker."""
 
     send_to_trim_requested = Signal(str)
     open_settings_requested = Signal(str)  # "audio"
     queue_count_changed = Signal(int)
+    media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)
 
-    def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        settings: AppSettings,
+        media_library: Optional[MediaLibraryService] = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.settings = settings
+        self.media_library = media_library
         self.setAcceptDrops(True)
 
         self._files: list[str] = []
         self._row_states: list[str] = []
+        self._library_videos: list[MediaItem] = []
+        self._auto_expanded_lib = False
         self._worker: Optional[AudioExtractWorker] = None
         self._last_result_file: str = ""
         self._last_result_dir: str = ""
@@ -154,12 +166,25 @@ class VideoToMp3Tab(QWidget):
 
         self._build_ui()
         self.sync_from_settings()
+        self.refresh_library_suggestions()
         self._update_controls_state()
 
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 16)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(18, 16, 18, 18)
         root.setSpacing(11)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
 
         # 1. Drop zone
         self.drop_zone = DropZoneFrame()
@@ -167,7 +192,45 @@ class VideoToMp3Tab(QWidget):
         self.drop_zone.select_clicked.connect(self._select_files)
         root.addWidget(self.drop_zone)
 
-        # 2. File list header + table
+        # 2. Adaptive YouTube / WhiteKit Library Video Picker
+        self.lib_section = CollapsibleSection("Видео из YouTube / библиотеки WhiteKit (0)", expanded=False)
+        lib_top = QHBoxLayout()
+        lib_top.setSpacing(8)
+        lib_hint = QLabel("Нажмите «+ В очередь», чтобы извлечь звук без поиска файла в Проводнике")
+        lib_hint.setObjectName("MutedLabel")
+        lib_top.addWidget(lib_hint, stretch=1)
+
+        self.lib_add_all_btn = QPushButton("+ Добавить все")
+        self.lib_add_all_btn.setObjectName("SoftSmallButton")
+        self.lib_add_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lib_add_all_btn.clicked.connect(self._add_all_library_videos)
+        lib_top.addWidget(self.lib_add_all_btn)
+
+        self.lib_refresh_btn = QPushButton("↻")
+        self.lib_refresh_btn.setObjectName("SmallButton")
+        self.lib_refresh_btn.setFixedWidth(30)
+        self.lib_refresh_btn.setToolTip("Обновить список видео из папки YouTube")
+        self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
+        lib_top.addWidget(self.lib_refresh_btn)
+        self.lib_section.content_layout.addLayout(lib_top)
+
+        self.lib_scroll = QScrollArea()
+        self.lib_scroll.setWidgetResizable(True)
+        self.lib_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.lib_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.lib_scroll.setMaximumHeight(148)
+
+        self.lib_list_host = QWidget()
+        self.lib_list_host.setStyleSheet("background: transparent;")
+        self.lib_list_layout = QVBoxLayout(self.lib_list_host)
+        self.lib_list_layout.setContentsMargins(0, 0, 0, 0)
+        self.lib_list_layout.setSpacing(6)
+        self.lib_scroll.setWidget(self.lib_list_host)
+        self.lib_section.content_layout.addWidget(self.lib_scroll)
+        root.addWidget(self.lib_section)
+
+        # 3. File queue header + table
         list_header = QHBoxLayout()
         list_header.setContentsMargins(2, 0, 2, 0)
         self.count_label = QLabel("Очередь файлов (0)")
@@ -198,9 +261,9 @@ class VideoToMp3Tab(QWidget):
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         self.file_table.setColumnWidth(1, 210)
         self.file_table.setColumnWidth(2, 42)
-        root.addWidget(self.file_table, stretch=1)
+        root.addWidget(self.file_table)
 
-        # 3. Compact Bitrate + Output folder summary strip
+        # 4. Compact Bitrate + Output folder summary strip
         opts_card = make_card()
         oc = QHBoxLayout(opts_card)
         oc.setContentsMargins(15, 11, 15, 11)
@@ -233,7 +296,7 @@ class VideoToMp3Tab(QWidget):
         oc.addWidget(self.settings_btn)
         root.addWidget(opts_card)
 
-        # 4. Progress & Status card
+        # 5. Progress & Status card
         prog_card = make_card()
         prog_layout = QVBoxLayout(prog_card)
         prog_layout.setContentsMargins(15, 11, 15, 12)
@@ -241,7 +304,7 @@ class VideoToMp3Tab(QWidget):
 
         status_row = QHBoxLayout()
         status_row.setSpacing(10)
-        self.status_label = QLabel("Добавьте один или несколько видеофайлов для конвертации.")
+        self.status_label = QLabel("Добавьте видеофайлы или выберите скачанные ролики из библиотеки выше.")
         self.status_label.setObjectName("BannerNormal")
         self.status_label.setWordWrap(True)
         status_row.addWidget(self.status_label, stretch=1)
@@ -258,7 +321,7 @@ class VideoToMp3Tab(QWidget):
         prog_layout.addWidget(self.progress_bar)
         root.addWidget(prog_card)
 
-        # 5. Action buttons row
+        # 6. Action buttons row
         actions = QHBoxLayout()
         actions.setSpacing(8)
 
@@ -289,9 +352,99 @@ class VideoToMp3Tab(QWidget):
         actions.addWidget(self.open_folder_btn)
         root.addLayout(actions)
 
-        # 6. Expandable technical log
+        # 7. Expandable technical log
         self.tech_log = TechnicalLogSection()
         root.addWidget(self.tech_log)
+        root.addStretch(1)
+
+    # ---------- Cross-Tool Library Suggestions ----------
+    def refresh_library_suggestions(self) -> None:
+        if self.media_library is None:
+            self._library_videos = []
+        else:
+            self._library_videos = self.media_library.list_videos_for_mp3(limit=16)
+
+        n = len(self._library_videos)
+        self.lib_section._title = f"Видео из YouTube / библиотеки WhiteKit ({n})"
+        self.lib_section.set_expanded(self.lib_section.is_expanded())
+
+        if n > 0 and not self._auto_expanded_lib:
+            self._auto_expanded_lib = True
+            self.lib_section.set_expanded(True)
+
+        self._render_library_suggestions()
+
+    def _render_library_suggestions(self) -> None:
+        while self.lib_list_layout.count():
+            child = self.lib_list_layout.takeAt(0)
+            w = child.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+
+        queued = {str(Path(p).resolve()).lower() for p in self._files}
+        busy = self.is_busy()
+        self.lib_add_all_btn.setEnabled(bool(self._library_videos) and not busy)
+
+        if not self._library_videos:
+            empty = QLabel(
+                "В папке YouTube пока нет видеофайлов. Скачайте ролик в разделе «YouTube» — "
+                "он сразу появится здесь для быстрого извлечения MP3."
+            )
+            empty.setObjectName("MutedLabel")
+            empty.setWordWrap(True)
+            empty.setContentsMargins(6, 6, 6, 6)
+            self.lib_list_layout.addWidget(empty)
+            self.lib_scroll.setFixedHeight(44)
+            return
+
+        for item in self._library_videos:
+            row_card = QFrame()
+            row_card.setObjectName("Card")
+            rl = QHBoxLayout(row_card)
+            rl.setContentsMargins(10, 6, 10, 6)
+            rl.setSpacing(8)
+
+            ic = QLabel("▶")
+            ic.setObjectName("MutedLabel")
+            rl.addWidget(ic)
+
+            name_lbl = QLabel(item.name)
+            name_lbl.setObjectName("SectionTitle")
+            name_lbl.setToolTip(str(item.path))
+            rl.addWidget(name_lbl, stretch=1)
+
+            cat_tag = QLabel(item.category_label)
+            cat_tag.setObjectName("TagNeutral")
+            rl.addWidget(cat_tag)
+
+            sz_lbl = QLabel(format_file_size(item.size_bytes))
+            sz_lbl.setObjectName("MutedLabel")
+            rl.addWidget(sz_lbl)
+
+            try:
+                norm_key = str(item.path.resolve()).lower()
+            except OSError:
+                norm_key = str(item.path).lower()
+            in_queue = norm_key in queued
+
+            add_btn = QPushButton("✓ В очереди" if in_queue else "+ В очередь")
+            add_btn.setObjectName("SmallButton" if in_queue else "SoftSmallButton")
+            add_btn.setEnabled(not in_queue and not busy)
+            add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            add_btn.clicked.connect(lambda _c=False, p=str(item.path): self._add_files([p]))
+            rl.addWidget(add_btn)
+
+            self.lib_list_layout.addWidget(row_card)
+
+        visible_rows = min(3, len(self._library_videos))
+        self.lib_scroll.setFixedHeight(visible_rows * 46 + 8)
+
+    def _add_all_library_videos(self) -> None:
+        if self.is_busy() or not self._library_videos:
+            return
+        self._add_files([str(item.path) for item in self._library_videos])
 
     def sync_from_settings(self) -> None:
         self._loading = True
@@ -302,12 +455,18 @@ class VideoToMp3Tab(QWidget):
         finally:
             self._loading = False
 
-        if self.settings.mp3_use_source_dir:
+        mode = self.settings.mp3_output_mode
+        if mode == "source":
             self.folder_pill.setText("📁  Папка исходного файла")
             self.folder_pill.setToolTip("Готовый MP3 сохраняется рядом с каждым исходным видео")
+        elif mode == "workspace":
+            target = self.settings.get_mp3_dir()
+            self.folder_pill.setText(f"📁  Общая (\\{WORKSPACE_SUBDIRS['mp3']})")
+            self.folder_pill.setToolTip(target)
         else:
-            self.folder_pill.setText(f"📁  {_short_path(self.settings.mp3_custom_dir)}")
-            self.folder_pill.setToolTip(self.settings.mp3_custom_dir)
+            target = self.settings.get_mp3_dir()
+            self.folder_pill.setText(f"📁  {_short_path(target)}")
+            self.folder_pill.setToolTip(target)
         self._update_controls_state()
 
     def _on_bitrate_changed(self) -> None:
@@ -356,10 +515,11 @@ class VideoToMp3Tab(QWidget):
         if self.is_busy():
             return
         ext_list = " ".join(f"*{ext}" for ext in sorted(VIDEO_EXTENSIONS))
+        start_dir = self.settings.get_youtube_dir() if safe_is_dir(self.settings.get_youtube_dir()) else ""
         files, _ = QFileDialog.getOpenFileNames(
             self,
             "Выберите видеофайлы",
-            "",
+            start_dir,
             f"Видеофайлы ({ext_list});;Все файлы (*.*)",
         )
         if files:
@@ -403,6 +563,7 @@ class VideoToMp3Tab(QWidget):
                 f"Готово к конвертации файлов: {len(self._files)}. Нажмите «Конвертировать в MP3».",
                 "normal",
             )
+            self._render_library_suggestions()
         self._update_controls_state()
         return added
 
@@ -455,6 +616,7 @@ class VideoToMp3Tab(QWidget):
             self.file_table.removeRow(idx)
             self.count_label.setText(f"Очередь файлов ({len(self._files)})")
             self.queue_count_changed.emit(len(self._files))
+            self._render_library_suggestions()
             self._update_controls_state()
 
     def _clear_files(self) -> None:
@@ -467,18 +629,24 @@ class VideoToMp3Tab(QWidget):
         self.queue_count_changed.emit(0)
         self.progress_bar.setValue(0)
         self.percent_label.setText("0%")
-        self._set_banner("Добавьте один или несколько видеофайлов для конвертации.", "normal")
+        self._set_banner("Добавьте видеофайлы или выберите скачанные ролики из библиотеки выше.", "normal")
+        self._render_library_suggestions()
         self._update_controls_state()
 
     def _start_conversion(self) -> None:
         if self.is_busy() or not self._files:
             return
 
-        use_source = self.settings.mp3_use_source_dir
-        custom_dir = self.settings.mp3_custom_dir.strip()
-        if not use_source and not custom_dir:
-            self._set_banner("Укажите папку сохранения в разделе «Настройки».", "warning")
-            return
+        use_source = self.settings.mp3_output_mode == "source"
+        target_dir = "" if use_source else self.settings.get_mp3_dir()
+        if not use_source:
+            if not target_dir:
+                self._set_banner("Укажите папку сохранения в разделе «Настройки».", "warning")
+                return
+            try:
+                Path(target_dir).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
 
         for row in range(self.file_table.rowCount()):
             if row < len(self._row_states):
@@ -502,7 +670,7 @@ class VideoToMp3Tab(QWidget):
             files=self._files,
             bitrate=bitrate,
             use_source_dir=use_source,
-            custom_dir=custom_dir,
+            custom_dir=target_dir,
             parent=self,
         )
         self._worker.file_started.connect(self._on_file_started)
@@ -543,6 +711,8 @@ class VideoToMp3Tab(QWidget):
             item.setText("Готово ✓")
             item.setForeground(self._status_color("done"))
             item.setToolTip(f"Сохранено: {output_path}")
+            if output_path:
+                self.media_created.emit("mp3", output_path)
         elif state == "cancelled":
             item.setText("Отменено")
             item.setForeground(self._status_color("cancelled"))
@@ -592,7 +762,11 @@ class VideoToMp3Tab(QWidget):
                 title,
                 "Видео → MP3",
                 f"{self.settings.mp3_bitrate} кбит/с",
-                (lambda fp=last_file, fd=last_dir: open_in_explorer(fp, select_file=True) if safe_is_file(fp) else open_in_explorer(fd)),
+                (
+                    lambda fp=last_file, fd=last_dir: open_in_explorer(fp, select_file=True)
+                    if safe_is_file(fp)
+                    else open_in_explorer(fd)
+                ),
             )
         elif ok_count > 0 and err_count > 0:
             self._set_banner(
@@ -608,6 +782,7 @@ class VideoToMp3Tab(QWidget):
 
     def _on_worker_thread_done(self) -> None:
         self._worker = None
+        self._render_library_suggestions()
         self._update_controls_state()
 
     def cancel_work(self) -> None:
@@ -635,9 +810,15 @@ class VideoToMp3Tab(QWidget):
         if safe_is_dir(self._last_result_dir):
             open_in_explorer(self._last_result_dir)
             return
-        if not self.settings.mp3_use_source_dir and safe_is_dir(self.settings.mp3_custom_dir):
-            open_in_explorer(self.settings.mp3_custom_dir)
-            return
+        if self.settings.mp3_output_mode != "source":
+            target = Path(self.settings.get_mp3_dir())
+            try:
+                target.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            if safe_is_dir(target):
+                open_in_explorer(target)
+                return
         if self._files:
             parent_dir = Path(self._files[0]).parent
             if safe_is_dir(parent_dir):
@@ -650,6 +831,7 @@ class VideoToMp3Tab(QWidget):
         self.drop_zone.browse_btn.setEnabled(not busy)
         self.clear_list_btn.setEnabled(not busy and has_files)
         self.bitrate_combo.setEnabled(not busy)
+        self.lib_add_all_btn.setEnabled(bool(self._library_videos) and not busy)
 
         for row in range(self.file_table.rowCount()):
             w = self.file_table.cellWidget(row, 2)
@@ -664,7 +846,7 @@ class VideoToMp3Tab(QWidget):
 
         can_open = bool(
             safe_is_dir(self._last_result_dir)
-            or (not self.settings.mp3_use_source_dir and safe_is_dir(self.settings.mp3_custom_dir))
+            or self.settings.mp3_output_mode != "source"
             or (has_files and safe_is_dir(Path(self._files[0]).parent))
         )
         self.open_folder_btn.setEnabled(can_open)

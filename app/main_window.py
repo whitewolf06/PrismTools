@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QMouseEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -32,6 +32,7 @@ from .config import (
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
+from .media_library import MediaLibraryService
 from .styles import (
     WhiteKitBrandMark,
     apply_windows_titlebar_theme,
@@ -47,6 +48,7 @@ from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
 from .tab_youtube import YouTubeTab
 from .tray_popover import TrayPopoverWidget
+from .workspace_dialog import WorkspaceSetupDialog
 
 
 class _ClickableStatusPill(QFrame):
@@ -103,16 +105,18 @@ PAGE_TITLES: dict[str, str] = {
 class MainWindow(QMainWindow):
     """Main WhiteKit desktop window with left sidebar, dark-first theming, global hotkeys, and mini tray."""
 
-    def __init__(self, enable_tray: bool = True) -> None:
+    def __init__(self, enable_tray: bool = True, prompt_workspace: bool = True) -> None:
         super().__init__()
         self.settings = load_settings()
         self._titlebar_synced = False
+        self._prompt_workspace = prompt_workspace
+        self._workspace_prompted = False
         self._force_quit = False
         self._tray_hint_shown = False
         self._tray: Optional[QSystemTrayIcon] = None
         self._current_page: str = "overview"
 
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setMinimumSize(880, 620)
         self.resize(1040, 740)
 
@@ -121,12 +125,15 @@ class MainWindow(QMainWindow):
         if not self._app_icon.isNull():
             self.setWindowIcon(self._app_icon)
 
+        # Shared cross-tool media library service
+        self.media_library = MediaLibraryService(self.settings, self)
+
         # Build pages
-        self.overview_page = OverviewPage(self.settings, self)
+        self.overview_page = OverviewPage(self.settings, self.media_library, self)
         self.screenshot_tab = ScreenshotTab(self.settings, self)
         self.youtube_tab = YouTubeTab(self.settings, self)
-        self.mp3_tab = VideoToMp3Tab(self.settings, self)
-        self.trim_tab = AudioTrimTab(self.settings, self)
+        self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self)
+        self.trim_tab = AudioTrimTab(self.settings, self.media_library, self)
         self.settings_page = SettingsPage(self.settings, self)
 
         self._pages: dict[str, QWidget] = {
@@ -339,11 +346,19 @@ class MainWindow(QMainWindow):
         self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
         self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
 
+        # Cross-tool MediaLibrary sync (YouTube -> MP3 -> Trimmer -> Overview)
+        self.screenshot_tab.media_created.connect(self.media_library.register_file)
+        self.youtube_tab.media_created.connect(self.media_library.register_file)
+        self.mp3_tab.media_created.connect(self.media_library.register_file)
+        self.trim_tab.media_created.connect(self.media_library.register_file)
+        self.media_library.library_changed.connect(self._on_media_library_changed)
+
         # Settings live propagation
         self.settings_page.theme_changed.connect(self.set_theme)
         self.settings_page.hotkeys_changed.connect(self._sync_global_hotkeys)
         self.settings_page.settings_updated.connect(self._on_settings_updated)
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
+        self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
         self.settings_page.yt_dlp_version_changed.connect(self.overview_page.set_yt_dlp_version)
 
     def _connect_tray_popover(self) -> None:
@@ -376,6 +391,10 @@ class MainWindow(QMainWindow):
             self.settings_page.sync_from_settings()
         elif page_key == "overview":
             self.overview_page.refresh_from_settings()
+        elif page_key == "mp3":
+            self.mp3_tab.refresh_library_suggestions()
+        elif page_key == "trim":
+            self.trim_tab.refresh_library_suggestions()
 
     def _open_settings_section(self, section_key: str) -> None:
         self.navigate_to("settings")
@@ -396,6 +415,11 @@ class MainWindow(QMainWindow):
         base = self._nav_base_labels["mp3"]
         self._nav_buttons["mp3"].setText(f"{base}  ({count})" if count > 0 else base)
 
+    def _on_media_library_changed(self) -> None:
+        self.mp3_tab.refresh_library_suggestions()
+        self.trim_tab.refresh_library_suggestions()
+        self.overview_page.refresh_from_settings()
+
     def _on_settings_updated(self) -> None:
         self.screenshot_tab.sync_from_settings()
         self.youtube_tab.sync_from_settings()
@@ -403,6 +427,27 @@ class MainWindow(QMainWindow):
         self.trim_tab.sync_from_settings()
         self.overview_page.refresh_from_settings()
         self._refresh_tray_popover()
+
+    def _show_workspace_setup_dialog(self) -> None:
+        has_existing = any(
+            [
+                self.settings.shot_use_custom_dir,
+                self.settings.yt_use_custom_dir,
+                self.settings.mp3_output_mode == "custom",
+                self.settings.trim_output_mode == "custom",
+            ]
+        )
+        dlg = WorkspaceSetupDialog(
+            self.settings,
+            has_existing_overrides=has_existing,
+            parent=self,
+        )
+        dlg.exec()
+        save_settings(self.settings)
+        self.settings_page.sync_from_settings()
+        self._on_settings_updated()
+        self.screenshot_tab.reload_library()
+        self.media_library.notify_changed()
 
     # ---------- System Tray & Mini Popover ----------
     def _setup_tray(self) -> None:
@@ -521,6 +566,13 @@ class MainWindow(QMainWindow):
             apply_windows_titlebar_theme(
                 self, get_theme(self.settings.ui_theme, self.settings.ui_accent)["is_dark"]
             )
+        if (
+            self._prompt_workspace
+            and not self._workspace_prompted
+            and not self.settings.workspace_configured
+        ):
+            self._workspace_prompted = True
+            QTimer.singleShot(140, self._show_workspace_setup_dialog)
 
     def _toggle_dark_light(self) -> None:
         next_theme = "light" if self.settings.ui_theme == "dark" else "dark"

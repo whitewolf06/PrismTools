@@ -19,8 +19,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import AppSettings
+from .config import WORKSPACE_SUBDIRS, AppSettings
 from .hotkeys import get_hotkey_label
+from .media_library import MediaLibraryService
 from .styles import SilkHeroBanner, get_theme, make_card, make_divider
 
 
@@ -179,9 +180,15 @@ class OverviewPage(QWidget):
     navigate_requested = Signal(str)  # "shots" | "yt" | "mp3" | "trim" | "settings"
     capture_requested = Signal(str)  # "area" | "full"
 
-    def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        settings: AppSettings,
+        media_library: Optional[MediaLibraryService] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self.settings = settings
+        self.media_library = media_library
         self._entries: list[ActivityEntry] = []
         self._shots_count: int = 0
         self._yt_dlp_version: str = ""
@@ -383,26 +390,53 @@ class OverviewPage(QWidget):
         else:
             self.hero_hk_pill.setVisible(False)
 
+        counts = (
+            self.media_library.get_counts()
+            if self.media_library is not None
+            else {"shots": self._shots_count, "yt": 0, "mp3": 0, "trim": 0}
+        )
+        shots_n = max(self._shots_count, counts.get("shots", 0))
         self.card_shots.set_badges(
             area_hk or "Горячие клавиши откл.",
-            f"В библиотеке: {self._shots_count}  ·  {self.settings.shot_format.upper()}",
+            f"В библиотеке: {shots_n}  ·  {self.settings.shot_format.upper()}",
             ok_style=True,
         )
 
         yt_badge = f"yt-dlp {self._yt_dlp_version}" if self._yt_dlp_version else "yt-dlp готов"
-        yt_extra: list[str] = []
+        yt_parts: list[str] = [f"Файлов: {counts.get('yt', 0)}"]
         if self.settings.yt_proxy:
-            yt_extra.append("Прокси вкл.")
+            yt_parts.append("Прокси")
         if self.settings.yt_cookies_browser != "none":
-            yt_extra.append(f"Cookies: {self.settings.yt_cookies_browser}")
-        yt_meta = " · ".join(yt_extra) if yt_extra else "Прямое подключение"
-        self.card_yt.set_badges(yt_badge, yt_meta, ok_style=bool(yt_extra))
+            yt_parts.append(f"Cookies: {self.settings.yt_cookies_browser}")
+        self.card_yt.set_badges(
+            yt_badge,
+            " · ".join(yt_parts),
+            ok_style=bool(counts.get("yt", 0) or self.settings.yt_proxy or self.settings.yt_cookies_browser != "none"),
+        )
 
-        mp3_rule = "Папка исходника" if self.settings.mp3_use_source_dir else "Своя папка"
-        self.card_mp3.set_badges(f"{self.settings.mp3_bitrate} кбит/с", mp3_rule, ok_style=False)
+        mp3_rule = (
+            f"\\{WORKSPACE_SUBDIRS['mp3']}"
+            if self.settings.mp3_output_mode == "workspace"
+            else ("Исходник" if self.settings.mp3_output_mode == "source" else "Своя папка")
+        )
+        mp3_n = counts.get("mp3", 0)
+        self.card_mp3.set_badges(
+            f"{self.settings.mp3_bitrate} кбит/с",
+            f"MP3: {mp3_n} · {mp3_rule}" if mp3_n else mp3_rule,
+            ok_style=bool(mp3_n),
+        )
 
-        trim_rule = "Папка исходника" if self.settings.trim_use_source_dir else "Своя папка"
-        self.card_trim.set_badges("Волна + плеер", trim_rule, ok_style=False)
+        trim_rule = (
+            f"\\{WORKSPACE_SUBDIRS['trim']}"
+            if self.settings.trim_output_mode == "workspace"
+            else ("Исходник" if self.settings.trim_output_mode == "source" else "Своя папка")
+        )
+        trim_n = counts.get("trim", 0)
+        self.card_trim.set_badges(
+            "Волна + плеер",
+            f"Нарезок: {trim_n} · {trim_rule}" if trim_n else trim_rule,
+            ok_style=bool(trim_n),
+        )
 
     def add_activity(
         self,

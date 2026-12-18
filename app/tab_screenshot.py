@@ -116,6 +116,7 @@ class ScreenshotTab(QWidget):
     hide_main_window_requested = Signal()
     restore_main_window_requested = Signal()
     library_changed = Signal(int)  # total items count
+    media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)  # icon, title, tool, meta, callback
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
@@ -272,8 +273,9 @@ class ScreenshotTab(QWidget):
         else:
             self.hk_pill.setVisible(False)
 
-        self.folder_pill.setText(f"📁  {_short_path(self.settings.shot_output_dir, max_len=34)}")
-        self.folder_pill.setToolTip(self.settings.shot_output_dir)
+        shots_dir = self.settings.get_shots_dir()
+        self.folder_pill.setText(f"📁  {_short_path(shots_dir, max_len=34)}")
+        self.folder_pill.setToolTip(shots_dir)
 
         mode_str = "Автосохранение" if self.settings.shot_auto_save else "По кнопке"
         after_str = "Редактор" if self.settings.shot_after_capture == "editor" else "Уведомление"
@@ -281,7 +283,7 @@ class ScreenshotTab(QWidget):
         self.rule_pill.setText(f"{self.settings.shot_format.upper()} · {mode_str} · {after_str}{delay_str}")
 
     def open_screenshots_folder(self) -> None:
-        folder = Path(self.settings.shot_output_dir)
+        folder = Path(self.settings.get_shots_dir())
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except Exception:
@@ -366,11 +368,12 @@ class ScreenshotTab(QWidget):
             try:
                 saved = save_pixmap_to_folder(
                     pixmap,
-                    self.settings.shot_output_dir,
+                    self.settings.get_shots_dir(),
                     ext=self.settings.shot_format,
                     naming=self.settings.shot_naming,
                 )
                 saved_path = str(saved)
+                self.media_created.emit("shots", saved_path)
             except Exception as exc:
                 self._set_banner(f"Скопировано в буфер, но не удалось сохранить файл: {exc}", "warning")
 
@@ -421,7 +424,7 @@ class ScreenshotTab(QWidget):
 
         toast = ScreenshotToast(
             pixmap=rec.pixmap,
-            output_dir=self.settings.shot_output_dir,
+            output_dir=self.settings.get_shots_dir(),
             theme_name=self.settings.ui_theme,
             accent_name=self.settings.ui_accent,
             file_format=self.settings.shot_format,
@@ -441,7 +444,7 @@ class ScreenshotTab(QWidget):
     def open_editor_for_record(self, rec: ScreenshotRecord) -> ScreenshotEditorWindow:
         editor = ScreenshotEditorWindow(
             pixmap=rec.pixmap,
-            output_dir=self.settings.shot_output_dir,
+            output_dir=self.settings.get_shots_dir(),
             theme_name=self.settings.ui_theme,
             accent_name=self.settings.ui_accent,
             file_format=self.settings.shot_format,
@@ -471,7 +474,7 @@ class ScreenshotTab(QWidget):
 
         editor = ScreenshotEditorWindow(
             pixmap=pm,
-            output_dir=self.settings.shot_output_dir,
+            output_dir=self.settings.get_shots_dir(),
             theme_name=self.settings.ui_theme,
             accent_name=self.settings.ui_accent,
             file_format=self.settings.shot_format,
@@ -513,6 +516,7 @@ class ScreenshotTab(QWidget):
         rec.pixmap = pixmap
         if saved_path:
             rec.saved_path = saved_path
+            self.media_created.emit("shots", saved_path)
             self._scan_disk_folder()
         self._render_library()
 
@@ -524,12 +528,13 @@ class ScreenshotTab(QWidget):
         try:
             saved = save_pixmap_to_folder(
                 rec.pixmap,
-                self.settings.shot_output_dir,
+                self.settings.get_shots_dir(),
                 ext=self.settings.shot_format,
                 naming=self.settings.shot_naming,
             )
             rec.saved_path = str(saved)
             self._set_banner(f"Сохранено: {saved.name}", "success")
+            self.media_created.emit("shots", rec.saved_path)
             self._scan_disk_folder()
             self._render_library()
         except Exception as exc:
@@ -589,7 +594,7 @@ class ScreenshotTab(QWidget):
 
     def _scan_disk_folder(self) -> None:
         self._disk_items.clear()
-        folder_str = self.settings.shot_output_dir
+        folder_str = self.settings.get_shots_dir()
         if not safe_is_dir(folder_str):
             return
         folder = Path(folder_str)

@@ -51,6 +51,7 @@ class YouTubeTab(QWidget):
 
     send_to_trim_requested = Signal(str)
     open_settings_requested = Signal(str)  # "yt"
+    media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)
 
     def __init__(self, settings: AppSettings, parent: QWidget | None = None) -> None:
@@ -288,8 +289,9 @@ class YouTubeTab(QWidget):
         self._update_controls_state()
 
     def _refresh_settings_pills(self) -> None:
-        self.folder_pill.setText(f"📁  {_short_path(self.settings.yt_output_dir)}")
-        self.folder_pill.setToolTip(self.settings.yt_output_dir)
+        yt_dir = self.settings.get_youtube_dir()
+        self.folder_pill.setText(f"📁  {_short_path(yt_dir)}")
+        self.folder_pill.setToolTip(yt_dir)
 
         if self.settings.yt_proxy:
             self.proxy_pill.setText("Прокси: вкл.")
@@ -375,10 +377,14 @@ class YouTubeTab(QWidget):
             )
             return
 
-        out_dir = self.settings.yt_output_dir.strip()
+        out_dir = self.settings.get_youtube_dir()
         if not out_dir:
             self._set_banner("Укажите папку сохранения YouTube в разделе «Настройки».", "warning")
             return
+        try:
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
 
         self._save_current_settings()
         self._last_downloaded_file = ""
@@ -454,6 +460,8 @@ class YouTubeTab(QWidget):
             self.stage_label.setText("Статус: готово")
             self.detail_label.setText("")
             self._set_banner(message, "success")
+            if file_path:
+                self.media_created.emit("yt", file_path)
             label = Path(file_path).name if file_path else (self._last_title or "Видео с YouTube")
             mode_tag = "MP3" if self.settings.yt_mode == "audio" else "MP4"
             self.activity_logged.emit(
@@ -496,7 +504,11 @@ class YouTubeTab(QWidget):
         if safe_is_file(self._last_downloaded_file):
             open_in_explorer(self._last_downloaded_file, select_file=True)
             return
-        folder = self.settings.yt_output_dir.strip()
+        folder = self.settings.get_youtube_dir()
+        try:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
         if safe_is_dir(folder):
             open_in_explorer(folder)
 
@@ -516,5 +528,5 @@ class YouTubeTab(QWidget):
         can_trim = bool(safe_is_file(self._last_downloaded_file) and not busy)
         self.trim_result_btn.setEnabled(can_trim)
 
-        folder = self.settings.yt_output_dir.strip()
-        self.open_folder_btn.setEnabled(safe_is_dir(folder))
+        folder = self.settings.get_youtube_dir()
+        self.open_folder_btn.setEnabled(bool(folder))
