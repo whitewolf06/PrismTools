@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="ru" data-wl-theme="legato" data-density="normal" data-nav="sidebar" data-frame="desktop">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhiteTool — Прототип редизайна в стиле Legato UI</title>
+  <style>
+    /* ==========================================================================
+       1. Legato Sans (Gavia Sans) — настоящие локальные TTF из assets/fonts/
+       ========================================================================== */
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-SemiBold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Legato Sans";
+      src: url("../assets/fonts/Gavia-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* ==========================================================================
+       2. Exact Legato UI Design Tokens (all 4 active themes from whiteui)
+       ========================================================================== */
+    :root {
+      --wl-font: "Legato Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --wl-mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+      --wl-radius-sm: 6px;
+      --wl-radius: 8px;
+      --wl-radius-lg: 10px;
+      --wl-radius-xl: 12px;
+      --wl-radius-full: 999px;
+      --wl-dur-1: 0.1s;
+      --wl-dur-2: 0.14s;
+      --wl-dur-3: 0.18s;
+      --wl-dur-4: 0.24s;
+      --wl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Spacing & sizing scale (modified by data-density="compact") */
+      --ctrl-h: 38px;
+      --ctrl-h-sm: 30px;
+      --card-pad: 16px;
+      --page-pad: 22px;
+      --gap-md: 12px;
+      --gap-lg: 16px;
+      --nav-h: 38px;
+      --font-size-base: 13.5px;
+    }
+
+    [data-density="compact"] {
+      --ctrl-h: 32px;
+      --ctrl-h-sm: 26px;
+      --card-pad: 12px;
+      --page-pad: 16px;
+      --gap-md: 8px;
+      --gap-lg: 12px;
+      --nav-h: 33px;
+      --font-size-base: 13px;
+    }
+
+    /* Theme 1: Legato (Light) */
+    [data-wl-theme="legato"] {
+      color-scheme: light;
+      --wl-canvas: #eef0f4;
+      --wl-bg: #ffffff;
+      --wl-bg-page: #f7f7f9;
+      --wl-bg-raised: #ffffff;
+      --wl-bg-soft: #f0efff;
+      --wl-bg-hover: #d4d3ed;
+      --wl-border: #dce0e4;
+      --wl-border-2: #79838d;
+      --wl-text: #201e33;
+      --wl-text-2: #4e5765;
+      --wl-text-3: #68717e;
+      --wl-accent: #343289;
+      --wl-accent-hover: #2b2970;
+      --wl-accent-active: #211f61;
+      --wl-accent-soft: #f0efff;
+      --wl-accent-soft-hover: #d8d6f0;
+      --wl-accent-border: #b0afd7;
+      --wl-on-accent: #ffffff;
+      --wl-accent-warm: #941747;
+      --wl-success: #2e9e68;
+      --wl-success-soft: #eaf6f0;
+      --wl-success-border: #cdeadb;
+      --wl-ok-text: #216044;
+      --wl-warn: #99500d;
+      --wl-warn-soft: #fff2df;
+      --wl-warn-border: #e3b279;
+      --wl-warn-text: #884506;
+      --wl-danger: #b32149;
+      --wl-danger-soft: #fcecf2;
+      --wl-danger-border: #dca3b6;
+      --wl-err-text: #9e1d46;
+      --wl-mask: rgba(20, 18, 34, 0.34);
+      --wl-shadow-card: 0 1px 2px rgba(20, 22, 28, 0.04);
+      --wl-shadow-pop: 0 8px 28px rgba(20, 22, 28, 0.12), 0 2px 8px rgba(20, 22, 28, 0.06);
+      --wl-shadow-win: 0 24px 64px rgba(20, 18, 42, 0.16), 0 4px 16px rgba(20, 18, 42, 0.08);
+      --wl-wave-active: #343289;
+      --wl-wave-muted: #c2c6d0;
+      --wl-wave-sel: rgba(52, 50, 137, 0.11);
+      --wl-wave-dim: rgba(32, 30, 51, 0.06);
+      --wl-wave-playhead: #201e33;
+      --wl-log-bg: #181726;
+      --wl-log-text: #ebe9ef;
+    }
+
+    /* Theme 2: Legato Dark */
+    [data-wl-theme="legato-dark"] {
+      color-scheme: dark;
+      --wl-canvas: #0b0b10;
+      --wl-bg: #14141c;
+      --wl-bg-page: #14141c;
+      --wl-bg-raised: #1c1c26;
+      --wl-bg-soft: #22222e;
+      --wl-bg-hover: #2b2b38;
+      --wl-border: #3e3d4c;
+      --wl-border-2: #7c798d;
+      --wl-text: #ebe9ef;
+      --wl-text-2: #bfbdca;
+      --wl-text-3: #a5a2b3;
+      --wl-accent: #b9b4ff;
+      --wl-accent-hover: #cfcaff;
+      --wl-accent-active: #a29ce9;
+      --wl-accent-soft: #26243e;
+      --wl-accent-soft-hover: #312d4c;
+      --wl-accent-border: #736d9d;
+      --wl-on-accent: #211e40;
+      --wl-accent-warm: #f09bb7;
+      --wl-success: #8bd3af;
+      --wl-success-soft: #1a2b25;
+      --wl-success-border: #4b7963;
+      --wl-ok-text: #a2e4be;
+      --wl-warn: #f39b50;
+      --wl-warn-soft: #35261d;
+      --wl-warn-border: #996940;
+      --wl-warn-text: #ffc283;
+      --wl-danger: #f7819e;
+      --wl-danger-soft: #341d2b;
+      --wl-danger-border: #97556c;
+      --wl-err-text: #ff9fbb;
+      --wl-mask: rgba(6, 6, 12, 0.68);
+      --wl-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --wl-shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.35);
+      --wl-shadow-win: 0 28px 72px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(185, 180, 255, 0.08);
+      --wl-wave-active: #b9b4ff;
+      --wl-wave-muted: #4b4a5e;
+      --wl-wave-sel: rgba(185, 180, 255, 0.14);
+      --wl-wave-dim: rgba(8, 8, 14, 0.42);
+      --wl-wave-playhead: #ebe9ef;
+      --wl-log-bg: #0e0e14;
+      --wl-log-text: #ebe9ef;
+    }
+
+    /* Theme 3: Classic (white) */
+    [data-wl-theme="white"] {
+      color-scheme: light;
+      --wl-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --wl-canvas: #eceef2;
+      --wl-bg: #ffffff;
+      --wl-bg-page: #f7f7f8;
+      --wl-bg-raised: #ffffff;
+      --wl-bg-soft: #f1f1f3;
+      --wl-bg-hover: #e7e7ea;
+      --wl-border: #e7e7ea;
+      --wl-border-2: #b9bdc6;
+      --wl-text: #22252b;
+      --wl-text-2: #5d626c;
+      --wl-text-3: #838a96;
+      --wl-accent: #2563eb;
+      --wl-accent-hover: #1d4fd0;
+      --wl-accent-active: #1e3f8f;
+      --wl-accent-soft: #eef3fd;
+      --wl-accent-soft-hover: #e2ebfb;
+      --wl-accent-border: #c2d6f7;
+      --wl-on-accent: #ffffff;
+      --wl-accent-warm: #d2494f;
+      --wl-success: #2e9e68;
+      --wl-success-soft: #eaf6f0;
+      --wl-success-border: #cdeadb;
+      --wl-ok-text: #1c6b47;
+      --wl-warn: #bf8615;
+      --wl-warn-soft: #fbf4e2;
+      --wl-warn-border: #f0dfae;
+      --wl-warn-text: #7d5a0e;
+      --wl-danger: #d2494f;
+      --wl-danger-soft: #fdeeee;
+      --wl-danger-border: #f5d2d3;
+      --wl-err-text: #8f2f34;
+      --wl-mask: rgba(24, 26, 32, 0.28);
+      --wl-shadow-card: 0 1px 2px rgba(20, 22, 28, 0.04);
+      --wl-shadow-pop: 0 8px 28px rgba(20, 22, 28, 0.12);
+      --wl-shadow-win: 0 24px 64px rgba(20, 22, 28, 0.14);
+      --wl-wave-active: #2563eb;
+      --wl-wave-muted: #b9bdc6;
+      --wl-wave-sel: rgba(37, 99, 235, 0.12);
+      --wl-wave-dim: rgba(20, 22, 28, 0.06);
+      --wl-wave-playhead: #22252b;
+      --wl-log-bg: #17181c;
+      --wl-log-text: #e8eaee;
+    }
+
+    /* Theme 4: Classic Dark (graphite) */
+    [data-wl-theme="graphite"] {
+      color-scheme: dark;
+      --wl-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --wl-canvas: #0e0f12;
+      --wl-bg: #17181c;
+      --wl-bg-page: #17181c;
+      --wl-bg-raised: #1e2025;
+      --wl-bg-soft: #26292f;
+      --wl-bg-hover: #2e3138;
+      --wl-border: #2e3138;
+      --wl-border-2: #4c515c;
+      --wl-text: #e8eaee;
+      --wl-text-2: #a8adb8;
+      --wl-text-3: #6f7580;
+      --wl-accent: #5b8def;
+      --wl-accent-hover: #729df2;
+      --wl-accent-active: #4778db;
+      --wl-accent-soft: #202c46;
+      --wl-accent-soft-hover: #263757;
+      --wl-accent-border: #2c3d63;
+      --wl-on-accent: #ffffff;
+      --wl-accent-warm: #e5696e;
+      --wl-success: #4cc38a;
+      --wl-success-soft: #17291f;
+      --wl-success-border: #234634;
+      --wl-ok-text: #7fd6a4;
+      --wl-warn: #e0a93e;
+      --wl-warn-soft: #2b2413;
+      --wl-warn-border: #4a3d1c;
+      --wl-warn-text: #f2c14e;
+      --wl-danger: #e5696e;
+      --wl-danger-soft: #311d1f;
+      --wl-danger-border: #4e2a2d;
+      --wl-err-text: #f08a8f;
+      --wl-mask: rgba(8, 9, 12, 0.62);
+      --wl-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --wl-shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.48);
+      --wl-shadow-win: 0 28px 72px rgba(0, 0, 0, 0.6);
+      --wl-wave-active: #5b8def;
+      --wl-wave-muted: #43474f;
+      --wl-wave-sel: rgba(91, 141, 239, 0.16);
+      --wl-wave-dim: rgba(8, 9, 12, 0.45);
+      --wl-wave-playhead: #e8eaee;
+      --wl-log-bg: #111215;
+      --wl-log-text: #e8eaee;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--wl-font);
+      font-size: var(--font-size-base);
+      color: var(--wl-text);
+      background: var(--wl-canvas);
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
+      transition: background var(--wl-dur-3) var(--wl-ease), color var(--wl-dur-3) var(--wl-ease);
+    }
+
+    button, input, select { font-family: inherit; }
+
+    /* ==========================================================================
+       3. Prototype Lab Strip (lets you compare themes, density, nav & sizes live)
+       ========================================================================== */
+    .lab-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 8px 18px;
+      background: var(--wl-bg-raised);
+      border-bottom: 1px solid var(--wl-border);
+      font-size: 12px;
+      color: var(--wl-text-2);
+    }
+    .lab-bar__title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 650;
+      color: var(--wl-text);
+      margin-right: 4px;
+    }
+    .lab-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--wl-accent);
+    }
+    .lab-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lab-group__lbl {
+      color: var(--wl-text-3);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .lab-bar__right {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       4. Desktop App Stage & Window Shell
+       ========================================================================== */
+    .stage {
+      min-height: calc(100vh - 46px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px 36px;
+      transition: padding var(--wl-dur-3) var(--wl-ease);
+    }
+    [data-frame="full"] .stage {
+      padding: 0;
+      min-height: calc(100vh - 46px);
+      align-items: stretch;
+    }
+
+    .app-window {
+      width: 1060px;
+      height: 710px;
+      max-width: 100%;
+      background: var(--wl-bg-page);
+      border: 1px solid var(--wl-border);
+      border-radius: 14px;
+      box-shadow: var(--wl-shadow-win);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition:
+        width var(--wl-dur-4) var(--wl-ease),
+        height var(--wl-dur-4) var(--wl-ease),
+        border-radius var(--wl-dur-3) var(--wl-ease),
+        background var(--wl-dur-3) var(--wl-ease);
+    }
+    [data-frame="compact"] .app-window {
+      width: 860px;
+      height: 640px;
+    }
+    [data-frame="full"] .app-window {
+      width: 100%;
+      height: calc(100vh - 46px);
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      box-shadow: none;
+    }
+
+    /* Subtle Windows-style title strip (for realism in desktop frame mode) */
+    .win-chrome {
+      height: 36px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 0 14px;
+      background: var(--wl-bg-raised);
+      border-bottom: 1px solid var(--wl-border);
+      user-select: none;
+    }
+    [data-frame="full"] .win-chrome { display: none; }
+    .win-chrome__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--wl-text-2);
+    }
+    .win-chrome__meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--wl-text-3);
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--wl-success);
+      box-shadow: 0 0 0 3px var(--wl-success-soft);
+    }
+    .win-chrome__btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .win-btn {
+      width: 28px;
+      height: 24px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--wl-text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background var(--wl-dur-1), color var(--wl-dur-1);
+    }
+    .win-btn:hover { background: var(--wl-bg-soft); color: var(--wl-text); }
+    .win-btn--close:hover { background: var(--wl-danger); color: #fff; }
+
+    /* ==========================================================================
+       5. App Shell: Sidebar (228px / 68px) OR Top Navigation Mode
+       ========================================================================== */
+    .app-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    [data-nav="topnav"] .app-body {
+      flex-direction: column;
+    }
+
+    /* Legato WlSidebar */
+    .wl-sidebar {
+      width: 228px;
+      flex: none;
+      background: var(--wl-bg-raised);
+      border-right: 1px solid var(--wl-border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      overflow: hidden;
+      transition: width var(--wl-dur-4) var(--wl-ease);
+    }
+    [data-nav="rail"] .wl-sidebar {
+      width: 68px;
+      padding: 12px 8px;
+    }
+    [data-nav="topnav"] .wl-sidebar {
+      display: none;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 6px 10px;
+      min-height: 40px;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      border-radius: 7.5px;
+      background: var(--wl-accent);
+      color: var(--wl-on-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--wl-dur-2);
+    }
+    .brand-text {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      opacity: 1;
+      transition: opacity var(--wl-dur-2);
+    }
+    .brand-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--wl-text);
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--wl-text-3);
+      white-space: nowrap;
+    }
+    [data-nav="rail"] .brand-text,
+    [data-nav="rail"] .nav-group-lbl,
+    [data-nav="rail"] .nav-lbl,
+    [data-nav="rail"] .nav-badge,
+    [data-nav="rail"] .cmd-trigger__text,
+    [data-nav="rail"] .cmd-trigger__kbd,
+    [data-nav="rail"] .rail-hide {
+      display: none;
+    }
+    [data-nav="rail"] .brand-row { justify-content: center; padding-left: 0; padding-right: 0; }
+    [data-nav="rail"] .wl-nav-item { justify-content: center; padding: 0; }
+    [data-nav="rail"] .cmd-trigger { justify-content: center; padding: 0; }
+
+    /* Command Palette Trigger inside sidebar */
+    .cmd-trigger {
+      height: 34px;
+      width: 100%;
+      margin-bottom: 8px;
+      padding: 0 10px;
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius);
+      background: var(--wl-bg-page);
+      color: var(--wl-text-3);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color var(--wl-dur-2), background var(--wl-dur-2), color var(--wl-dur-2);
+    }
+    .cmd-trigger:hover {
+      border-color: var(--wl-border-2);
+      color: var(--wl-text);
+      background: var(--wl-bg-soft);
+    }
+    .cmd-trigger__text { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 5px;
+      border: 1px solid var(--wl-border);
+      border-radius: 5px;
+      background: var(--wl-bg-soft);
+      color: var(--wl-text-2);
+      font-family: var(--wl-mono);
+      font-size: 10.5px;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .nav-group-lbl {
+      padding: 10px 10px 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--wl-text-3);
+      white-space: nowrap;
+    }
+
+    .wl-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .wl-nav-item {
+      height: var(--nav-h);
+      width: 100%;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--wl-radius);
+      background: transparent;
+      color: var(--wl-text-2);
+      font-size: var(--font-size-base);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background var(--wl-dur-2), color var(--wl-dur-2), transform var(--wl-dur-1);
+    }
+    .wl-nav-item:hover {
+      background: var(--wl-bg-soft);
+      color: var(--wl-text);
+    }
+    .wl-nav-item.is-active {
+      background: var(--wl-accent-soft);
+      color: var(--wl-accent);
+      font-weight: 600;
+    }
+    .wl-nav-item svg { width: 18px; height: 18px; flex: none; opacity: 0.85; }
+    .wl-nav-item.is-active svg { opacity: 1; }
+    .nav-lbl { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-badge {
+      padding: 1px 6px;
+      border-radius: var(--wl-radius-full);
+      background: var(--wl-bg-hover);
+      color: var(--wl-text-2);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .wl-nav-item.is-active .nav-badge {
+      background: var(--wl-bg);
+      color: var(--wl-accent);
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--wl-border);
+      margin: 8px 4px;
+      flex: none;
+    }
+
+    .sidebar-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: none;
+    }
+
+    /* Alternative Top Navigation Bar (shown when data-nav="topnav") */
+    .topnav {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--wl-bg-raised);
+      border-bottom: 1px solid var(--wl-border);
+      flex: none;
+    }
+    [data-nav="topnav"] .topnav { display: flex; }
+    .topnav__tools {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      background: var(--wl-bg-soft);
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius-lg);
+    }
+    .topnav__item {
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--wl-text-2);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background var(--wl-dur-2), color var(--wl-dur-2), border-color var(--wl-dur-2);
+    }
+    .topnav__item:hover { color: var(--wl-text); }
+    .topnav__item.is-active {
+      background: var(--wl-bg-raised);
+      color: var(--wl-accent);
+      border-color: var(--wl-border);
+      font-weight: 600;
+      box-shadow: var(--wl-shadow-card);
+    }
+    .topnav__item svg { width: 15px; height: 15px; }
+    .topnav__right {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       6. Main Workspace Canvas + Legato UI Components
+       ========================================================================== */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: var(--page-pad);
+      animation: fadeSlide 0.18s var(--wl-ease);
+    }
+    .screen.is-active {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-lg);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Legato WlPageHeader */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .page-header__title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--wl-text);
+      line-height: 1.2;
+    }
+    .page-header__desc {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--wl-text-2);
+    }
+    .page-header__actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Legato WlCard */
+    .wl-card {
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius-lg);
+      padding: var(--card-pad);
+      box-shadow: var(--wl-shadow-card);
+      transition: border-color var(--wl-dur-2), box-shadow var(--wl-dur-2), transform var(--wl-dur-2);
+    }
+    .wl-card--hoverable { cursor: pointer; }
+    .wl-card--hoverable:hover {
+      border-color: var(--wl-accent-border);
+      box-shadow: var(--wl-shadow-pop);
+      transform: translateY(-2px);
+    }
+    .wl-card--accent {
+      background: var(--wl-accent-soft);
+      border-color: var(--wl-accent-border);
+    }
+
+    /* Legato WlButton */
+    .wl-btn {
+      height: var(--ctrl-h);
+      padding: 0 14px;
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius);
+      background: var(--wl-bg);
+      color: var(--wl-text);
+      font-size: var(--font-size-base);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--wl-dur-2), border-color var(--wl-dur-2), color var(--wl-dur-2), transform 0.08s;
+    }
+    .wl-btn:hover { background: var(--wl-bg-soft); border-color: var(--wl-border-2); }
+    .wl-btn:active { transform: scale(0.985); }
+    .wl-btn svg { width: 16px; height: 16px; flex: none; }
+
+    .wl-btn--primary {
+      background: var(--wl-accent);
+      border-color: var(--wl-accent);
+      color: var(--wl-on-accent);
+      font-weight: 600;
+    }
+    .wl-btn--primary:hover {
+      background: var(--wl-accent-hover);
+      border-color: var(--wl-accent-hover);
+      color: var(--wl-on-accent);
+    }
+
+    .wl-btn--soft {
+      background: var(--wl-accent-soft);
+      border-color: var(--wl-accent-border);
+      color: var(--wl-accent);
+      font-weight: 500;
+    }
+    .wl-btn--soft:hover {
+      background: var(--wl-accent-soft-hover);
+      border-color: var(--wl-accent);
+    }
+
+    .wl-btn--success {
+      background: var(--wl-success-soft);
+      border-color: var(--wl-success-border);
+      color: var(--wl-ok-text);
+      font-weight: 600;
+    }
+    .wl-btn--success:hover { border-color: var(--wl-success); }
+
+    .wl-btn--danger {
+      background: var(--wl-danger-soft);
+      border-color: var(--wl-danger-border);
+      color: var(--wl-err-text);
+      font-weight: 600;
+    }
+    .wl-btn--danger:hover { border-color: var(--wl-danger); }
+
+    .wl-btn--ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--wl-text-2);
+    }
+    .wl-btn--ghost:hover {
+      background: var(--wl-bg-soft);
+      border-color: transparent;
+      color: var(--wl-text);
+    }
+
+    .wl-btn--sm {
+      height: var(--ctrl-h-sm);
+      padding: 0 10px;
+      font-size: 12.5px;
+      border-radius: var(--wl-radius-sm);
+    }
+    .wl-btn--xs {
+      height: 25px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    /* Legato WlSegmented */
+    .wl-segmented {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      background: var(--wl-bg-soft);
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius-lg);
+    }
+    .wl-segmented__item {
+      height: calc(var(--ctrl-h-sm) - 2px);
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--wl-text-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--wl-dur-2), color var(--wl-dur-2), box-shadow var(--wl-dur-2);
+    }
+    .wl-segmented__item:hover { color: var(--wl-text); }
+    .wl-segmented__item.is-active {
+      background: var(--wl-bg-raised);
+      color: var(--wl-text);
+      border-color: var(--wl-border);
+      font-weight: 600;
+      box-shadow: var(--wl-shadow-card);
+    }
+
+    /* Legato WlInput & WlSelect */
+    .wl-input, .wl-select {
+      height: var(--ctrl-h);
+      padding: 0 12px;
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius);
+      background: var(--wl-bg);
+      color: var(--wl-text);
+      font-size: var(--font-size-base);
+      outline: none;
+      transition: border-color var(--wl-dur-2), box-shadow var(--wl-dur-2);
+    }
+    .wl-input:hover, .wl-select:hover { border-color: var(--wl-border-2); }
+    .wl-input:focus, .wl-select:focus {
+      border-color: var(--wl-accent);
+      box-shadow: 0 0 0 3px var(--wl-accent-soft);
+    }
+    .wl-input::placeholder { color: var(--wl-text-3); }
+
+    /* Legato WlSwitch */
+    .wl-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      color: var(--wl-text);
+    }
+    .wl-switch input { display: none; }
+    .wl-switch__track {
+      width: 36px;
+      height: 21px;
+      border-radius: 999px;
+      background: var(--wl-border-2);
+      position: relative;
+      flex: none;
+      transition: background var(--wl-dur-3) var(--wl-ease);
+    }
+    .wl-switch__track::after {
+      content: "";
+      position: absolute;
+      top: 2.5px;
+      left: 2.5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--wl-bg);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform var(--wl-dur-3) var(--wl-ease);
+    }
+    .wl-switch input:checked + .wl-switch__track {
+      background: var(--wl-accent);
+    }
+    .wl-switch input:checked + .wl-switch__track::after {
+      transform: translateX(15px);
+    }
+
+    /* Legato WlTag / Pill */
+    .wl-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border: 1px solid var(--wl-border);
+      background: var(--wl-bg-soft);
+      color: var(--wl-text-2);
+      white-space: nowrap;
+    }
+    .wl-tag--accent { background: var(--wl-accent-soft); border-color: var(--wl-accent-border); color: var(--wl-accent); }
+    .wl-tag--ok { background: var(--wl-success-soft); border-color: var(--wl-success-border); color: var(--wl-ok-text); }
+    .wl-tag--warn { background: var(--wl-warn-soft); border-color: var(--wl-warn-border); color: var(--wl-warn-text); }
+    .wl-tag--clickable { cursor: pointer; transition: border-color var(--wl-dur-2), background var(--wl-dur-2); }
+    .wl-tag--clickable:hover { border-color: var(--wl-accent); color: var(--wl-accent); }
+
+    /* Legato WlProgress */
+    .wl-progress {
+      height: 6px;
+      width: 100%;
+      border-radius: 3px;
+      background: var(--wl-bg-hover);
+      overflow: hidden;
+    }
+    .wl-progress__fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--wl-accent);
+      transition: width 0.22s var(--wl-ease);
+    }
+
+    /* ==========================================================================
+       7. Screen-Specific Layouts (Screenshots / YouTube / MP3 / Trimmer)
+       ========================================================================== */
+
+    /* --- Screen 1: Screenshots --- */
+    .capture-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--gap-md);
+    }
+    .capture-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      position: relative;
+    }
+    .capture-tile__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .capture-tile__icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--wl-accent-soft);
+      color: var(--wl-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .capture-tile--primary .capture-tile__icon {
+      background: var(--wl-accent);
+      color: var(--wl-on-accent);
+    }
+    .capture-tile__title {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--wl-text);
+    }
+    .capture-tile__sub {
+      font-size: 12px;
+      color: var(--wl-text-2);
+      margin-top: 2px;
+    }
+
+    .inline-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      padding: 10px 14px;
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius-lg);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--gap-md);
+    }
+    .shot-card {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .shot-thumb {
+      height: 112px;
+      border-radius: 7px;
+      border: 1px solid var(--wl-border);
+      position: relative;
+      overflow: hidden;
+      background: var(--wl-bg-page);
+      cursor: pointer;
+    }
+    .shot-thumb__overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 18, 28, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity var(--wl-dur-2);
+    }
+    .shot-thumb:hover .shot-thumb__overlay { opacity: 1; }
+    .shot-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--wl-text-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* --- Screen 2: YouTube --- */
+    .yt-hero-bar {
+      display: flex;
+      gap: 8px;
+      padding: 6px;
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: 11px;
+      box-shadow: var(--wl-shadow-card);
+      transition: border-color var(--wl-dur-2), box-shadow var(--wl-dur-2);
+    }
+    .yt-hero-bar:focus-within {
+      border-color: var(--wl-accent);
+      box-shadow: 0 0 0 3px var(--wl-accent-soft);
+    }
+    .yt-hero-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--wl-text);
+      font-size: 14px;
+      padding: 0 10px;
+      outline: none;
+    }
+    .yt-preview-card {
+      display: grid;
+      grid-template-columns: 204px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .yt-thumb {
+      height: 116px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #272569 0%, #5046b8 55%, #941747 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      overflow: hidden;
+    }
+    .yt-thumb__dur {
+      position: absolute;
+      right: 7px;
+      bottom: 7px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(14, 14, 22, 0.85);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .yt-info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .yt-title { font-size: 15px; font-weight: 650; color: var(--wl-text); line-height: 1.3; }
+    .yt-sub { font-size: 12.5px; color: var(--wl-text-2); display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* --- Screen 3: Video -> MP3 --- */
+    .wl-dropzone {
+      border: 1.5px dashed var(--wl-border-2);
+      border-radius: var(--wl-radius-lg);
+      background: var(--wl-bg-raised);
+      padding: 22px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color var(--wl-dur-2), background var(--wl-dur-2);
+    }
+    .wl-dropzone:hover {
+      border-color: var(--wl-accent);
+      background: var(--wl-accent-soft);
+    }
+    .wl-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .wl-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--wl-text-3);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--wl-border);
+    }
+    .wl-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--wl-bg-soft);
+      color: var(--wl-text);
+      font-variant-numeric: tabular-nums;
+    }
+    .wl-table tr:last-child td { border-bottom: none; }
+    .wl-table tbody tr:hover { background: var(--wl-bg-soft); }
+
+    /* --- Screen 4: Audio Trimmer --- */
+    .wave-canvas-wrap {
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius);
+      background: var(--wl-bg-page);
+      padding: 6px;
+      position: relative;
+    }
+    #waveCanvas {
+      width: 100%;
+      height: 118px;
+      display: block;
+      cursor: crosshair;
+      border-radius: 6px;
+    }
+    .trim-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       8. Overlays: Settings Drawer (WlDrawer), Command Palette (Ctrl+K),
+          Bottom Log Drawer, Floating Toast & Mini-Editor Modal
+       ========================================================================== */
+    .overlay-mask {
+      position: absolute;
+      inset: 0;
+      background: var(--wl-mask);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--wl-dur-3) var(--wl-ease);
+    }
+    .overlay-mask.is-open { opacity: 1; pointer-events: auto; }
+
+    /* Right Settings Drawer (WlDrawer) */
+    .wl-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 390px;
+      max-width: 92%;
+      z-index: 70;
+      background: var(--wl-bg-raised);
+      border-left: 1px solid var(--wl-border);
+      box-shadow: var(--wl-shadow-pop);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(104%);
+      transition: transform var(--wl-dur-4) var(--wl-ease);
+    }
+    .wl-drawer.is-open { transform: translateX(0); }
+    .wl-drawer__head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--wl-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wl-drawer__title { font-size: 15.5px; font-weight: 700; }
+    .wl-drawer__body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .drawer-sec {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--wl-border);
+    }
+    .drawer-sec:last-child { border-bottom: none; }
+    .drawer-sec__title {
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--wl-text-3);
+    }
+    .field-stack { display: flex; flex-direction: column; gap: 5px; }
+    .field-lbl { font-size: 12.5px; font-weight: 500; color: var(--wl-text); }
+    .field-hint { font-size: 11.5px; color: var(--wl-text-3); line-height: 1.4; }
+
+    /* Bottom Technical Log Drawer */
+    .log-drawer {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 195px;
+      z-index: 55;
+      background: var(--wl-bg-raised);
+      border-top: 1px solid var(--wl-border);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      transform: translateY(105%);
+      transition: transform var(--wl-dur-3) var(--wl-ease);
+    }
+    .log-drawer.is-open { transform: translateY(0); }
+    .log-drawer__head {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--wl-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .log-drawer__pre {
+      flex: 1;
+      margin: 0;
+      padding: 10px 14px;
+      overflow-y: auto;
+      background: var(--wl-log-bg);
+      color: var(--wl-log-text);
+      font-family: var(--wl-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    /* Command Palette (WlCommandPalette) */
+    .cmd-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 80;
+      background: var(--wl-mask);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 10%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--wl-dur-2) var(--wl-ease);
+    }
+    .cmd-modal.is-open { opacity: 1; pointer-events: auto; }
+    .cmd-panel {
+      width: 520px;
+      max-width: 92%;
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: var(--wl-radius-xl);
+      box-shadow: var(--wl-shadow-pop);
+      overflow: hidden;
+      transform: translateY(-8px) scale(0.985);
+      transition: transform var(--wl-dur-2) var(--wl-ease);
+    }
+    .cmd-modal.is-open .cmd-panel { transform: translateY(0) scale(1); }
+    .cmd-search {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      height: 48px;
+      border-bottom: 1px solid var(--wl-border);
+    }
+    .cmd-search input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--wl-text);
+      font-size: 14.5px;
+      outline: none;
+    }
+    .cmd-list {
+      max-height: 300px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .cmd-item {
+      width: 100%;
+      padding: 9px 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--wl-text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .cmd-item:hover, .cmd-item.is-selected {
+      background: var(--wl-accent-soft);
+      color: var(--wl-accent);
+    }
+    .cmd-item__desc { font-size: 11.5px; color: var(--wl-text-3); margin-left: auto; }
+
+    /* Floating Screenshot Toast (fixed bottom-right of browser viewport!) */
+    .floating-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 348px;
+      z-index: 120;
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: 12px;
+      box-shadow: var(--wl-shadow-pop);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transform: translateY(20px) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s var(--wl-ease), opacity 0.22s var(--wl-ease);
+    }
+    .floating-toast.is-open {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Mini Editor Preview Modal */
+    .editor-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 130;
+      background: var(--wl-mask);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--wl-dur-2);
+    }
+    .editor-modal.is-open { opacity: 1; pointer-events: auto; }
+    .editor-box {
+      width: 820px;
+      max-width: 96vw;
+      background: var(--wl-bg-raised);
+      border: 1px solid var(--wl-border);
+      border-radius: 12px;
+      box-shadow: var(--wl-shadow-pop);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Micro notification pill inside window */
+    .micro-banner {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 95;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--wl-text);
+      color: var(--wl-bg);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--wl-shadow-pop);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s var(--wl-ease);
+    }
+    .micro-banner.is-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Subtle helper utils */
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row--between { justify-content: space-between; }
+    .row--wrap { flex-wrap: wrap; }
+    .muted { color: var(--wl-text-2); font-size: 12.5px; }
+    .mono { font-family: var(--wl-mono); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================================
+       Interactive Prototype Control Ribbon (for evaluating design choices)
+       ====================================================================== -->
+  <div class="lab-bar">
+    <span class="lab-bar__title"><span class="lab-dot"></span> Прототип редизайна · Legato UI</span>
+
+    <div class="lab-group">
+      <span class="lab-group__lbl">Тема:</span>
+      <div class="wl-segmented" id="labTheme">
+        <button class="wl-segmented__item is-active" data-val="legato">Legato</button>
+        <button class="wl-segmented__item" data-val="legato-dark">Legato Dark</button>
+        <button class="wl-segmented__item" data-val="white">Classic</button>
+        <button class="wl-segmented__item" data-val="graphite">Classic Dark</button>
+      </div>
+    </div>
+
+    <div class="lab-group">
+      <span class="lab-group__lbl">Навигация:</span>
+      <div class="wl-segmented" id="labNav">
+        <button class="wl-segmented__item is-active" data-val="sidebar">Сайдбар</button>
+        <button class="wl-segmented__item" data-val="rail">Рельса</button>
+        <button class="wl-segmented__item" data-val="topnav">Верхняя</button>
+      </div>
+    </div>
+
+    <div class="lab-group">
+      <span class="lab-group__lbl">Плотность:</span>
+      <div class="wl-segmented" id="labDensity">
+        <button class="wl-segmented__item is-active" data-val="normal">Обычная</button>
+        <button class="wl-segmented__item" data-val="compact">Компакт</button>
+      </div>
+    </div>
+
+    <div class="lab-group">
+      <span class="lab-group__lbl">Окно:</span>
+      <div class="wl-segmented" id="labFrame">
+        <button class="wl-segmented__item is-active" data-val="desktop">1060×710</button>
+        <button class="wl-segmented__item" data-val="compact">860×640</button>
+        <button class="wl-segmented__item" data-val="full">Полный</button>
+      </div>
+    </div>
+
+    <div class="lab-bar__right">
+      <button class="wl-btn wl-btn--xs wl-btn--soft" onclick="openCmd()">⌘K Команды</button>
+      <button class="wl-btn wl-btn--xs" onclick="showScreenshotToast()">🔔 Демо-тост</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       Desktop Application Window Prototype
+       ====================================================================== -->
+  <main class="stage">
+    <div class="app-window" id="appWindow">
+
+      <!-- Simulated crisp native Windows title bar -->
+      <div class="win-chrome">
+        <div class="win-chrome__left">
+          <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7.25" fill="var(--wl-accent)"/>
+            <path fill="var(--wl-on-accent)" fill-rule="evenodd" d="M4.2 22.7 C5.6 21.2 7.6 20.8 9.8 21.3 C11.2 19.4 12.1 17.1 13.4 14.1 C15.7 8.6 18.1 4.6 21.4 4.4 C24 4.2 24.8 6 24.3 8.1 C23.5 11.4 19.9 14.4 15.7 15.9 C14.6 18.3 13.4 20.5 11.9 22.2 C13.9 22.7 15.8 23.5 17.5 23.9 C21.3 24.9 24 24.1 26.6 21.3 C27.1 20.8 27.9 21.3 27.5 22.1 C25.4 25.9 21.4 27.7 16.9 26.6 C14.2 26 11.9 24.8 9.9 24.2 C8.3 25.6 6.5 26.4 4.8 26.1 C3 25.8 2.8 24 4.2 22.7 Z M16.8 13.4 C19.8 11.9 21.8 10 22.4 7.8 C22.7 6.6 22.3 6 21.4 6.3 C19.7 6.8 18.2 9.8 16.8 13.4 Z M5.4 24.4 C6.4 24.6 7.5 24 8.5 23.2 C7.3 22.9 6.1 23.1 5.4 23.7 C5 24.1 5 24.3 5.4 24.4 Z"/>
+          </svg>
+          <span>WhiteTool — Мультитул</span>
+        </div>
+        <div class="win-chrome__meta">
+          <span class="status-dot"></span>
+          <span>Трей активен · ~64 МБ RAM · 0% CPU</span>
+        </div>
+        <div class="win-chrome__btns">
+          <button class="win-btn" title="Свернуть" onclick="notify('Свёрнуто в панель задач')">—</button>
+          <button class="win-btn" title="Развернуть" onclick="toggleFullFrame()">▢</button>
+          <button class="win-btn win-btn--close" title="Свернуть в трей" onclick="notify('Скрыто в системный трей — хоткеи продолжают работать')">✕</button>
+        </div>
+      </div>
+
+      <div class="app-body">
+
+        <!-- Alternative Top Navigation Bar (when user picks 'Верхняя' in Lab Bar) -->
+        <header class="topnav">
+          <div class="row" style="gap:9px">
+            <span class="brand-mark">
+              <svg width="18" height="18" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M4.2 22.7 C5.6 21.2 7.6 20.8 9.8 21.3 C11.2 19.4 12.1 17.1 13.4 14.1 C15.7 8.6 18.1 4.6 21.4 4.4 C24 4.2 24.8 6 24.3 8.1 C23.5 11.4 19.9 14.4 15.7 15.9 C14.6 18.3 13.4 20.5 11.9 22.2 C13.9 22.7 15.8 23.5 17.5 23.9 C21.3 24.9 24 24.1 26.6 21.3 C27.1 20.8 27.9 21.3 27.5 22.1 C25.4 25.9 21.4 27.7 16.9 26.6 C14.2 26 11.9 24.8 9.9 24.2 C8.3 25.6 6.5 26.4 4.8 26.1 C3 25.8 2.8 24 4.2 22.7 Z M16.8 13.4 C19.8 11.9 21.8 10 22.4 7.8 C22.7 6.6 22.3 6 21.4 6.3 C19.7 6.8 18.2 9.8 16.8 13.4 Z M5.4 24.4 C6.4 24.6 7.5 24 8.5 23.2 C7.3 22.9 6.1 23.1 5.4 23.7 C5 24.1 5 24.3 5.4 24.4 Z"/></svg>
+            </span>
+            <span class="brand-name">WhiteTool</span>
+          </div>
+          <nav class="topnav__tools" id="topNavTools">
+            <button class="topnav__item is-active" data-tool="screenshots">✂ Скриншоты</button>
+            <button class="topnav__item" data-tool="youtube">↓ YouTube</button>
+            <button class="topnav__item" data-tool="mp3">♪ Видео → MP3</button>
+            <button class="topnav__item" data-tool="trim">⫴ Нарезка</button>
+          </nav>
+          <div class="topnav__right">
+            <button class="wl-btn wl-btn--sm wl-btn--ghost" onclick="openCmd()" title="Поиск команд (Ctrl+K)"><kbd>Ctrl+K</kbd></button>
+            <button class="wl-btn wl-btn--sm wl-btn--ghost" onclick="toggleLog()" title="Лог движков">Лог</button>
+            <button class="wl-btn wl-btn--sm" onclick="openDrawer()">⚙ Настройки</button>
+          </div>
+        </header>
+
+        <!-- Legato WlSidebar (Full 228px or Slim Rail 68px) -->
+        <aside class="wl-sidebar">
+          <div class="brand-row">
+            <span class="brand-mark" title="WhiteTool">
+              <svg width="19" height="19" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M4.2 22.7 C5.6 21.2 7.6 20.8 9.8 21.3 C11.2 19.4 12.1 17.1 13.4 14.1 C15.7 8.6 18.1 4.6 21.4 4.4 C24 4.2 24.8 6 24.3 8.1 C23.5 11.4 19.9 14.4 15.7 15.9 C14.6 18.3 13.4 20.5 11.9 22.2 C13.9 22.7 15.8 23.5 17.5 23.9 C21.3 24.9 24 24.1 26.6 21.3 C27.1 20.8 27.9 21.3 27.5 22.1 C25.4 25.9 21.4 27.7 16.9 26.6 C14.2 26 11.9 24.8 9.9 24.2 C8.3 25.6 6.5 26.4 4.8 26.1 C3 25.8 2.8 24 4.2 22.7 Z M16.8 13.4 C19.8 11.9 21.8 10 22.4 7.8 C22.7 6.6 22.3 6 21.4 6.3 C19.7 6.8 18.2 9.8 16.8 13.4 Z M5.4 24.4 C6.4 24.6 7.5 24 8.5 23.2 C7.3 22.9 6.1 23.1 5.4 23.7 C5 24.1 5 24.3 5.4 24.4 Z"/></svg>
+            </span>
+            <div class="brand-text">
+              <span class="brand-name">WhiteTool</span>
+              <span class="brand-sub">Legato Studio</span>
+            </div>
+            <button class="wl-btn wl-btn--xs wl-btn--ghost rail-hide" onclick="toggleRail()" title="Свернуть панель">⇤</button>
+          </div>
+
+          <button class="cmd-trigger" onclick="openCmd()" title="Быстрый переход и команды (Ctrl+K)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="cmd-trigger__text">Команды…</span>
+            <kbd class="cmd-trigger__kbd">Ctrl+K</kbd>
+          </button>
+
+          <div class="wl-nav-list" id="sideNavTools">
+            <div class="nav-group-lbl">Инструменты</div>
+
+            <button class="wl-nav-item is-active" data-tool="screenshots" title="Скриншоты (Alt+Shift+S)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v3m18-3h-3m3 0v3M3 18v3h3m15-3v3h-3"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+              <span class="nav-lbl">Скриншоты</span>
+              <span class="nav-badge" id="shotCountBadge">3</span>
+            </button>
+
+            <button class="wl-nav-item" data-tool="youtube" title="Скачать с YouTube">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              <span class="nav-lbl">YouTube</span>
+            </button>
+
+            <button class="wl-nav-item" data-tool="mp3" title="Видео → MP3">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+              <span class="nav-lbl">Видео → MP3</span>
+              <span class="nav-badge" id="mp3CountBadge">2</span>
+            </button>
+
+            <button class="wl-nav-item" data-tool="trim" title="Нарезка аудио">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2m3-6v12m4-15v18m4-13v8m4-5v2"/></svg>
+              <span class="nav-lbl">Нарезка аудио</span>
+            </button>
+          </div>
+
+          <div class="sidebar-divider"></div>
+
+          <div class="sidebar-footer">
+            <button class="wl-nav-item" onclick="toggleLog()" title="Технический лог FFmpeg и yt-dlp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 9 3 3-3 3m5 0h5"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg>
+              <span class="nav-lbl">Лог движков</span>
+            </button>
+
+            <button class="wl-nav-item" onclick="openDrawer()" title="Настройки приложения">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              <span class="nav-lbl">Настройки</span>
+            </button>
+
+            <button class="wl-nav-item" onclick="toggleQuickDark()" id="quickThemeBtn" title="Переключить светлую/тёмную тему">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+              <span class="nav-lbl" id="quickThemeLbl">Тёмная тема</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- ==================================================================
+             Workspace Content Area (4 clean, focused Legato tool screens)
+             ================================================================== -->
+        <div class="workspace">
+
+          <!-- ===================== SCREEN 1: SCREENSHOTS ===================== -->
+          <section class="screen is-active" id="screen-screenshots">
+            <div class="page-header">
+              <div>
+                <h1 class="page-header__title">Скриншоты</h1>
+                <p class="page-header__desc">Мгновенный захват сразу в буфер — без лагов и лишнего мусора на диске.</p>
+              </div>
+              <div class="page-header__actions">
+                <span class="wl-tag wl-tag--ok wl-tag--clickable" onclick="openDrawer('shots')">● Хоткеи активны</span>
+                <button class="wl-btn wl-btn--sm" onclick="openDrawer('shots')">⚙ Настройки</button>
+              </div>
+            </div>
+
+            <!-- 3 tactile capture cards -->
+            <div class="capture-grid">
+              <button class="wl-card wl-card--hoverable wl-card--accent capture-tile capture-tile--primary" onclick="simulateCapture('Область экрана', '1140 × 640')">
+                <div class="capture-tile__top">
+                  <span class="capture-tile__icon">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3H3v3m18-3h-3m3 0v3M3 18v3h3m15-3v3h-3"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+                  </span>
+                  <kbd>Alt+Shift+S</kbd>
+                </div>
+                <div>
+                  <div class="capture-tile__title">Выделить область</div>
+                  <div class="capture-tile__sub">Заморозка обоих 2K-мониторов</div>
+                </div>
+              </button>
+
+              <button class="wl-card wl-card--hoverable capture-tile" onclick="simulateCapture('Активный монитор', '2560 × 1440')">
+                <div class="capture-tile__top">
+                  <span class="capture-tile__icon">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                  </span>
+                  <kbd>Alt+Shift+F</kbd>
+                </div>
+                <div>
+                  <div class="capture-tile__title">Весь экран</div>
+                  <div class="capture-tile__sub">Текущий монитор под курсором</div>
+                </div>
+              </button>
+
+              <button class="wl-card wl-card--hoverable capture-tile" onclick="simulateCapture('С задержкой 3 с', '1420 × 860')">
+                <div class="capture-tile__top">
+                  <span class="capture-tile__icon">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+                  </span>
+                  <span class="wl-tag">3 сек</span>
+                </div>
+                <div>
+                  <div class="capture-tile__title">С задержкой</div>
+                  <div class="capture-tile__sub">Успеть открыть меню или тултип</div>
+                </div>
+              </button>
+            </div>
+
+            <!-- Compact inline behavior bar (replaces heavy stacked settings boxes!) -->
+            <div class="inline-strip">
+              <div class="row">
+                <span class="muted" style="font-weight:600">После съёмки:</span>
+                <div class="wl-segmented" id="afterCapSeg">
+                  <button class="wl-segmented__item is-active" data-val="toast">Уведомление внизу</button>
+                  <button class="wl-segmented__item" data-val="editor">Сразу редактор</button>
+                </div>
+              </div>
+              <label class="wl-switch">
+                <input type="checkbox" id="autoSaveToggle" />
+                <span class="wl-switch__track"></span>
+                <span>Сразу сохранять в папку</span>
+              </label>
+              <span class="wl-tag wl-tag--clickable" style="margin-left:auto" onclick="notify('Открыта папка Pictures/Screenshots')">📁 Pictures/Screenshots</span>
+            </div>
+
+            <!-- Visual gallery of recent screenshots -->
+            <div style="display:flex; flex-direction:column; gap:10px">
+              <div class="row row--between">
+                <span style="font-weight:650; font-size:13.5px">Недавние скриншоты</span>
+                <button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="notify('История сессии очищена')">Очистить ленту</button>
+              </div>
+              <div class="gallery-grid" id="shotGallery">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== SCREEN 2: YOUTUBE ===================== -->
+          <section class="screen" id="screen-youtube">
+            <div class="page-header">
+              <div>
+                <h1 class="page-header__title">Скачать с YouTube</h1>
+                <p class="page-header__desc">Видео в MP4 или чистое аудио в MP3 с автосклейкой через FFmpeg.</p>
+              </div>
+              <div class="page-header__actions">
+                <span class="wl-tag wl-tag--ok wl-tag--clickable" onclick="openDrawer('yt')">yt-dlp 2026.12.12</span>
+                <span class="wl-tag wl-tag--clickable" id="ytProxyTag" onclick="openDrawer('yt')">Прокси: выкл</span>
+                <span class="wl-tag wl-tag--clickable" id="ytCookieTag" onclick="openDrawer('yt')">Cookies: выкл</span>
+              </div>
+            </div>
+
+            <!-- Hero URL input -->
+            <div class="yt-hero-bar">
+              <input id="ytUrl" type="text" value="https://www.youtube.com/watch?v=dQw4w9WgXcQ" placeholder="Вставьте ссылку на видео YouTube…" />
+              <button class="wl-btn wl-btn--soft" onclick="pasteDemoUrl()">Вставить</button>
+              <button class="wl-btn wl-btn--primary" id="ytDownloadBtn" onclick="runYtDemo()">Скачать</button>
+            </div>
+
+            <!-- Compact format & quality bar -->
+            <div class="inline-strip">
+              <div class="wl-segmented" id="ytModeSeg">
+                <button class="wl-segmented__item is-active" data-val="video">Видео (MP4)</button>
+                <button class="wl-segmented__item" data-val="audio">Только аудио (MP3)</button>
+              </div>
+
+              <div class="wl-segmented" id="ytQualSeg">
+                <button class="wl-segmented__item is-active" data-val="best">Лучшее</button>
+                <button class="wl-segmented__item" data-val="1080p">1080p</button>
+                <button class="wl-segmented__item" data-val="720p">720p</button>
+                <button class="wl-segmented__item" data-val="480p">480p</button>
+              </div>
+
+              <span class="wl-tag wl-tag--clickable" style="margin-left:auto" onclick="openDrawer('general')">📁 Downloads/newmusic</span>
+            </div>
+
+            <!-- Live Video Preview & Progress Card -->
+            <div class="wl-card yt-preview-card">
+              <div class="yt-thumb">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" opacity="0.92"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span class="yt-thumb__dur">14:28</span>
+              </div>
+              <div class="yt-info">
+                <div class="yt-title">Как устроен современный нативный UI без Electron и WebView</div>
+                <div class="yt-sub">
+                  <span>WhiteWolf Dev</span>
+                  <span>•</span>
+                  <span id="ytMetaMode">MP4 · Лучшее качество</span>
+                  <span>•</span>
+                  <span id="ytSpeed" class="mono">Готово к загрузке</span>
+                </div>
+                <div class="row" style="gap:10px; margin-top:2px">
+                  <div class="wl-progress" style="flex:1"><div class="wl-progress__fill" id="ytProgFill" style="width:0%"></div></div>
+                  <span class="mono" id="ytProgPct" style="font-size:12px; font-weight:600; color:var(--wl-accent); min-width:34px; text-align:right">0%</span>
+                </div>
+                <div class="row" style="margin-top:4px">
+                  <button class="wl-btn wl-btn--sm wl-btn--soft" onclick="switchTool('trim')">⫴ Нарезать аудио…</button>
+                  <button class="wl-btn wl-btn--sm" onclick="notify('Открыта папка Downloads/newmusic')">Открыть папку</button>
+                  <button class="wl-btn wl-btn--sm wl-btn--ghost" style="margin-left:auto" onclick="openDrawer('yt')">Прокси / Cookies / Обновить yt-dlp →</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== SCREEN 3: VIDEO -> MP3 ===================== -->
+          <section class="screen" id="screen-mp3">
+            <div class="page-header">
+              <div>
+                <h1 class="page-header__title">Видео → MP3</h1>
+                <p class="page-header__desc">Пакетное извлечение звука через локальный FFmpeg без потери качества.</p>
+              </div>
+              <div class="page-header__actions">
+                <div class="wl-segmented" id="mp3BitrateSeg">
+                  <button class="wl-segmented__item" data-val="128">128</button>
+                  <button class="wl-segmented__item is-active" data-val="192">192 кбит/с</button>
+                  <button class="wl-segmented__item" data-val="256">256</button>
+                  <button class="wl-segmented__item" data-val="320">320</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wl-dropzone" onclick="addDemoMp3File()">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--wl-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              <div style="font-weight:650; font-size:14px">Перетащите видеофайлы сюда или кликните для выбора</div>
+              <div class="muted">MP4, MKV, MOV, AVI, WebM — нажмите, чтобы добавить демо-файл в очередь</div>
+            </div>
+
+            <div class="wl-card" style="padding:0; overflow:hidden">
+              <table class="wl-table">
+                <thead>
+                  <tr>
+                    <th>Файл</th>
+                    <th style="width:90px">Длит.</th>
+                    <th style="width:170px">Статус</th>
+                    <th style="width:120px; text-align:right">Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="mp3TableBody"></tbody>
+              </table>
+            </div>
+
+            <div class="inline-strip" style="margin-top:auto">
+              <div class="wl-segmented" id="mp3DestSeg">
+                <button class="wl-segmented__item is-active" data-val="src">Папка исходного</button>
+                <button class="wl-segmented__item" data-val="custom">Своя папка</button>
+              </div>
+              <span class="muted" id="mp3DestLbl">Рядом с исходным видео</span>
+              <div class="row" style="margin-left:auto">
+                <button class="wl-btn wl-btn--primary" id="mp3RunBtn" onclick="runMp3Demo()">Конвертировать в MP3</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===================== SCREEN 4: AUDIO TRIMMER ===================== -->
+          <section class="screen" id="screen-trim">
+            <div class="page-header">
+              <div>
+                <h1 class="page-header__title">Нарезка аудио</h1>
+                <p class="page-header__desc">Прослушивайте в реальном времени, тяните маркеры на волне и сохраняйте нужный фрагмент.</p>
+              </div>
+              <div class="page-header__actions">
+                <span class="wl-tag wl-tag--accent">♪ podcast_intro.mp3 · 00:45.0</span>
+                <button class="wl-btn wl-btn--sm" onclick="notify('Открыт диалог выбора аудио/видео файла')">Другой файл…</button>
+              </div>
+            </div>
+
+            <div class="wl-card" style="display:flex; flex-direction:column; gap:12px">
+              <div class="wave-canvas-wrap">
+                <canvas id="waveCanvas" width="900" height="118"></canvas>
+              </div>
+
+              <div class="trim-row">
+                <span class="muted mono" id="trimNowLbl">Текущее время: 00:14.2 / 00:45.0</span>
+                <span style="font-weight:650; color:var(--wl-accent)" class="mono" id="trimLenLbl">Фрагмент: 00:18.5</span>
+              </div>
+
+              <div class="trim-row">
+                <div class="row">
+                  <button class="wl-btn wl-btn--primary" id="trimPlayBtn" onclick="toggleTrimPlay()">▶ Воспроизвести</button>
+                  <button class="wl-btn wl-btn--sm" onclick="nudgePlayhead(-5)">−5 с</button>
+                  <button class="wl-btn wl-btn--sm" onclick="nudgePlayhead(5)">+5 с</button>
+                  <button class="wl-btn wl-btn--soft" onclick="playTrimSelection()">▶ Прослушать кусок</button>
+                </div>
+                <div class="row">
+                  <button class="wl-btn wl-btn--sm wl-btn--success" onclick="markHere('start')">[ Начало здесь</button>
+                  <span class="wl-tag mono" id="trimStartTag">00:08.5</span>
+                  <button class="wl-btn wl-btn--sm wl-btn--danger" onclick="markHere('end')">Конец здесь ]</button>
+                  <span class="wl-tag mono" id="trimEndTag">00:27.0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="inline-strip">
+              <span style="font-weight:600; font-size:13px">Имя фрагмента:</span>
+              <input class="wl-input" id="trimOutName" value="podcast_intro_00-08_00-27" style="flex:1; min-width:180px; height:var(--ctrl-h-sm)" />
+              <span class="muted">.mp3</span>
+              <select class="wl-select" style="height:var(--ctrl-h-sm)">
+                <option>192 кбит/с</option>
+                <option>256 кбит/с</option>
+                <option>320 кбит/с</option>
+                <option>128 кбит/с</option>
+              </select>
+              <button class="wl-btn wl-btn--primary wl-btn--sm" onclick="notify('Фрагмент сохранён: ' + document.getElementById('trimOutName').value + '.mp3 ✓')">Вырезать и сохранить</button>
+            </div>
+          </section>
+
+          <!-- ===================== OVERLAY: BOTTOM LOG DRAWER ===================== -->
+          <div class="log-drawer" id="logDrawer">
+            <div class="log-drawer__head">
+              <span>Технический лог движков (FFmpeg · yt-dlp)</span>
+              <div class="row">
+                <button class="wl-btn wl-btn--xs" onclick="notify('Лог скопирован в буфер')">Копировать</button>
+                <button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="toggleLog(false)">✕</button>
+              </div>
+            </div>
+            <pre class="log-drawer__pre" id="logPre">[14:41:02] bin/ffmpeg.exe — готов (N-130108, libmp3lame)
+[14:41:02] bin/yt-dlp.exe — готов (2026.12.12, js-runtime: node v22.14.0)
+[14:41:02] GlobalHotkeys — Alt+Shift+S (область), Alt+Shift+F (весь экран)
+[14:41:08] [Скриншот] Захват 1140×640 px → скопировано в буфер за 12 мс</pre>
+          </div>
+
+          <!-- ===================== OVERLAY: SETTINGS DRAWER (WlDrawer) ===================== -->
+          <div class="overlay-mask" id="drawerMask" onclick="closeDrawer()"></div>
+          <aside class="wl-drawer" id="settingsDrawer">
+            <div class="wl-drawer__head">
+              <span class="wl-drawer__title">Настройки WhiteTool</span>
+              <button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="closeDrawer()">✕</button>
+            </div>
+            <div class="wl-drawer__body">
+              <div class="drawer-sec" id="sec-general">
+                <div class="drawer-sec__title">Внешний вид и поведение</div>
+                <div class="field-stack">
+                  <span class="field-lbl">Тема оформления</span>
+                  <div class="wl-segmented" id="drawerThemeSeg">
+                    <button class="wl-segmented__item is-active" data-val="legato">Legato</button>
+                    <button class="wl-segmented__item" data-val="legato-dark">Dark</button>
+                    <button class="wl-segmented__item" data-val="white">Classic</button>
+                    <button class="wl-segmented__item" data-val="graphite">Graphite</button>
+                  </div>
+                </div>
+                <label class="wl-switch">
+                  <input type="checkbox" checked />
+                  <span class="wl-switch__track"></span>
+                  <span>Сворачивать в трей при закрытии окна</span>
+                </label>
+                <label class="wl-switch">
+                  <input type="checkbox" />
+                  <span class="wl-switch__track"></span>
+                  <span>Запускать свернутым вместе с Windows</span>
+                </label>
+              </div>
+
+              <div class="drawer-sec" id="sec-shots">
+                <div class="drawer-sec__title">Скриншоты и горячие клавиши</div>
+                <div class="field-stack">
+                  <span class="field-lbl">Скриншот области</span>
+                  <select class="wl-select">
+                    <option selected>Alt + Shift + S</option>
+                    <option>PrintScreen</option>
+                    <option>Ctrl + Alt + S</option>
+                    <option>F9</option>
+                  </select>
+                </div>
+                <div class="field-stack">
+                  <span class="field-lbl">Скриншот всего экрана</span>
+                  <select class="wl-select">
+                    <option selected>Alt + Shift + F</option>
+                    <option>Ctrl + PrintScreen</option>
+                    <option>Ctrl + Alt + F</option>
+                    <option>F10</option>
+                  </select>
+                </div>
+                <div class="field-stack">
+                  <span class="field-lbl">Папка скриншотов</span>
+                  <input class="wl-input" value="C:\Users\0whit\Pictures\Screenshots" readonly />
+                </div>
+              </div>
+
+              <div class="drawer-sec" id="sec-yt">
+                <div class="drawer-sec__title">YouTube (Дополнительно)</div>
+                <div class="field-stack">
+                  <span class="field-lbl">Прокси (опционально)</span>
+                  <input class="wl-input" id="drawerProxy" placeholder="http://127.0.0.1:10808 или socks5://…" oninput="syncYtChips()" />
+                </div>
+                <div class="field-stack">
+                  <span class="field-lbl">Cookies из браузера</span>
+                  <select class="wl-select" id="drawerCookies" onchange="syncYtChips()">
+                    <option value="none">Не использовать</option>
+                    <option value="chrome">Chrome</option>
+                    <option value="edge">Edge</option>
+                    <option value="firefox">Firefox</option>
+                  </select>
+                  <span class="field-hint">Помогает при возрастных ограничениях и проверке входа YouTube.</span>
+                </div>
+                <div class="row row--between" style="margin-top:4px">
+                  <span class="muted">yt-dlp 2026.12.12</span>
+                  <button class="wl-btn wl-btn--sm wl-btn--soft" onclick="notify('Установлена актуальная версия yt-dlp 2026.12.12 ✓')">Обновить yt-dlp</button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- ===================== OVERLAY: COMMAND PALETTE (Ctrl+K) ===================== -->
+          <div class="cmd-modal" id="cmdModal" onclick="if(event.target===this) closeCmd()">
+            <div class="cmd-panel">
+              <div class="cmd-search">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--wl-text-3)" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="cmdInput" type="text" placeholder="Найти инструмент или команду…" oninput="renderCmdList()" />
+                <kbd>Esc</kbd>
+              </div>
+              <div class="cmd-list" id="cmdList"></div>
+            </div>
+          </div>
+
+          <div class="micro-banner" id="microBanner"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== FLOATING SCREENSHOT TOAST (Bottom-Right) ===================== -->
+  <div class="floating-toast" id="floatingToast">
+    <div class="row row--between">
+      <span style="color:var(--wl-ok-text); font-weight:650; font-size:13px">Скопировано в буфер ✓</span>
+      <div class="row" style="gap:6px">
+        <span class="wl-tag mono" id="toastDim">1140 × 640</span>
+        <button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="hideScreenshotToast()">✕</button>
+      </div>
+    </div>
+    <div class="shot-thumb" style="height:126px" onclick="openEditorModal()">
+      <svg width="100%" height="100%" viewBox="0 0 320 126" preserveAspectRatio="xMidYMid slice">
+        <rect width="320" height="126" fill="var(--wl-bg-page)"/>
+        <rect x="16" y="14" width="288" height="98" rx="8" fill="var(--wl-bg-raised)" stroke="var(--wl-border)"/>
+        <rect x="30" y="28" width="120" height="10" rx="4" fill="var(--wl-text)" opacity="0.8"/>
+        <rect x="30" y="46" width="190" height="7" rx="3" fill="var(--wl-text-3)" opacity="0.5"/>
+        <rect x="30" y="66" width="82" height="24" rx="6" fill="var(--wl-accent)"/>
+        <rect x="122" y="66" width="76" height="24" rx="6" fill="var(--wl-accent-soft)" stroke="var(--wl-accent-border)"/>
+      </svg>
+      <div class="shot-thumb__overlay"><span class="wl-btn wl-btn--xs wl-btn--primary">Открыть редактор</span></div>
+    </div>
+    <div class="row">
+      <button class="wl-btn wl-btn--sm wl-btn--primary" style="flex:1" onclick="openEditorModal()">Редактировать</button>
+      <button class="wl-btn wl-btn--sm wl-btn--soft" onclick="hideScreenshotToast(); notify('Скриншот сохранён в Pictures/Screenshots ✓')">Сохранить</button>
+      <button class="wl-btn wl-btn--sm" onclick="notify('Повторно скопировано в буфер (Ctrl+V)')">Копия</button>
+    </div>
+  </div>
+
+  <!-- ===================== MINI EDITOR PREVIEW MODAL ===================== -->
+  <div class="editor-modal" id="editorModal" onclick="if(event.target===this) closeEditorModal()">
+    <div class="editor-box">
+      <div class="row row--between" style="padding:10px 14px; border-bottom:1px solid var(--wl-border); flex-wrap:wrap">
+        <div class="row" style="gap:5px; flex-wrap:wrap">
+          <button class="wl-btn wl-btn--xs wl-btn--soft">↗ Стрелка</button>
+          <button class="wl-btn wl-btn--xs">□ Рамка</button>
+          <button class="wl-btn wl-btn--xs">▬ Маркер</button>
+          <button class="wl-btn wl-btn--xs">✎ Карандаш</button>
+          <button class="wl-btn wl-btn--xs">T Текст</button>
+          <button class="wl-btn wl-btn--xs">▦ Размытие</button>
+          <button class="wl-btn wl-btn--xs">✂ Обрезка</button>
+        </div>
+        <button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="closeEditorModal()">✕</button>
+      </div>
+      <div style="padding:20px; background:var(--wl-bg-page); display:flex; justify-content:center">
+        <svg width="680" height="310" viewBox="0 0 680 310" style="max-width:100%; height:auto; border-radius:8px; border:1px solid var(--wl-border); background:#ffffff">
+          <rect x="24" y="22" width="632" height="266" rx="10" fill="#ffffff" stroke="#dce0e4"/>
+          <text x="48" y="62" font-family="Legato Sans, Segoe UI" font-size="18" font-weight="700" fill="#201e33">Настройки деплоя и ключи</text>
+          <text x="48" y="96" font-family="Legato Sans, Segoe UI" font-size="13" fill="#4e5765">API Key:</text>
+          <!-- Crisp pixel mosaic preview -->
+          <g opacity="0.88">
+            <rect x="108" y="81" width="16" height="18" fill="#d0d4dc"/><rect x="124" y="81" width="16" height="18" fill="#b4bac6"/>
+            <rect x="140" y="81" width="16" height="18" fill="#e2e5ec"/><rect x="156" y="81" width="16" height="18" fill="#9ea6b5"/>
+            <rect x="172" y="81" width="16" height="18" fill="#cbd0da"/><rect x="188" y="81" width="16" height="18" fill="#b8becb"/>
+            <rect x="204" y="81" width="16" height="18" fill="#dce0e8"/><rect x="220" y="81" width="16" height="18" fill="#a8b0bf"/>
+            <rect x="236" y="81" width="16" height="18" fill="#cdd2dc"/><rect x="252" y="81" width="16" height="18" fill="#bec4d0"/>
+          </g>
+          <rect x="48" y="130" width="176" height="40" rx="8" fill="#343289"/>
+          <text x="136" y="155" text-anchor="middle" font-family="Legato Sans, Segoe UI" font-size="13.5" font-weight="600" fill="#ffffff">Запустить сборку</text>
+          <!-- Red box + arrow + badge -->
+          <rect x="42" y="124" width="188" height="52" rx="10" fill="none" stroke="#e11d48" stroke-width="3.5"/>
+          <line x1="332" y1="150" x2="246" y2="150" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round"/>
+          <polygon points="236,150 254,141 254,159" fill="#e11d48"/>
+          <rect x="342" y="132" width="128" height="34" rx="7" fill="#ffffff" stroke="#e11d48" stroke-width="1.8"/>
+          <text x="406" y="154" text-anchor="middle" font-family="Legato Sans, Segoe UI" font-size="13.5" font-weight="700" fill="#e11d48">Нажать сюда!</text>
+          <!-- Highlighter stroke -->
+          <rect x="48" y="212" width="340" height="24" rx="12" fill="#f59e0b" opacity="0.35"/>
+          <text x="60" y="229" font-family="Legato Sans, Segoe UI" font-size="13" fill="#201e33">Статус: сборка прошла за 1.4 сек без ошибок</text>
+        </svg>
+      </div>
+      <div class="row row--between" style="padding:10px 14px; border-top:1px solid var(--wl-border); flex-wrap:wrap">
+        <span class="muted mono">680 × 310 px · Ctrl+C копировать · Ctrl+Enter копировать и закрыть</span>
+        <div class="row">
+          <button class="wl-btn wl-btn--sm" onclick="closeEditorModal(); notify('Сохранено: Screenshot_2026-12-18.png ✓')">Сохранить</button>
+          <button class="wl-btn wl-btn--sm wl-btn--soft" onclick="notify('Скопировано в буфер (Ctrl+V) ✓')">Копировать</button>
+          <button class="wl-btn wl-btn--sm wl-btn--primary" onclick="closeEditorModal(); notify('Отредактированный скриншот скопирован (Ctrl+V) ✓')">Копировать и закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const rootEl = document.documentElement;
+    let currentTool = "screenshots";
+    let toastTimer = null;
+
+    /* ---------- Segmented helper ---------- */
+    function bindSegmented(id, onChange) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("click", (e) => {
+        const btn = e.target.closest(".wl-segmented__item");
+        if (!btn) return;
+        el.querySelectorAll(".wl-segmented__item").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        onChange(btn.dataset.val);
+      });
+    }
+
+    function setTheme(theme) {
+      rootEl.setAttribute("data-wl-theme", theme);
+      ["labTheme", "drawerThemeSeg"].forEach((id) => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.querySelectorAll(".wl-segmented__item").forEach((b) => {
+          b.classList.toggle("is-active", b.dataset.val === theme);
+        });
+      });
+      const isDark = theme === "legato-dark" || theme === "graphite";
+      document.getElementById("quickThemeLbl").textContent = isDark ? "Светлая тема" : "Тёмная тема";
+      drawWaveform();
+    }
+
+    function toggleQuickDark() {
+      const cur = rootEl.getAttribute("data-wl-theme");
+      if (cur === "legato") setTheme("legato-dark");
+      else if (cur === "legato-dark") setTheme("legato");
+      else if (cur === "white") setTheme("graphite");
+      else setTheme("white");
+    }
+
+    function setNav(mode) {
+      rootEl.setAttribute("data-nav", mode);
+      const box = document.getElementById("labNav");
+      box.querySelectorAll(".wl-segmented__item").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.val === mode);
+      });
+      setTimeout(drawWaveform, 260);
+    }
+
+    function toggleRail() {
+      const cur = rootEl.getAttribute("data-nav");
+      setNav(cur === "rail" ? "sidebar" : "rail");
+    }
+
+    function toggleFullFrame() {
+      const cur = rootEl.getAttribute("data-frame");
+      const next = cur === "full" ? "desktop" : "full";
+      rootEl.setAttribute("data-frame", next);
+      document.getElementById("labFrame").querySelectorAll(".wl-segmented__item").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.val === next);
+      });
+      setTimeout(drawWaveform, 260);
+    }
+
+    bindSegmented("labTheme", setTheme);
+    bindSegmented("drawerThemeSeg", setTheme);
+    bindSegmented("labNav", setNav);
+    bindSegmented("labDensity", (v) => rootEl.setAttribute("data-density", v));
+    bindSegmented("labFrame", (v) => {
+      rootEl.setAttribute("data-frame", v);
+      setTimeout(drawWaveform, 260);
+    });
+
+    /* ---------- Tool switching ---------- */
+    function switchTool(tool) {
+      currentTool = tool;
+      document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("is-active", s.id === "screen-" + tool));
+      document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("is-active", b.dataset.tool === tool));
+      if (tool === "trim") requestAnimationFrame(drawWaveform);
+    }
+    document.querySelectorAll("[data-tool]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTool(btn.dataset.tool));
+    });
+
+    /* ---------- Micro notifications ---------- */
+    let bannerTimer = null;
+    function notify(text) {
+      const el = document.getElementById("microBanner");
+      el.textContent = text;
+      el.classList.add("is-show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.remove("is-show"), 2600);
+    }
+
+    /* ---------- Screenshots Gallery & Toast Demo ---------- */
+    const shots = [
+      { time: "14:38:12", dim: "1140 × 640", saved: false, accent: "#343289" },
+      { time: "14:21:05", dim: "2560 × 1440", saved: true, accent: "#941747" },
+      { time: "13:55:44", dim: "880 × 520", saved: false, accent: "#2e9e68" },
+    ];
+
+    function renderShots() {
+      const grid = document.getElementById("shotGallery");
+      document.getElementById("shotCountBadge").textContent = shots.length;
+      grid.innerHTML = shots.map((s, i) => `
+        <div class="wl-card shot-card">
+          <div class="shot-thumb" onclick="openEditorModal()">
+            <svg width="100%" height="100%" viewBox="0 0 260 112" preserveAspectRatio="xMidYMid slice">
+              <rect width="260" height="112" fill="var(--wl-bg-page)"/>
+              <rect x="14" y="14" width="232" height="84" rx="7" fill="var(--wl-bg-raised)" stroke="var(--wl-border)"/>
+              <rect x="26" y="28" width="104" height="9" rx="4" fill="var(--wl-text)" opacity="0.78"/>
+              <rect x="26" y="44" width="150" height="6" rx="3" fill="var(--wl-text-3)" opacity="0.45"/>
+              <rect x="26" y="62" width="70" height="20" rx="5" fill="${s.accent}"/>
+              <rect x="104" y="62" width="58" height="20" rx="5" fill="var(--wl-bg-soft)" stroke="var(--wl-border)"/>
+            </svg>
+            <div class="shot-thumb__overlay">
+              <button class="wl-btn wl-btn--xs wl-btn--primary" onclick="event.stopPropagation(); openEditorModal()">Править</button>
+              <button class="wl-btn wl-btn--xs" onclick="event.stopPropagation(); notify('Скопировано в буфер (Ctrl+V) ✓')">Копия</button>
+            </div>
+          </div>
+          <div class="shot-meta">
+            <span>${s.time} · ${s.dim}</span>
+            <span class="wl-tag ${s.saved ? "wl-tag--ok" : ""}" style="height:20px; font-size:10.5px">${s.saved ? "Сохранён" : "В буфере"}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function simulateCapture(label, dim) {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const autoSave = document.getElementById("autoSaveToggle").checked;
+      shots.unshift({ time: ts, dim, saved: autoSave, accent: "#343289" });
+      if (shots.length > 6) shots.pop();
+      renderShots();
+      document.getElementById("toastDim").textContent = dim;
+      const mode = document.querySelector("#afterCapSeg .is-active").dataset.val;
+      if (mode === "editor") {
+        openEditorModal();
+      } else {
+        showScreenshotToast();
+      }
+      appendLog(`[Скриншот] ${label} (${dim}) → буфер обмена за 11 мс`);
+    }
+
+    function showScreenshotToast() {
+      const t = document.getElementById("floatingToast");
+      t.classList.add("is-open");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("is-open"), 6500);
+    }
+    function hideScreenshotToast() {
+      clearTimeout(toastTimer);
+      document.getElementById("floatingToast").classList.remove("is-open");
+    }
+    document.getElementById("floatingToast").addEventListener("mouseenter", () => clearTimeout(toastTimer));
+    document.getElementById("floatingToast").addEventListener("mouseleave", () => {
+      toastTimer = setTimeout(hideScreenshotToast, 3000);
+    });
+
+    function openEditorModal() {
+      hideScreenshotToast();
+      document.getElementById("editorModal").classList.add("is-open");
+    }
+    function closeEditorModal() {
+      document.getElementById("editorModal").classList.remove("is-open");
+    }
+
+    bindSegmented("afterCapSeg", (v) => notify(v === "editor" ? "После съёмки сразу откроется редактор" : "После съёмки появится мини-уведомление внизу"));
+
+    /* ---------- YouTube Interactive Demo ---------- */
+    bindSegmented("ytModeSeg", (mode) => {
+      const qSeg = document.getElementById("ytQualSeg");
+      if (mode === "audio") {
+        qSeg.innerHTML = `
+          <button class="wl-segmented__item" data-val="128">128</button>
+          <button class="wl-segmented__item is-active" data-val="192">192 кбит/с</button>
+          <button class="wl-segmented__item" data-val="256">256</button>
+          <button class="wl-segmented__item" data-val="320">320</button>
+        `;
+        document.getElementById("ytMetaMode").textContent = "MP3 · 192 кбит/с";
+      } else {
+        qSeg.innerHTML = `
+          <button class="wl-segmented__item is-active" data-val="best">Лучшее</button>
+          <button class="wl-segmented__item" data-val="1080p">1080p</button>
+          <button class="wl-segmented__item" data-val="720p">720p</button>
+          <button class="wl-segmented__item" data-val="480p">480p</button>
+        `;
+        document.getElementById("ytMetaMode").textContent = "MP4 · Лучшее качество";
+      }
+    });
+    bindSegmented("ytQualSeg", (val) => {
+      const isAudio = document.querySelector("#ytModeSeg .is-active").dataset.val === "audio";
+      document.getElementById("ytMetaMode").textContent = isAudio ? `MP3 · ${val} кбит/с` : `MP4 · ${val === "best" ? "Лучшее" : val}`;
+    });
+
+    function pasteDemoUrl() {
+      document.getElementById("ytUrl").value = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+      notify("Ссылка вставлена из буфера обмена");
+    }
+
+    let ytInt = null;
+    function runYtDemo() {
+      clearInterval(ytInt);
+      let pct = 0;
+      const fill = document.getElementById("ytProgFill");
+      const pctEl = document.getElementById("ytProgPct");
+      const spd = document.getElementById("ytSpeed");
+      appendLog("[yt-dlp] Старт загрузки: " + document.getElementById("ytUrl").value);
+      ytInt = setInterval(() => {
+        pct = Math.min(100, pct + Math.floor(7 + Math.random() * 11));
+        fill.style.width = pct + "%";
+        pctEl.textContent = pct + "%";
+        if (pct < 90) {
+          spd.textContent = `${(5.2 + Math.random() * 4.5).toFixed(1)} МБ/с · осталось 00:0${Math.max(1, Math.ceil((100 - pct) / 20))}`;
+        } else if (pct < 100) {
+          spd.textContent = "Склейка видео и аудио (FFmpeg)…";
+        } else {
+          clearInterval(ytInt);
+          spd.textContent = "Готово ✓ Сохранено в Downloads";
+          notify("Видео успешно скачано ✓");
+        }
+      }, 220);
+    }
+
+    function syncYtChips() {
+      const p = document.getElementById("drawerProxy").value.trim();
+      const c = document.getElementById("drawerCookies").value;
+      const pTag = document.getElementById("ytProxyTag");
+      const cTag = document.getElementById("ytCookieTag");
+      pTag.textContent = p ? "Прокси: включён" : "Прокси: выкл";
+      pTag.classList.toggle("wl-tag--accent", !!p);
+      cTag.textContent = c !== "none" ? `Cookies: ${c}` : "Cookies: выкл";
+      cTag.classList.toggle("wl-tag--accent", c !== "none");
+    }
+
+    /* ---------- Video -> MP3 Demo Queue ---------- */
+    const mp3Queue = [
+      { name: "interview_record_final.mp4", dur: "18:42", status: "done" },
+      { name: "screen_demo_legato.mkv", dur: "03:15", status: "idle" },
+    ];
+    function renderMp3Table() {
+      document.getElementById("mp3CountBadge").textContent = mp3Queue.length;
+      document.getElementById("mp3TableBody").innerHTML = mp3Queue.map((f, i) => `
+        <tr>
+          <td style="font-weight:500">${f.name}</td>
+          <td class="muted">${f.dur}</td>
+          <td>
+            ${f.status === "done"
+              ? '<span class="wl-tag wl-tag--ok">Готово ✓</span>'
+              : f.status === "run"
+              ? '<span class="wl-tag wl-tag--accent">Конвертация…</span>'
+              : '<span class="wl-tag">Ожидает</span>'}
+          </td>
+          <td style="text-align:right">
+            ${f.status === "done"
+              ? '<button class="wl-btn wl-btn--xs wl-btn--soft" onclick="switchTool(\'trim\')">Нарезать</button>'
+              : `<button class="wl-btn wl-btn--xs wl-btn--ghost" onclick="mp3Queue.splice(${i},1); renderMp3Table()">✕</button>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+    function addDemoMp3File() {
+      mp3Queue.push({ name: `new_video_${mp3Queue.length + 1}.mp4`, dur: "05:24", status: "idle" });
+      renderMp3Table();
+      notify("Файл добавлен в очередь");
+    }
+    function runMp3Demo() {
+      mp3Queue.forEach((f) => { if (f.status !== "done") f.status = "run"; });
+      renderMp3Table();
+      setTimeout(() => {
+        mp3Queue.forEach((f) => f.status = "done");
+        renderMp3Table();
+        notify("Все файлы конвертированы в MP3 ✓");
+      }, 900);
+    }
+    bindSegmented("mp3BitrateSeg", (v) => notify(`Выбран битрейт ${v} кбит/с`));
+    bindSegmented("mp3DestSeg", (v) => {
+      document.getElementById("mp3DestLbl").textContent = v === "src" ? "Рядом с исходным видео" : "C:\\Users\\0whit\\Downloads\\newmusic";
+    });
+
+    /* ---------- Interactive Waveform Canvas (Audio Trimmer) ---------- */
+    const totalSec = 45.0;
+    let trimStart = 8.5, trimEnd = 27.0, playhead = 14.2;
+    let isPlaying = false, previewOnly = false, dragHandle = null, lastFrame = 0;
+
+    // Deterministic pleasant audio peaks
+    const peaks = Array.from({ length: 180 }, (_, i) => {
+      const t = i / 180;
+      const env = 0.25 + 0.65 * Math.abs(Math.sin(t * Math.PI * 5.5 + 0.4));
+      const detail = 0.72 + 0.28 * Math.sin(i * 1.9) * Math.cos(i * 0.7);
+      return Math.max(0.08, Math.min(0.98, env * detail));
+    });
+
+    function fmtSec(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = (s % 60).toFixed(1).padStart(4, "0");
+      return `${String(m).padStart(2, "0")}:${r}`;
+    }
+
+    function drawWaveform() {
+      const canvas = document.getElementById("waveCanvas");
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const cs = getComputedStyle(rootEl);
+      const w = rect.width, h = rect.height;
+      const topPad = 20, padX = 10;
+      const trackW = w - padX * 2, trackH = h - topPad - 6;
+      const midY = topPad + trackH / 2;
+
+      const xOf = (sec) => padX + (sec / totalSec) * trackW;
+      const sx = xOf(trimStart), ex = xOf(trimEnd), px = xOf(playhead);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Ruler
+      ctx.font = `10px ${cs.getPropertyValue("--wl-font")}`;
+      ctx.fillStyle = cs.getPropertyValue("--wl-text-3").trim();
+      for (let t = 0; t <= totalSec; t += 5) {
+        const x = xOf(t);
+        ctx.fillText(fmtSec(t).slice(0, 5), Math.min(w - 34, Math.max(4, x - 12)), 12);
+      }
+
+      // Selection highlight & dimmed sides
+      ctx.fillStyle = cs.getPropertyValue("--wl-wave-sel").trim();
+      ctx.fillRect(sx, topPad, Math.max(1, ex - sx), trackH);
+      ctx.fillStyle = cs.getPropertyValue("--wl-wave-dim").trim();
+      ctx.fillRect(padX, topPad, Math.max(0, sx - padX), trackH);
+      ctx.fillRect(ex, topPad, Math.max(0, padX + trackW - ex), trackH);
+
+      // Waveform bars
+      const activeCol = cs.getPropertyValue("--wl-wave-active").trim();
+      const mutedCol = cs.getPropertyValue("--wl-wave-muted").trim();
+      const step = trackW / peaks.length;
+      const barW = Math.max(1.5, step * 0.64);
+      peaks.forEach((amp, i) => {
+        const bx = padX + (i + 0.5) * step;
+        const hh = amp * (trackH * 0.44);
+        ctx.fillStyle = (bx >= sx && bx <= ex) ? activeCol : mutedCol;
+        ctx.beginPath();
+        ctx.roundRect(bx - barW / 2, midY - hh, barW, hh * 2, barW / 2);
+        ctx.fill();
+      });
+
+      // Selection top/bottom lines
+      ctx.strokeStyle = activeCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, topPad + 1); ctx.lineTo(ex, topPad + 1);
+      ctx.moveTo(sx, topPad + trackH - 1); ctx.lineTo(ex, topPad + trackH - 1);
+      ctx.stroke();
+
+      // Start (green) & End (crimson/rose) handles
+      const drawHandle = (x, color, leftSide) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(x, topPad); ctx.lineTo(x, topPad + trackH); ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(leftSide ? x - 9 : x, midY - 12, 9, 24, 3);
+        ctx.fill();
+      };
+      drawHandle(sx, cs.getPropertyValue("--wl-success").trim(), true);
+      drawHandle(ex, cs.getPropertyValue("--wl-danger").trim(), false);
+
+      // Playhead
+      const phCol = cs.getPropertyValue("--wl-wave-playhead").trim();
+      ctx.strokeStyle = phCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, topPad - 2); ctx.lineTo(px, topPad + trackH + 2); ctx.stroke();
+      ctx.fillStyle = phCol;
+      ctx.beginPath(); ctx.moveTo(px - 5, topPad - 6); ctx.lineTo(px + 5, topPad - 6); ctx.lineTo(px, topPad + 1); ctx.fill();
+
+      // Update labels
+      document.getElementById("trimNowLbl").textContent = `Текущее время: ${fmtSec(playhead)} / ${fmtSec(totalSec)}`;
+      document.getElementById("trimLenLbl").textContent = `Фрагмент: ${fmtSec(trimEnd - trimStart)}`;
+      document.getElementById("trimStartTag").textContent = fmtSec(trimStart);
+      document.getElementById("trimEndTag").textContent = fmtSec(trimEnd);
+      document.getElementById("trimOutName").value = `podcast_intro_${fmtSec(trimStart).slice(0,5).replace(":","-")}_${fmtSec(trimEnd).slice(0,5).replace(":","-")}`;
+    }
+
+    const waveCanvas = document.getElementById("waveCanvas");
+    function secFromEvent(e) {
+      const r = waveCanvas.getBoundingClientRect();
+      const padX = 10, trackW = r.width - 20;
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left - padX) / trackW));
+      return ratio * totalSec;
+    }
+    waveCanvas.addEventListener("mousedown", (e) => {
+      const r = waveCanvas.getBoundingClientRect();
+      const padX = 10, trackW = r.width - 20;
+      const sx = padX + (trimStart / totalSec) * trackW;
+      const ex = padX + (trimEnd / totalSec) * trackW;
+      const mx = e.clientX - r.left;
+      if (Math.abs(mx - sx) < 13) dragHandle = "start";
+      else if (Math.abs(mx - ex) < 13) dragHandle = "end";
+      else { dragHandle = "seek"; playhead = secFromEvent(e); previewOnly = false; drawWaveform(); }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragHandle) return;
+      const s = secFromEvent(e);
+      if (dragHandle === "start") trimStart = Math.max(0, Math.min(s, trimEnd - 0.5));
+      else if (dragHandle === "end") trimEnd = Math.min(totalSec, Math.max(s, trimStart + 0.5));
+      else if (dragHandle === "seek") playhead = s;
+      drawWaveform();
+    });
+    window.addEventListener("mouseup", () => { dragHandle = null; });
+
+    function toggleTrimPlay() {
+      isPlaying = !isPlaying;
+      previewOnly = false;
+      document.getElementById("trimPlayBtn").textContent = isPlaying ? "⏸ Пауза" : "▶ Воспроизвести";
+      if (isPlaying) { lastFrame = performance.now(); requestAnimationFrame(stepPlay); }
+    }
+    function playTrimSelection() {
+      playhead = trimStart;
+      isPlaying = true;
+      previewOnly = true;
+      document.getElementById("trimPlayBtn").textContent = "⏸ Пауза";
+      lastFrame = performance.now();
+      requestAnimationFrame(stepPlay);
+    }
+    function stepPlay(now) {
+      if (!isPlaying) return;
+      const dt = (now - lastFrame) / 1000;
+      lastFrame = now;
+      playhead += dt;
+      if (previewOnly && playhead >= trimEnd) {
+        playhead = trimEnd; isPlaying = false; previewOnly = false;
+        document.getElementById("trimPlayBtn").textContent = "▶ Воспроизвести";
+        drawWaveform();
+        return;
+      }
+      if (playhead >= totalSec) { playhead = 0; }
+      drawWaveform();
+      requestAnimationFrame(stepPlay);
+    }
+    function nudgePlayhead(delta) {
+      playhead = Math.max(0, Math.min(totalSec, playhead + delta));
+      drawWaveform();
+    }
+    function markHere(which) {
+      if (which === "start") trimStart = Math.min(playhead, trimEnd - 0.5);
+      else trimEnd = Math.max(playhead, trimStart + 0.5);
+      drawWaveform();
+    }
+
+    /* ---------- Drawers & Command Palette ---------- */
+    function openDrawer(sec) {
+      document.getElementById("drawerMask").classList.add("is-open");
+      document.getElementById("settingsDrawer").classList.add("is-open");
+      if (sec) {
+        const el = document.getElementById("sec-" + sec);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    function closeDrawer() {
+      document.getElementById("drawerMask").classList.remove("is-open");
+      document.getElementById("settingsDrawer").classList.remove("is-open");
+    }
+    function toggleLog(force) {
+      const el = document.getElementById("logDrawer");
+      const open = typeof force === "boolean" ? force : !el.classList.contains("is-open");
+      el.classList.toggle("is-open", open);
+    }
+    function appendLog(line) {
+      const pre = document.getElementById("logPre");
+      pre.textContent += "\n" + line;
+      pre.scrollTop = pre.scrollHeight;
+    }
+
+    const COMMANDS = [
+      { label: "Скриншот области экрана", desc: "Alt+Shift+S", run: () => { switchTool("screenshots"); simulateCapture("Область экрана", "1140 × 640"); } },
+      { label: "Скриншот всего экрана", desc: "Alt+Shift+F", run: () => { switchTool("screenshots"); simulateCapture("Весь экран", "2560 × 1440"); } },
+      { label: "Открыть инструмент: Скачать с YouTube", desc: "YouTube", run: () => switchTool("youtube") },
+      { label: "Открыть инструмент: Видео → MP3", desc: "FFmpeg", run: () => switchTool("mp3") },
+      { label: "Открыть инструмент: Нарезка аудио", desc: "Редактор волны", run: () => switchTool("trim") },
+      { label: "Переключить тему (Legato / Legato Dark)", desc: "Внешний вид", run: () => toggleQuickDark() },
+      { label: "Свернуть / развернуть левую панель", desc: "Навигация", run: () => toggleRail() },
+      { label: "Открыть настройки (Прокси, Cookies, Хоткеи)", desc: "Drawer", run: () => openDrawer() },
+      { label: "Показать / скрыть лог движков", desc: "Консоль", run: () => toggleLog() },
+    ];
+    let cmdIdx = 0;
+    function openCmd() {
+      document.getElementById("cmdModal").classList.add("is-open");
+      const inp = document.getElementById("cmdInput");
+      inp.value = "";
+      cmdIdx = 0;
+      renderCmdList();
+      setTimeout(() => inp.focus(), 30);
+    }
+    function closeCmd() {
+      document.getElementById("cmdModal").classList.remove("is-open");
+    }
+    function renderCmdList() {
+      const q = document.getElementById("cmdInput").value.trim().toLowerCase();
+      const filtered = COMMANDS.filter((c) => c.label.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q));
+      if (cmdIdx >= filtered.length) cmdIdx = 0;
+      const list = document.getElementById("cmdList");
+      list.innerHTML = filtered.length
+        ? filtered.map((c, i) => `
+            <button class="cmd-item ${i === cmdIdx ? "is-selected" : ""}" onclick="execCmd(${COMMANDS.indexOf(c)})">
+              <span>${c.label}</span>
+              <span class="cmd-item__desc">${c.desc}</span>
+            </button>
+          `).join("")
+        : `<div style="padding:24px; text-align:center; color:var(--wl-text-3)">Ничего не найдено</div>`;
+    }
+    function execCmd(index) {
+      closeCmd();
+      COMMANDS[index].run();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCmd();
+      } else if (e.key === "Escape") {
+        closeCmd();
+        closeDrawer();
+        closeEditorModal();
+      } else if (document.getElementById("cmdModal").classList.contains("is-open")) {
+        const items = document.querySelectorAll("#cmdList .cmd-item");
+        if (e.key === "ArrowDown") { e.preventDefault(); cmdIdx = (cmdIdx + 1) % Math.max(1, items.length); renderCmdList(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); cmdIdx = (cmdIdx - 1 + items.length) % Math.max(1, items.length); renderCmdList(); }
+        else if (e.key === "Enter" && items[cmdIdx]) { e.preventDefault(); items[cmdIdx].click(); }
+      }
+    });
+
+    window.addEventListener("resize", () => { if (currentTool === "trim") drawWaveform(); });
+
+    // Initial render
+    renderShots();
+    renderMp3Table();
+  </script>
+</body>
+</html>
