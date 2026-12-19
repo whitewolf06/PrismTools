@@ -44,6 +44,7 @@ from .styles import (
     make_divider,
 )
 from .tab_dev import DevPocketTab
+from .tab_images import ImageConverterTab
 from .tab_mp3 import VideoToMp3Tab
 from .tab_overview import OverviewPage
 from .tab_screenshot import ScreenshotTab
@@ -103,7 +104,8 @@ PAGE_TITLES: dict[str, str] = {
     "overview": "Обзор",
     "shots": "Скриншоты",
     "video": "Запись и видео",
-    "yt": "Скачать с YouTube",
+    "images": "Изображения",
+    "yt": "Загрузчик",
     "mp3": "Видео → MP3",
     "trim": "Нарезка аудио",
     "dev": "Dev-карман",
@@ -144,6 +146,7 @@ class MainWindow(QMainWindow):
         self.overview_page = OverviewPage(self.settings, self.media_library, self)
         self.screenshot_tab = ScreenshotTab(self.settings, self)
         self.video_tab = VideoStudioTab(self.settings, self.media_library, self)
+        self.images_tab = ImageConverterTab(self.settings, self.media_library, self)
         self.youtube_tab = YouTubeTab(self.settings, self)
         self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self)
         self.trim_tab = AudioTrimTab(self.settings, self.media_library, self)
@@ -154,6 +157,7 @@ class MainWindow(QMainWindow):
             "overview": self.overview_page,
             "shots": self.screenshot_tab,
             "video": self.video_tab,
+            "images": self.images_tab,
             "yt": self.youtube_tab,
             "mp3": self.mp3_tab,
             "trim": self.trim_tab,
@@ -165,7 +169,8 @@ class MainWindow(QMainWindow):
             "overview": " Обзор",
             "shots": " Скриншоты",
             "video": " Запись и видео",
-            "yt": " YouTube",
+            "images": " Изображения",
+            "yt": " Загрузчик",
             "mp3": " Видео → MP3",
             "trim": " Нарезка аудио",
             "dev": " Dev-карман",
@@ -175,6 +180,7 @@ class MainWindow(QMainWindow):
             "overview": "overview",
             "shots": "shots",
             "video": "record",
+            "images": "images",
             "yt": "youtube",
             "mp3": "mp3",
             "trim": "trim",
@@ -245,7 +251,7 @@ class MainWindow(QMainWindow):
         grp.setObjectName("NavGroupLabel")
         sb.addWidget(grp)
 
-        for key in ("shots", "video", "yt", "mp3", "trim", "dev"):
+        for key in ("shots", "video", "images", "yt", "mp3", "trim", "dev"):
             sb.addWidget(self._make_nav_button(key))
 
         sb.addStretch(1)
@@ -385,10 +391,12 @@ class MainWindow(QMainWindow):
         # Cross-tool handoffs
         self.mp3_tab.send_to_trim_requested.connect(self._open_in_trimmer)
         self.youtube_tab.send_to_trim_requested.connect(self._open_in_trimmer)
+        self.youtube_tab.send_to_video_requested.connect(self._open_in_video_studio)
 
         # Open Settings focused on relevant section
         self.screenshot_tab.open_settings_requested.connect(self._open_settings_section)
         self.video_tab.open_settings_requested.connect(self._open_settings_section)
+        self.images_tab.open_settings_requested.connect(self._open_settings_section)
         self.youtube_tab.open_settings_requested.connect(self._open_settings_section)
         self.mp3_tab.open_settings_requested.connect(self._open_settings_section)
         self.trim_tab.open_settings_requested.connect(self._open_settings_section)
@@ -406,13 +414,15 @@ class MainWindow(QMainWindow):
 
         self.screenshot_tab.activity_logged.connect(self.overview_page.add_activity)
         self.video_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.images_tab.activity_logged.connect(self.overview_page.add_activity)
         self.youtube_tab.activity_logged.connect(self.overview_page.add_activity)
         self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
         self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
 
-        # Cross-tool MediaLibrary sync (YouTube + Recordings -> MP3 -> Trimmer -> Video Studio -> Overview)
+        # Cross-tool MediaLibrary sync
         self.screenshot_tab.media_created.connect(self.media_library.register_file)
         self.video_tab.media_created.connect(self.media_library.register_file)
+        self.images_tab.media_created.connect(self.media_library.register_file)
         self.youtube_tab.media_created.connect(self.media_library.register_file)
         self.mp3_tab.media_created.connect(self.media_library.register_file)
         self.trim_tab.media_created.connect(self.media_library.register_file)
@@ -465,6 +475,8 @@ class MainWindow(QMainWindow):
         elif page_key == "video":
             self.video_tab.refresh_recordings_list()
             self.video_tab.refresh_library_suggestions()
+        elif page_key == "images":
+            self.images_tab.refresh_library_suggestions()
         elif page_key == "mp3":
             self.mp3_tab.refresh_library_suggestions()
         elif page_key == "trim":
@@ -477,6 +489,10 @@ class MainWindow(QMainWindow):
     def _open_in_trimmer(self, file_path: str) -> None:
         self.navigate_to("trim")
         self.trim_tab.load_file(file_path)
+
+    def _open_in_video_studio(self, file_path: str) -> None:
+        self.navigate_to("video")
+        self.video_tab.load_video_for_compress(file_path, switch_tab=True)
 
     # ---------- Live Counters & Settings Sync ----------
     def _on_shots_library_changed(self, count: int) -> None:
@@ -498,6 +514,7 @@ class MainWindow(QMainWindow):
     def _on_media_library_changed(self) -> None:
         self.video_tab.refresh_recordings_list()
         self.video_tab.refresh_library_suggestions()
+        self.images_tab.refresh_library_suggestions()
         self.mp3_tab.refresh_library_suggestions()
         self.trim_tab.refresh_library_suggestions()
         self.overview_page.refresh_from_settings()
@@ -505,6 +522,7 @@ class MainWindow(QMainWindow):
     def _on_settings_updated(self) -> None:
         self.screenshot_tab.sync_from_settings()
         self.video_tab.sync_from_settings()
+        self.images_tab.sync_from_settings()
         self.youtube_tab.sync_from_settings()
         self.mp3_tab.sync_from_settings()
         self.trim_tab.sync_from_settings()
@@ -794,6 +812,7 @@ class MainWindow(QMainWindow):
         self.overview_page.apply_theme(tn, an)
         self.screenshot_tab.apply_theme(tn, an)
         self.video_tab.apply_theme(tn, an)
+        self.images_tab.apply_theme(tn, an)
         self.youtube_tab.apply_theme(tn, an)
         self.mp3_tab.apply_theme(tn, an)
         self.trim_tab.apply_theme(tn, an)
@@ -844,6 +863,7 @@ class MainWindow(QMainWindow):
 
         if (
             self.video_tab.is_busy()
+            or self.images_tab.is_busy()
             or self.mp3_tab.is_busy()
             or self.youtube_tab.is_busy()
             or self.trim_tab.is_busy()
@@ -875,6 +895,7 @@ class MainWindow(QMainWindow):
         if self._tray is not None:
             self._tray.hide()
         self.video_tab.wait_for_stop()
+        self.images_tab.wait_for_stop()
         self.mp3_tab.wait_for_stop()
         self.youtube_tab.wait_for_stop()
         self.trim_tab.wait_for_stop()

@@ -283,7 +283,7 @@ class TrayPopoverWidget(QWidget):
         self.edit_last_row.clicked.connect(self._on_edit_last)
         links_v.addWidget(self.edit_last_row)
 
-        self.yt_clip_row = _PopoverActionRow("youtube", "Скачать YouTube из буфера", trailing="›")
+        self.yt_clip_row = _PopoverActionRow("youtube", "Скачать по ссылке из буфера", trailing="›")
         self.yt_clip_row.clicked.connect(self._on_yt_clipboard)
         links_v.addWidget(self.yt_clip_row)
 

@@ -12,11 +12,12 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.8.0"
+APP_VERSION = "0.9.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
     "rec": "Recordings",
+    "img": "Images",
     "yt": "YouTube",
     "mp3": "MP3",
     "trim": "Clips",
@@ -70,6 +71,18 @@ AUDIO_EXTENSIONS = {
     ".opus",
     ".wma",
     ".oga",
+}
+
+IMAGE_EXTENSIONS = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".bmp",
+    ".gif",
+    ".tif",
+    ".tiff",
+    ".ico",
 }
 
 MEDIA_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
@@ -307,6 +320,13 @@ class AppSettings:
     video_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
     video_custom_dir: str = ""
 
+    # Image Converter / Optimizer
+    img_format: str = "webp"  # "webp" | "jpg" | "png" | "ico"
+    img_quality: int = 85
+    img_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
+    img_custom_dir: str = ""
+    img_strip_exif: bool = True
+
     # ---------- Resolved Effective Tool Directories ----------
     def get_workspace_subdir(self, category: str) -> str:
         root = Path(self.workspace_root or get_default_workspace_root())
@@ -328,6 +348,12 @@ class AppSettings:
         if self.video_output_mode == "custom" and self.video_custom_dir.strip():
             return self.video_custom_dir.strip()
         return self.get_recordings_dir()
+
+    def get_images_dir(self) -> str:
+        """Return effective target folder for Image Converter when mode != 'source'."""
+        if self.img_output_mode == "custom" and self.img_custom_dir.strip():
+            return self.img_custom_dir.strip()
+        return self.get_workspace_subdir("img")
 
     def get_youtube_dir(self) -> str:
         if self.yt_use_custom_dir and self.yt_output_dir.strip():
@@ -373,6 +399,7 @@ class AppSettings:
             self.trim_output_mode = "workspace"
             self.trim_use_source_dir = False
             self.video_output_mode = "workspace"
+            self.img_output_mode = "workspace"
         self.ensure_workspace_folders()
 
     def normalized(self) -> "AppSettings":
@@ -429,6 +456,13 @@ class AppSettings:
             self.rec_fps = 30
         if self.video_output_mode not in ("workspace", "source", "custom"):
             self.video_output_mode = "workspace"
+        if not self.img_custom_dir:
+            self.img_custom_dir = self.get_workspace_subdir("img")
+        if self.img_format not in ("webp", "jpg", "png", "ico"):
+            self.img_format = "webp"
+        self.img_quality = max(40, min(100, int(self.img_quality)))
+        if self.img_output_mode not in ("workspace", "source", "custom"):
+            self.img_output_mode = "workspace"
 
         if self.shot_format not in ("png", "jpg"):
             self.shot_format = "png"

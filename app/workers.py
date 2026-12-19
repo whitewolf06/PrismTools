@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import array
+import json
 import os
 import re
 import subprocess
 import threading
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Optional
 
@@ -365,6 +368,200 @@ class AudioExtractWorker(QThread):
             pass
 
 
+def detect_media_service(url: str) -> tuple[str, str, bool, bool]:
+    """Detect platform from URL.
+
+    Returns (service_id, display_name, is_audio_first, looks_like_playlist).
+    """
+    raw = url.strip()
+    if not raw:
+        return ("", "", False, False)
+    if not raw.startswith(("http://", "https://")):
+        return ("unknown", "Введите ссылку (https://...)", False, False)
+
+    try:
+        parsed = urllib.parse.urlparse(raw)
+    except Exception:
+        return ("generic", "Сайт (yt-dlp)", False, False)
+
+    host = (parsed.hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    path = (parsed.path or "").lower()
+    query = urllib.parse.parse_qs(parsed.query or "")
+
+    if host == "music.youtube.com":
+        is_pl = "list" in query or "/playlist" in path
+        return ("yt_music", "YouTube Music", True, is_pl)
+    if host in ("youtube.com", "m.youtube.com", "youtu.be"):
+        is_pl = "list" in query or "/playlist" in path
+        return ("youtube", "YouTube", False, is_pl)
+    if host in ("vk.com", "m.vk.com", "vkvideo.ru", "vk.ru"):
+        is_pl = "playlist" in path or "audios" in path
+        is_audio = "audio" in path and "video" not in path
+        return ("vk", "VK Музыка" if is_audio else "VK Видео / VK", is_audio, is_pl)
+    if host.endswith("rutube.ru"):
+        return ("rutube", "Rutube", False, "/plst/" in path)
+    if host.endswith("soundcloud.com"):
+        return ("soundcloud", "SoundCloud", True, "/sets/" in path)
+    if host.endswith("twitch.tv"):
+        return ("twitch", "Twitch", False, False)
+    if host.endswith("bandcamp.com"):
+        return ("bandcamp", "Bandcamp", True, "/album/" in path)
+    if host.endswith("tiktok.com"):
+        return ("tiktok", "TikTok", False, False)
+    if host.endswith("vimeo.com"):
+        return ("vimeo", "Vimeo", False, "/album/" in path or "/showcase/" in path)
+    if host.endswith("dzen.ru"):
+        return ("dzen", "Дзен", False, False)
+    if host:
+        return ("generic", f"{host} (yt-dlp)", False, "playlist" in path or "list" in query)
+    return ("generic", "Сайт (yt-dlp)", False, False)
+
+
+class MediaPreviewWorker(QThread):
+    """Fetch video/audio/playlist metadata and optional thumbnail via yt-dlp without downloading."""
+
+    preview_ready = Signal(bool, dict, str)  # ok, info_dict, error_message
+
+    def __init__(
+        self,
+        url: str,
+        proxy: str = "",
+        cookies_browser: str = "none",
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.url = url.strip()
+        self.proxy = proxy.strip()
+        self.cookies_browser = cookies_browser
+        self._cancel_event = threading.Event()
+        self._lock = threading.Lock()
+        self._proc: Optional[subprocess.Popen] = None
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        with self._lock:
+            p = self._proc
+        if p is not None:
+            kill_process_tree(p)
+
+    def run(self) -> None:
+        yt_dlp_path = find_yt_dlp()
+        if not yt_dlp_path:
+            self.preview_ready.emit(False, {}, "Не найден bin/yt-dlp.exe.")
+            return
+
+        cmd = [
+            str(yt_dlp_path),
+            "--dump-single-json",
+            "--flat-playlist",
+            "--no-warnings",
+            "--skip-download",
+            "--encoding",
+            "utf-8",
+            "--playlist-end",
+            "50",
+        ]
+        js_rt = find_js_runtime()
+        if js_rt:
+            cmd.extend(["--js-runtimes", f"{js_rt[0]}:{js_rt[1]}"])
+        if self.proxy:
+            cmd.extend(["--proxy", self.proxy])
+        if self.cookies_browser in ("chrome", "edge", "firefox"):
+            cmd.extend(["--cookies-from-browser", self.cookies_browser])
+        cmd.append(self.url)
+
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                creationflags=get_subprocess_flags(),
+            )
+            with self._lock:
+                self._proc = proc
+            stdout, stderr = proc.communicate(timeout=30)
+            ret = proc.returncode
+        except subprocess.TimeoutExpired:
+            with self._lock:
+                p = self._proc
+            if p is not None:
+                kill_process_tree(p)
+            self.preview_ready.emit(False, {}, "Таймаут получения данных по ссылке.")
+            return
+        except Exception as exc:
+            self.preview_ready.emit(False, {}, f"Ошибка запуска yt-dlp: {exc}")
+            return
+        finally:
+            with self._lock:
+                self._proc = None
+
+        if self._cancel_event.is_set():
+            return
+
+        if ret != 0 or not stdout.strip():
+            err = translate_yt_dlp_error(stderr or "", ret or 1)
+            self.preview_ready.emit(False, {}, err)
+            return
+
+        try:
+            data = json.loads(stdout.strip().splitlines()[-1])
+        except Exception:
+            self.preview_ready.emit(False, {}, "Не удалось разобрать ответ сервиса.")
+            return
+
+        is_playlist = data.get("_type") == "playlist" or isinstance(data.get("entries"), list)
+        entries = data.get("entries") if isinstance(data.get("entries"), list) else []
+        playlist_count = int(data.get("playlist_count") or len(entries) or 0)
+        title = str(data.get("title") or "").strip()
+        uploader = str(data.get("uploader") or data.get("channel") or data.get("creator") or "").strip()
+        duration = data.get("duration")
+        thumb_url = str(data.get("thumbnail") or "").strip()
+        if not thumb_url and isinstance(data.get("thumbnails"), list) and data["thumbnails"]:
+            thumb_url = str(data["thumbnails"][-1].get("url") or "").strip()
+        if not thumb_url and entries:
+            first = entries[0] or {}
+            thumb_url = str(first.get("thumbnail") or "").strip()
+            if not thumb_url and isinstance(first.get("thumbnails"), list) and first["thumbnails"]:
+                thumb_url = str(first["thumbnails"][-1].get("url") or "").strip()
+
+        thumb_bytes = b""
+        if thumb_url and thumb_url.startswith(("http://", "https://")) and not self._cancel_event.is_set():
+            try:
+                handlers = []
+                if self.proxy and self.proxy.startswith(("http://", "https://")):
+                    handlers.append(urllib.request.ProxyHandler({"http": self.proxy, "https": self.proxy}))
+                opener = urllib.request.build_opener(*handlers)
+                req = urllib.request.Request(thumb_url, headers={"User-Agent": "Mozilla/5.0"})
+                with opener.open(req, timeout=6) as resp:
+                    thumb_bytes = resp.read(2 * 1024 * 1024)
+            except Exception:
+                thumb_bytes = b""
+
+        if self._cancel_event.is_set():
+            return
+
+        info = {
+            "title": title or "Без названия",
+            "uploader": uploader,
+            "duration": float(duration) if isinstance(duration, (int, float)) and duration > 0 else 0.0,
+            "extractor": str(data.get("extractor_key") or data.get("extractor") or "").strip(),
+            "is_playlist": is_playlist and playlist_count > 1,
+            "playlist_count": playlist_count,
+            "thumb_bytes": thumb_bytes,
+        }
+        self.preview_ready.emit(True, info, "")
+
+
 def build_yt_dlp_command(
     yt_dlp_path: Path,
     ffmpeg_path: Optional[Path],
@@ -375,19 +572,20 @@ def build_yt_dlp_command(
     output_dir: str,
     proxy: str = "",
     cookies_browser: str = "none",
+    download_playlist: bool = False,
 ) -> list[str]:
-    """Build a reliable yt-dlp CLI command for video (MP4) or audio (MP3) download."""
+    """Build a reliable multi-service yt-dlp CLI command for video (MP4) or audio (MP3) download."""
     cmd = [
         str(yt_dlp_path),
         "--newline",
         "--no-color",
         "--encoding",
         "utf-8",
-        "--no-playlist",
+        "--yes-playlist" if download_playlist else "--no-playlist",
         "--windows-filenames",
         "--no-simulate",
         "--print",
-        "before_dl:@@TITLE@@%(title)s",
+        "before_dl:@@ITEM@@%(playlist_index)s|%(playlist_count)s|%(title)s",
         "--print",
         "after_move:@@FILEPATH@@%(filepath)s",
         "--progress-template",
@@ -408,7 +606,12 @@ def build_yt_dlp_command(
         rt_name, rt_path = js_rt
         cmd.extend(["--js-runtimes", f"{rt_name}:{rt_path}"])
 
-    out_template = str(Path(output_dir) / "%(title).160s.%(ext)s")
+    if download_playlist:
+        out_template = str(
+            Path(output_dir) / "%(playlist_title,Playlist).80s" / "%(playlist_index)02d - %(title).130s.%(ext)s"
+        )
+    else:
+        out_template = str(Path(output_dir) / "%(title).160s.%(ext)s")
     cmd.extend(["-o", out_template])
 
     if mode == "audio":
@@ -455,13 +658,14 @@ def _parse_float(value: str) -> Optional[float]:
 
 
 class YouTubeDownloadWorker(QThread):
-    """Download video (MP4) or audio (MP3) from YouTube using yt-dlp."""
+    """Download video (MP4), audio (MP3), or playlists from YouTube, VK, Rutube, SoundCloud, etc. via yt-dlp."""
 
     title_received = Signal(str)
     status_changed = Signal(str)
     progress_updated = Signal(int, str, str)  # percent (-1 = indeterminate), speed_str, detail_str
+    file_downloaded = Signal(str)  # emitted per completed item (useful for playlists)
     log_line = Signal(str)
-    finished_download = Signal(bool, str, str, bool)  # success, message, file_path, cancelled
+    finished_download = Signal(bool, str, str, bool)  # success, message, last_file_path, cancelled
 
     def __init__(
         self,
@@ -472,6 +676,7 @@ class YouTubeDownloadWorker(QThread):
         output_dir: str,
         proxy: str = "",
         cookies_browser: str = "none",
+        download_playlist: bool = False,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -482,6 +687,7 @@ class YouTubeDownloadWorker(QThread):
         self.output_dir = output_dir
         self.proxy = proxy.strip()
         self.cookies_browser = cookies_browser
+        self.download_playlist = download_playlist
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
         self._process: Optional[subprocess.Popen] = None
@@ -530,12 +736,14 @@ class YouTubeDownloadWorker(QThread):
             output_dir=self.output_dir,
             proxy=self.proxy,
             cookies_browser=self.cookies_browser,
+            download_playlist=self.download_playlist,
         )
 
-        # Hide sensitive proxy credentials if present when logging
+        _, svc_name, _, _ = detect_media_service(self.url)
+        svc_label = svc_name or "сервису"
         self.log_line.emit(f"$ {' '.join(cmd)}")
-        self.status_changed.emit("Получение информации о видео...")
-        self.progress_updated.emit(-1, "—", "Подключение к YouTube...")
+        self.status_changed.emit(f"Получение информации ({svc_label})...")
+        self.progress_updated.emit(-1, "—", f"Подключение к {svc_label}...")
 
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
@@ -565,8 +773,8 @@ class YouTubeDownloadWorker(QThread):
         collected_logs: list[str] = []
         final_filepath = ""
         already_downloaded_path = ""
+        downloaded_files: list[str] = []
         stream_index = 0
-        seen_title = False
 
         if proc.stdout is not None:
             for raw_line in proc.stdout:
@@ -578,10 +786,24 @@ class YouTubeDownloadWorker(QThread):
                 if not line:
                     continue
 
+                if line.startswith("@@ITEM@@"):
+                    payload = line[len("@@ITEM@@") :]
+                    parts = payload.split("|", 2)
+                    if len(parts) == 3:
+                        p_idx, p_cnt, title = parts[0].strip(), parts[1].strip(), parts[2].strip()
+                        if title:
+                            stream_index = 0
+                            if self.download_playlist and p_idx.isdigit() and p_cnt.isdigit():
+                                display = f"[{p_idx}/{p_cnt}] {title}"
+                            else:
+                                display = title
+                            self.title_received.emit(display)
+                            self.log_line.emit(f"Название: {display}")
+                    continue
+
                 if line.startswith("@@TITLE@@"):
                     title = line[len("@@TITLE@@") :].strip()
-                    if title and not seen_title:
-                        seen_title = True
+                    if title:
                         self.title_received.emit(title)
                         self.log_line.emit(f"Название: {title}")
                     continue
@@ -590,6 +812,8 @@ class YouTubeDownloadWorker(QThread):
                     fp = line[len("@@FILEPATH@@") :].strip()
                     if fp:
                         final_filepath = fp
+                        downloaded_files.append(fp)
+                        self.file_downloaded.emit(fp)
                         self.log_line.emit(f"Итоговый файл: {fp}")
                     continue
 
@@ -644,7 +868,9 @@ class YouTubeDownloadWorker(QThread):
 
         if proc.returncode == 0:
             result_path = final_filepath or already_downloaded_path
-            if result_path and Path(result_path).is_file():
+            if len(downloaded_files) > 1:
+                msg = f"Готово! Скачан плейлист ({len(downloaded_files)} файлов)."
+            elif result_path and Path(result_path).is_file():
                 msg = f"Готово! Сохранён файл: {Path(result_path).name}"
             else:
                 msg = "Загрузка успешно завершена!"

@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Signal
 
 from .config import (
     AUDIO_EXTENSIONS,
+    IMAGE_EXTENSIONS as ALL_IMAGE_EXTENSIONS,
     MEDIA_EXTENSIONS,
     VIDEO_EXTENSIONS,
     AppSettings,
@@ -21,8 +22,9 @@ IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 RECORDING_EXTENSIONS = VIDEO_EXTENSIONS | {".gif"}
 
 CATEGORY_LABELS: dict[str, str] = {
-    "yt": "YouTube",
+    "yt": "Загрузчик",
     "rec": "Записи",
+    "img": "Изображения",
     "mp3": "MP3",
     "trim": "Нарезка",
     "shots": "Скриншоты",
@@ -226,6 +228,28 @@ class MediaLibraryService(QObject):
         """Return recent videos from Recordings and YouTube for 1-click compression & trimming."""
         return self.list_videos_for_mp3(limit=limit)
 
+    def list_images_for_converter(self, limit: int = 24) -> list[MediaItem]:
+        """Return recent screenshots + saved images so Image Converter can pick them in 1 click."""
+        merged: list[MediaItem] = []
+        seen: set[str] = set()
+        for item in self._session_items_for({"shots", "img"}, ALL_IMAGE_EXTENSIONS):
+            k = _norm_key(item.path)
+            if k not in seen:
+                seen.add(k)
+                merged.append(item)
+        shot_dirs = [self.settings.get_shots_dir()]
+        ws_shots = self.settings.get_workspace_subdir("shots")
+        if ws_shots.lower() != shot_dirs[0].lower():
+            shot_dirs.append(ws_shots)
+        for folder in shot_dirs:
+            for item in _scan_dir_items(folder, "shots", ALL_IMAGE_EXTENSIONS, limit=limit * 2):
+                k = _norm_key(item.path)
+                if k not in seen:
+                    seen.add(k)
+                    merged.append(item)
+        merged.sort(key=lambda x: x.mtime, reverse=True)
+        return merged[:limit]
+
     def list_media_for_trim(self, category_filter: str = "all", limit: int = 20) -> list[MediaItem]:
         """Return recent audio/video files across YouTube, MP3, and Clips for instant loading in Trimmer."""
         allowed_cats = {"yt", "mp3", "trim"} if category_filter == "all" else {category_filter}
@@ -278,6 +302,7 @@ class MediaLibraryService(QObject):
         return {
             "shots": len(_scan_dir_items(self.settings.get_shots_dir(), "shots", IMAGE_EXTENSIONS, limit=999)),
             "rec": len(_scan_dir_items(self.settings.get_recordings_dir(), "rec", RECORDING_EXTENSIONS, limit=999)),
+            "img": len(_scan_dir_items(self.settings.get_images_dir(), "img", ALL_IMAGE_EXTENSIONS, limit=999)),
             "yt": len(_scan_dir_items(self.settings.get_youtube_dir(), "yt", MEDIA_EXTENSIONS, limit=999)),
             "mp3": len(_scan_dir_items(self.settings.get_mp3_dir(), "mp3", AUDIO_EXTENSIONS, limit=999)),
             "trim": len(_scan_dir_items(self.settings.get_trim_dir(), "trim", AUDIO_EXTENSIONS, limit=999)),

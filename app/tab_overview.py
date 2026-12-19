@@ -315,13 +315,21 @@ class OverviewPage(QWidget):
         self.card_video.clicked.connect(lambda: self.navigate_requested.emit("video"))
         grid.addWidget(self.card_video, 0, 1)
 
+        self.card_images = _ModuleQuickCard(
+            "images",
+            "Конвертер изображений",
+            "Пакетно: WebP, JPG, PNG, сборка ICO (16..256), ресайз и очистка EXIF.",
+        )
+        self.card_images.clicked.connect(lambda: self.navigate_requested.emit("images"))
+        grid.addWidget(self.card_images, 1, 0)
+
         self.card_yt = _ModuleQuickCard(
             "youtube",
-            "Скачать с YouTube",
-            "Видео до лучшего качества (MP4) или аудио (MP3) через встроенный yt-dlp.",
+            "Мультисервисный загрузчик",
+            "YouTube, YT Music, VK, Rutube, SoundCloud, Twitch, Bandcamp, TikTok · превью и плейлисты.",
         )
         self.card_yt.clicked.connect(lambda: self.navigate_requested.emit("yt"))
-        grid.addWidget(self.card_yt, 1, 0)
+        grid.addWidget(self.card_yt, 1, 1)
 
         self.card_mp3 = _ModuleQuickCard(
             "mp3",
@@ -329,7 +337,7 @@ class OverviewPage(QWidget):
             "Пакетное извлечение звука из MP4, MKV, MOV, AVI и WebM перетаскиванием.",
         )
         self.card_mp3.clicked.connect(lambda: self.navigate_requested.emit("mp3"))
-        grid.addWidget(self.card_mp3, 1, 1)
+        grid.addWidget(self.card_mp3, 2, 0)
 
         self.card_trim = _ModuleQuickCard(
             "trim",
@@ -337,15 +345,15 @@ class OverviewPage(QWidget):
             "Прослушивание в реальном времени, звуковая волна и точное сохранение фрагментов.",
         )
         self.card_trim.clicked.connect(lambda: self.navigate_requested.emit("trim"))
-        grid.addWidget(self.card_trim, 2, 0)
+        grid.addWidget(self.card_trim, 2, 1)
 
         self.card_dev = _ModuleQuickCard(
             "dev",
-            "Dev-карман и Пипетка",
-            "Локально: Diff, JSON, Base64/JWT, пароли, хеши, Timestamp и лупа 11×11.",
+            "Dev-карман и Пипетка цвета",
+            "100% локально: сравнение Diff, JSON-форматтер, декодер Base64/JWT, пароли/хеши, Timestamp и лупа 11×11.",
         )
         self.card_dev.clicked.connect(lambda: self.navigate_requested.emit("dev"))
-        grid.addWidget(self.card_dev, 2, 1)
+        grid.addWidget(self.card_dev, 3, 0, 1, 2)
 
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
@@ -384,7 +392,15 @@ class OverviewPage(QWidget):
         self.hero.set_theme(theme_name, accent_name)
         self.hero_area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
         self.hero_full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
-        for card in (self.card_shots, self.card_video, self.card_yt, self.card_mp3, self.card_trim, self.card_dev):
+        for card in (
+            self.card_shots,
+            self.card_video,
+            self.card_images,
+            self.card_yt,
+            self.card_mp3,
+            self.card_trim,
+            self.card_dev,
+        ):
             card.set_icon_theme(theme_name, accent_name)
 
     def set_shots_count(self, count: int) -> None:
@@ -431,6 +447,18 @@ class OverviewPage(QWidget):
             rec_hk or f"{self.settings.rec_format.upper()} · {self.settings.rec_fps} fps",
             f"Записей: {rec_n}  ·  \\{WORKSPACE_SUBDIRS['rec']}" if rec_n else f"{self.settings.rec_format.upper()} / GIF · Telegram < 20 МБ",
             ok_style=True,
+        )
+
+        img_n = counts.get("img", 0)
+        img_rule = (
+            f"\\{WORKSPACE_SUBDIRS['img']}"
+            if self.settings.img_output_mode == "workspace"
+            else ("Исходник" if self.settings.img_output_mode == "source" else "Своя папка")
+        )
+        self.card_images.set_badges(
+            f"{self.settings.img_format.upper()} · {self.settings.img_quality}%",
+            f"Файлов: {img_n} · {img_rule}" if img_n else f"EXIF-очистка · {img_rule}",
+            ok_style=bool(img_n),
         )
 
         yt_badge = f"yt-dlp {self._yt_dlp_version}" if self._yt_dlp_version else "yt-dlp готов"

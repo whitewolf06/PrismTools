@@ -1,4 +1,4 @@
-"""YouTube Downloader workspace (clean UI; folder, proxy, cookies & yt-dlp update live in Settings)."""
+"""Multi-service Media Downloader workspace (YouTube, VK, Rutube, SoundCloud, Twitch, Bandcamp, TikTok, Vimeo)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -24,6 +26,7 @@ from .config import (
     BITRATE_OPTIONS,
     BROWSER_COOKIES_OPTIONS,
     QUALITY_OPTIONS,
+    VIDEO_EXTENSIONS,
     AppSettings,
     open_in_explorer,
     safe_is_dir,
@@ -31,8 +34,13 @@ from .config import (
     save_settings,
 )
 from .icons import SkeuoIconLabel, get_icon
-from .styles import SegmentedControl, TechnicalLogSection, make_card
-from .workers import YouTubeDownloadWorker
+from .styles import SegmentedControl, TechnicalLogSection, make_card, make_divider
+from .workers import (
+    MediaPreviewWorker,
+    YouTubeDownloadWorker,
+    detect_media_service,
+    format_eta,
+)
 
 
 def _short_path(path_str: str, max_len: int = 40) -> str:
@@ -48,9 +56,10 @@ def _short_path(path_str: str, max_len: int = 40) -> str:
 
 
 class YouTubeTab(QWidget):
-    """Focused YouTube download workspace with quick format controls and settings summary chips."""
+    """Multi-service URL downloader with auto-detection, live preview card, and playlist support."""
 
     send_to_trim_requested = Signal(str)
+    send_to_video_requested = Signal(str)
     open_settings_requested = Signal(str)  # "yt"
     media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)
@@ -59,8 +68,10 @@ class YouTubeTab(QWidget):
         super().__init__(parent)
         self.settings = settings
         self._download_worker: Optional[YouTubeDownloadWorker] = None
+        self._preview_worker: Optional[MediaPreviewWorker] = None
         self._last_downloaded_file: str = ""
         self._last_title: str = ""
+        self._detected_service: str = ""
         self._loading = False
 
         self._build_ui()
@@ -75,6 +86,7 @@ class YouTubeTab(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         content = QWidget()
         root = QVBoxLayout(content)
@@ -83,22 +95,32 @@ class YouTubeTab(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
-        # 1. URL input card
+        # 1. Multi-service URL input card
         url_card = make_card()
         uc_layout = QVBoxLayout(url_card)
         uc_layout.setContentsMargins(16, 14, 16, 14)
         uc_layout.setSpacing(9)
 
-        url_label = QLabel("Ссылка на видео YouTube")
+        url_head = QHBoxLayout()
+        url_head.setSpacing(8)
+        url_label = QLabel("Ссылка на видео, трек или плейлист")
         url_label.setObjectName("SectionTitle")
-        uc_layout.addWidget(url_label)
+        url_head.addWidget(url_label)
+        url_head.addStretch()
+
+        self.service_pill = QLabel("YouTube · VK · Rutube · SoundCloud · Twitch · Bandcamp · TikTok")
+        self.service_pill.setObjectName("TagNeutral")
+        url_head.addWidget(self.service_pill)
+        uc_layout.addLayout(url_head)
 
         url_row = QHBoxLayout()
         url_row.setSpacing(8)
         self.url_edit = QLineEdit()
-        self.url_edit.setPlaceholderText("https://www.youtube.com/watch?v=... или https://youtu.be/...")
+        self.url_edit.setPlaceholderText(
+            "Вставьте ссылку YouTube / YT Music / VK Видео / Rutube / SoundCloud / Twitch / Bandcamp / TikTok..."
+        )
         self.url_edit.setClearButtonEnabled(True)
-        self.url_edit.textChanged.connect(self._update_controls_state)
+        self.url_edit.textChanged.connect(self._on_url_changed)
         self.url_edit.returnPressed.connect(self._start_download)
         url_row.addWidget(self.url_edit, stretch=1)
 
@@ -107,36 +129,70 @@ class YouTubeTab(QWidget):
         self.paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.paste_btn.clicked.connect(self._paste_from_clipboard)
         url_row.addWidget(self.paste_btn)
+
+        self.preview_btn = QPushButton("Проверить")
+        self.preview_btn.setToolTip("Загрузить название, длительность и превью до скачивания")
+        self.preview_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.preview_btn.clicked.connect(self._fetch_preview)
+        url_row.addWidget(self.preview_btn)
         uc_layout.addLayout(url_row)
+
+        # Optional live preview strip inside URL card (revealed after "Проверить")
+        self.preview_frame = QFrame()
+        self.preview_frame.setObjectName("Card")
+        self.preview_frame.setVisible(False)
+        pf_l = QHBoxLayout(self.preview_frame)
+        pf_l.setContentsMargins(10, 8, 12, 8)
+        pf_l.setSpacing(12)
+
+        self.thumb_lbl = QLabel()
+        self.thumb_lbl.setFixedSize(136, 76)
+        self.thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.thumb_lbl.setStyleSheet(
+            "background-color: #0b1017; border-radius: 7px; border: 1px solid #263142;"
+        )
+        pf_l.addWidget(self.thumb_lbl)
+
+        pv_text = QVBoxLayout()
+        pv_text.setSpacing(4)
+        self.pv_title_lbl = QLabel("")
+        self.pv_title_lbl.setObjectName("VideoTitle")
+        self.pv_title_lbl.setWordWrap(True)
+        pv_text.addWidget(self.pv_title_lbl)
+
+        self.pv_meta_lbl = QLabel("")
+        self.pv_meta_lbl.setObjectName("MutedLabel")
+        pv_text.addWidget(self.pv_meta_lbl)
+        pv_text.addStretch()
+        pf_l.addLayout(pv_text, stretch=1)
+        uc_layout.addWidget(self.preview_frame)
 
         root.addWidget(url_card)
 
-        # 2. Format & Quality card + compact clickable Settings pills
+        # 2. Format, Quality, Playlist & Settings chips card
         opts_card = make_card()
         oc_layout = QVBoxLayout(opts_card)
         oc_layout.setContentsMargins(16, 14, 16, 14)
         oc_layout.setSpacing(11)
 
         mode_row = QHBoxLayout()
-        mode_row.setSpacing(12)
+        mode_row.setSpacing(10)
         mode_label = QLabel("Формат:")
         mode_label.setObjectName("SectionTitle")
         mode_row.addWidget(mode_label)
 
         self.mode_segmented = SegmentedControl(
-            [("video", "Видео (MP4)"), ("audio", "Только аудио (MP3)")]
+            [("video", "Видео (MP4)"), ("audio", "Аудио (MP3)")]
         )
         self.mode_segmented.changed.connect(self._on_mode_changed)
         mode_row.addWidget(self.mode_segmented)
-
-        mode_row.addSpacing(8)
 
         self.quality_label = QLabel("Качество:")
         self.quality_label.setObjectName("SectionTitle")
         mode_row.addWidget(self.quality_label)
 
         self.quality_combo = QComboBox()
-        self.quality_combo.setMinimumWidth(145)
+        self.quality_combo.setMinimumWidth(132)
         for q in QUALITY_OPTIONS:
             self.quality_combo.addItem(q, q)
         self.quality_combo.currentIndexChanged.connect(self._save_current_settings)
@@ -147,15 +203,23 @@ class YouTubeTab(QWidget):
         mode_row.addWidget(self.bitrate_label)
 
         self.bitrate_combo = QComboBox()
-        self.bitrate_combo.setMinimumWidth(165)
+        self.bitrate_combo.setMinimumWidth(155)
         for br in BITRATE_OPTIONS:
             suffix = " (по умолч.)" if br == 192 else ""
             self.bitrate_combo.addItem(f"{br} кбит/с{suffix}", br)
         self.bitrate_combo.currentIndexChanged.connect(self._save_current_settings)
         mode_row.addWidget(self.bitrate_combo)
 
+        self.playlist_cb = QCheckBox("Весь плейлист")
+        self.playlist_cb.setToolTip(
+            "Если ссылка ведёт на плейлист/альбом — скачать все элементы в отдельную подпапку"
+        )
+        mode_row.addWidget(self.playlist_cb)
+
         mode_row.addStretch()
         oc_layout.addLayout(mode_row)
+
+        oc_layout.addWidget(make_divider())
 
         # Compact Settings summary bar (Folder / Proxy / Cookies / Gear link)
         chips_row = QHBoxLayout()
@@ -176,7 +240,7 @@ class YouTubeTab(QWidget):
 
         chips_row.addStretch()
 
-        self.settings_btn = QPushButton(" Папка, прокси, yt-dlp")
+        self.settings_btn = QPushButton(" Папка, прокси, cookies, yt-dlp")
         self.settings_btn.setObjectName("GhostButton")
         self.settings_btn.setIcon(get_icon("settings", 22))
         self.settings_btn.setIconSize(QSize(22, 22))
@@ -195,7 +259,7 @@ class YouTubeTab(QWidget):
 
         title_row = QHBoxLayout()
         title_row.setSpacing(10)
-        self.video_title_label = QLabel("Название ролика: —")
+        self.video_title_label = QLabel("Название: —")
         self.video_title_label.setObjectName("VideoTitle")
         self.video_title_label.setWordWrap(True)
         title_row.addWidget(self.video_title_label, stretch=1)
@@ -228,7 +292,10 @@ class YouTubeTab(QWidget):
         metrics_row.addWidget(self.detail_label)
         st_layout.addLayout(metrics_row)
 
-        self.banner_label = QLabel("Вставьте ссылку на ролик YouTube и нажмите «Скачать».")
+        self.banner_label = QLabel(
+            "Вставьте ссылку на видео, трек или плейлист (YouTube, VK, Rutube, SoundCloud, Twitch, Bandcamp и др.). "
+            "Для VK и закрытых роликов включите Cookies браузера в «Настройках»."
+        )
         self.banner_label.setObjectName("BannerNormal")
         self.banner_label.setWordWrap(True)
         st_layout.addWidget(self.banner_label)
@@ -239,8 +306,10 @@ class YouTubeTab(QWidget):
         actions = QHBoxLayout()
         actions.setSpacing(8)
 
-        self.download_btn = QPushButton("Скачать")
+        self.download_btn = QPushButton(" Скачать")
         self.download_btn.setObjectName("PrimaryButton")
+        self.download_btn.setIcon(get_icon("youtube", 24))
+        self.download_btn.setIconSize(QSize(24, 24))
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.clicked.connect(self._start_download)
         actions.addWidget(self.download_btn)
@@ -252,6 +321,13 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.cancel_btn)
 
         actions.addStretch()
+
+        self.compress_result_btn = QPushButton("Сжать видео…")
+        self.compress_result_btn.setObjectName("SoftButton")
+        self.compress_result_btn.setToolTip("Открыть скачанное видео в «Запись и видео → Сжатие и обрезка»")
+        self.compress_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.compress_result_btn.clicked.connect(self._send_result_to_video)
+        actions.addWidget(self.compress_result_btn)
 
         self.trim_result_btn = QPushButton("Нарезать…")
         self.trim_result_btn.setObjectName("SoftButton")
@@ -274,6 +350,105 @@ class YouTubeTab(QWidget):
         root.addWidget(self.tech_log)
         root.addStretch(1)
 
+    # ---------- URL Auto-Detection & Preview ----------
+    def _on_url_changed(self, text: str) -> None:
+        svc_id, label, is_audio, looks_pl = detect_media_service(text)
+        self._detected_service = label
+        if not svc_id:
+            self.service_pill.setText("YouTube · VK · Rutube · SoundCloud · Twitch · Bandcamp · TikTok")
+            self.service_pill.setObjectName("TagNeutral")
+            self.preview_frame.setVisible(False)
+        elif svc_id == "unknown":
+            self.service_pill.setText(label)
+            self.service_pill.setObjectName("TagNeutral")
+        else:
+            badge = f"● {label}" + (" · Плейлист" if looks_pl else "")
+            self.service_pill.setText(badge)
+            self.service_pill.setObjectName("TagOk")
+            # Auto-suggest audio mode for pure music platforms (YT Music / SoundCloud / Bandcamp)
+            if is_audio and not self.is_busy() and self.mode_segmented.value() != "audio":
+                self.mode_segmented.set_value("audio", emit=True)
+            if looks_pl and not self.is_busy():
+                self.playlist_cb.setToolTip("Обнаружена ссылка на плейлист — отметьте, чтобы скачать всё целиком")
+
+        self.service_pill.style().unpolish(self.service_pill)
+        self.service_pill.style().polish(self.service_pill)
+        self._update_controls_state()
+
+    def _fetch_preview(self) -> None:
+        if self.is_busy():
+            return
+        url = self.url_edit.text().strip()
+        if not url.startswith(("http://", "https://")):
+            self._set_banner("Введите корректную ссылку (https://...), чтобы загрузить превью.", "warning")
+            return
+        if self._preview_worker is not None and self._preview_worker.isRunning():
+            self._preview_worker.cancel()
+
+        self.preview_btn.setEnabled(False)
+        self.preview_btn.setText("Проверка…")
+        self._set_banner("Получаем информацию и превью по ссылке…", "normal")
+
+        w = MediaPreviewWorker(
+            url=url,
+            proxy=self.settings.yt_proxy,
+            cookies_browser=self.settings.yt_cookies_browser,
+            parent=self,
+        )
+        w.preview_ready.connect(self._on_preview_ready)
+        w.finished.connect(self._on_preview_thread_done)
+        self._preview_worker = w
+        w.start()
+
+    def _on_preview_ready(self, ok: bool, info: dict, err: str) -> None:
+        if not ok:
+            self.preview_frame.setVisible(False)
+            self._set_banner(err or "Не удалось получить превью.", "error")
+            return
+
+        title = info.get("title", "Без названия")
+        self.pv_title_lbl.setText(title)
+        self.video_title_label.setText(title)
+
+        meta_parts: list[str] = []
+        if info.get("uploader"):
+            meta_parts.append(info["uploader"])
+        dur = float(info.get("duration") or 0.0)
+        if dur > 0:
+            meta_parts.append(format_eta(dur))
+        if info.get("is_playlist"):
+            cnt = int(info.get("playlist_count") or 0)
+            meta_parts.append(f"Плейлист ({cnt} элементов)")
+            self.playlist_cb.setChecked(True)
+        if info.get("extractor"):
+            meta_parts.append(info["extractor"])
+        self.pv_meta_lbl.setText(" · ".join(meta_parts) if meta_parts else "Готово к загрузке")
+
+        thumb_bytes: bytes = info.get("thumb_bytes") or b""
+        if thumb_bytes:
+            pm = QPixmap()
+            if pm.loadFromData(thumb_bytes):
+                scaled = pm.scaled(
+                    self.thumb_lbl.size(),
+                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                self.thumb_lbl.setPixmap(scaled)
+                self.thumb_lbl.setVisible(True)
+            else:
+                self.thumb_lbl.setVisible(False)
+        else:
+            self.thumb_lbl.setVisible(False)
+
+        self.preview_frame.setVisible(True)
+        self._set_banner("Превью получено — выберите формат и нажмите «Скачать».", "success")
+
+    def _on_preview_thread_done(self) -> None:
+        self._preview_worker = None
+        self.preview_btn.setText("Проверить")
+        self._update_controls_state()
+
+    # ---------- Settings Sync ----------
     def sync_from_settings(self) -> None:
         self._loading = True
         try:
@@ -361,31 +536,32 @@ class YouTubeTab(QWidget):
             self.url_edit.setFocus()
 
     def paste_and_focus(self) -> None:
-        """Called from Mini Tray Popover 'Скачать YouTube из буфера'."""
+        """Called from Mini Tray Popover 'Скачать из буфера'."""
         self._paste_from_clipboard()
         self.url_edit.setFocus()
         self.url_edit.selectAll()
 
+    # ---------- Download ----------
     def _start_download(self) -> None:
         if self.is_busy():
             return
 
         url = self.url_edit.text().strip()
         if not url:
-            self._set_banner("Вставьте ссылку на видео YouTube.", "warning")
+            self._set_banner("Вставьте ссылку на видео, трек или плейлист.", "warning")
             self.url_edit.setFocus()
             return
 
         if not (url.startswith("http://") or url.startswith("https://")):
             self._set_banner(
-                "Ссылка должна начинаться с http:// или https:// (например, https://www.youtube.com/watch?v=...).",
+                "Ссылка должна начинаться с http:// или https://.",
                 "warning",
             )
             return
 
         out_dir = self.settings.get_youtube_dir()
         if not out_dir:
-            self._set_banner("Укажите папку сохранения YouTube в разделе «Настройки».", "warning")
+            self._set_banner("Укажите папку сохранения загрузок в разделе «Настройки».", "warning")
             return
         try:
             Path(out_dir).mkdir(parents=True, exist_ok=True)
@@ -396,13 +572,14 @@ class YouTubeTab(QWidget):
         self._last_downloaded_file = ""
         self._last_title = ""
         self.tech_log.clear()
-        self.video_title_label.setText("Название ролика: получение данных...")
+        self.video_title_label.setText("Получение данных...")
         self.stage_label.setText("Статус: получение информации...")
         self.speed_label.setText("Скорость: —")
         self.detail_label.setText("")
         self.progress_bar.setRange(0, 0)
         self.percent_label.setText("…")
-        self._set_banner("Подключаемся к YouTube...", "normal")
+        svc = self._detected_service or "сервису"
+        self._set_banner(f"Подключаемся к {svc}...", "normal")
 
         mode = self.mode_segmented.value()
         quality = str(self.quality_combo.currentData())
@@ -416,11 +593,13 @@ class YouTubeTab(QWidget):
             output_dir=out_dir,
             proxy=self.settings.yt_proxy,
             cookies_browser=self.settings.yt_cookies_browser,
+            download_playlist=self.playlist_cb.isChecked(),
             parent=self,
         )
         self._download_worker.title_received.connect(self._on_title_received)
         self._download_worker.status_changed.connect(self._on_status_changed)
         self._download_worker.progress_updated.connect(self._on_progress_updated)
+        self._download_worker.file_downloaded.connect(lambda fp: self.media_created.emit("yt", fp))
         self._download_worker.log_line.connect(self.tech_log.append_line)
         self._download_worker.finished_download.connect(self._on_download_finished)
         self._download_worker.finished.connect(self._on_download_thread_done)
@@ -468,12 +647,13 @@ class YouTubeTab(QWidget):
             self._set_banner(message, "success")
             if file_path:
                 self.media_created.emit("yt", file_path)
-            label = Path(file_path).name if file_path else (self._last_title or "Видео с YouTube")
+            label = Path(file_path).name if file_path else (self._last_title or "Загрузка")
             mode_tag = "MP3" if self.settings.yt_mode == "audio" else "MP4"
+            tool_lbl = self._detected_service or "Загрузчик"
             self.activity_logged.emit(
-                "▶",
+                "youtube",
                 label,
-                "YouTube",
+                tool_lbl,
                 mode_tag,
                 (lambda fp=file_path: open_in_explorer(fp, select_file=True)) if file_path else None,
             )
@@ -489,12 +669,17 @@ class YouTubeTab(QWidget):
         self._update_controls_state()
 
     def cancel_work(self) -> None:
+        if self._preview_worker is not None and self._preview_worker.isRunning():
+            self._preview_worker.cancel()
         if self._download_worker is not None and self._download_worker.isRunning():
             self._set_banner("Остановка загрузки...", "warning")
             self.cancel_btn.setEnabled(False)
             self._download_worker.cancel()
 
     def wait_for_stop(self) -> None:
+        if self._preview_worker is not None and self._preview_worker.isRunning():
+            self._preview_worker.cancel()
+            self._preview_worker.wait(2500)
         if self._download_worker is not None and self._download_worker.isRunning():
             self._download_worker.cancel()
             self._download_worker.wait(5000)
@@ -505,6 +690,10 @@ class YouTubeTab(QWidget):
     def _send_result_to_trim(self) -> None:
         if safe_is_file(self._last_downloaded_file):
             self.send_to_trim_requested.emit(self._last_downloaded_file)
+
+    def _send_result_to_video(self) -> None:
+        if safe_is_file(self._last_downloaded_file):
+            self.send_to_video_requested.emit(self._last_downloaded_file)
 
     def _open_output_folder(self) -> None:
         if safe_is_file(self._last_downloaded_file):
@@ -520,19 +709,24 @@ class YouTubeTab(QWidget):
 
     def _update_controls_state(self) -> None:
         busy = self.is_busy()
+        previewing = self._preview_worker is not None and self._preview_worker.isRunning()
         has_url = bool(self.url_edit.text().strip())
 
         self.url_edit.setEnabled(not busy)
         self.paste_btn.setEnabled(not busy)
+        self.preview_btn.setEnabled(not busy and not previewing and has_url)
         self.mode_segmented.setEnabled(not busy)
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)
+        self.playlist_cb.setEnabled(not busy)
 
         self.download_btn.setEnabled(not busy and has_url)
         self.cancel_btn.setEnabled(busy)
 
         can_trim = bool(safe_is_file(self._last_downloaded_file) and not busy)
         self.trim_result_btn.setEnabled(can_trim)
+        is_vid = can_trim and Path(self._last_downloaded_file).suffix.lower() in VIDEO_EXTENSIONS
+        self.compress_result_btn.setEnabled(is_vid)
 
         folder = self.settings.get_youtube_dir()
         self.open_folder_btn.setEnabled(bool(folder))

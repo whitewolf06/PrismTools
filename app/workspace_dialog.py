@@ -118,7 +118,8 @@ class WorkspaceSetupDialog(QDialog):
         rows = [
             ("shots", "shots", "Скриншоты"),
             ("rec", "record", "Записи и видео"),
-            ("yt", "youtube", "YouTube"),
+            ("img", "images", "Изображения"),
+            ("yt", "youtube", "Загрузчик"),
             ("mp3", "mp3", "Видео → MP3"),
             ("trim", "trim", "Нарезка аудио"),
         ]
@@ -150,7 +151,7 @@ class WorkspaceSetupDialog(QDialog):
         opt_s = QLabel(
             "Если выключить — ваши ранее заданные папки останутся индивидуальными переопределениями."
             if self._has_existing
-            else "Все 5 категорий по умолчанию будут сохранять файлы в свои подпапки выше."
+            else "Все 6 категорий по умолчанию будут сохранять файлы в свои подпапки выше."
         )
         opt_s.setObjectName("MutedLabel")
         opt_s.setWordWrap(True)

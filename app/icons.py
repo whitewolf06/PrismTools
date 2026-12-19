@@ -31,6 +31,7 @@ ASSET_ICONS = {
     "shots",
     "record",
     "video",
+    "images",
     "youtube",
     "mp3",
     "trim",

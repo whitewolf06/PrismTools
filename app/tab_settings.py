@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -132,8 +133,8 @@ class SettingsPage(QWidget):
                 ("storage", "Хранилище"),
                 ("appearance", "Оформление"),
                 ("shots", "Скриншоты"),
-                ("video", "Запись и видео"),
-                ("yt", "YouTube"),
+                ("video", "Видео и фото"),
+                ("yt", "Загрузчик"),
                 ("audio", "Аудио и MP3"),
             ]
         )
@@ -174,7 +175,7 @@ class SettingsPage(QWidget):
 
         ws_desc = QLabel(
             "Базовая директория, внутри которой автоматически зарезервированы подпапки по категориям "
-            "(Screenshots, Recordings, YouTube, MP3, Clips). Ниже любой инструмент можно переназначить на отдельную папку."
+            "(Screenshots, Recordings, Images, YouTube, MP3, Clips). Ниже любой инструмент можно переназначить на отдельную папку."
         )
         ws_desc.setObjectName("MutedLabel")
         ws_desc.setWordWrap(True)
@@ -198,23 +199,27 @@ class SettingsPage(QWidget):
         ws_row.addWidget(ws_open)
         wc.addLayout(ws_row)
 
-        # Live category badges inside workspace card
-        cat_row = QHBoxLayout()
-        cat_row.setSpacing(8)
+        # Live category badges inside workspace card (2x3 grid so Settings never overflows horizontally)
+        cat_grid = QGridLayout()
+        cat_grid.setContentsMargins(0, 0, 0, 0)
+        cat_grid.setHorizontalSpacing(8)
+        cat_grid.setVerticalSpacing(6)
         self._ws_cat_badges: dict[str, QLabel] = {}
-        for key, label in (
+        cat_specs = (
             ("shots", "Скриншоты"),
             ("rec", "Записи"),
-            ("yt", "YouTube"),
+            ("img", "Изображения"),
+            ("yt", "Загрузчик"),
             ("mp3", "MP3"),
             ("trim", "Нарезка"),
-        ):
+        )
+        for idx, (key, label) in enumerate(cat_specs):
             b = QLabel(f"{label}: …")
             b.setObjectName("TagNeutral")
-            cat_row.addWidget(b)
+            cat_grid.addWidget(b, idx // 3, idx % 3, alignment=Qt.AlignmentFlag.AlignLeft)
             self._ws_cat_badges[key] = b
-        cat_row.addStretch()
-        wc.addLayout(cat_row)
+        cat_grid.setColumnStretch(3, 1)
+        wc.addLayout(cat_grid)
 
         root.addWidget(ws_card)
         self._section_cards["storage"] = ws_card
@@ -607,6 +612,42 @@ class SettingsPage(QWidget):
         vd_row.addWidget(video_open)
         vc.addWidget(self.video_dir_wrap)
 
+        vc.addWidget(make_divider())
+
+        self.img_folder_mode = SegmentedControl(
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['img']})"),
+                ("source", "Исходник"),
+                ("custom", "Своя"),
+            ]
+        )
+        self.img_folder_mode.changed.connect(self._on_storage_mode_changed)
+        vc.addWidget(
+            _make_setting_row(
+                "Сохранение «Конвертер изображений»",
+                "Куда сохранять оптимизированные WebP, JPG, PNG и ICO.",
+                self.img_folder_mode,
+            )
+        )
+
+        self.img_dir_wrap = QWidget()
+        self.img_dir_wrap.setStyleSheet("background: transparent;")
+        id_row = QHBoxLayout(self.img_dir_wrap)
+        id_row.setContentsMargins(0, 0, 0, 0)
+        id_row.setSpacing(8)
+        self.img_dir_edit = QLineEdit()
+        self.img_dir_edit.setReadOnly(True)
+        id_row.addWidget(self.img_dir_edit, stretch=1)
+        img_browse = QPushButton("Обзор...")
+        img_browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        img_browse.clicked.connect(self._choose_img_dir)
+        id_row.addWidget(img_browse)
+        img_open = QPushButton("Открыть")
+        img_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        img_open.clicked.connect(self._open_img_dir)
+        id_row.addWidget(img_open)
+        vc.addWidget(self.img_dir_wrap)
+
         root.addWidget(video_card)
         self._section_cards["video"] = video_card
 
@@ -621,7 +662,7 @@ class SettingsPage(QWidget):
         yc_head = QHBoxLayout()
         yc_head.setSpacing(10)
         yc_head.addWidget(SkeuoIconLabel("youtube", 36))
-        yc_title = QLabel("YouTube: хранение, прокси, cookies и yt-dlp")
+        yc_title = QLabel("Загрузчик (YouTube / VK / Rutube / SoundCloud): папка, прокси, cookies и yt-dlp")
         yc_title.setObjectName("DropTitle")
         yc_head.addWidget(yc_title)
         yc_head.addStretch()
@@ -865,11 +906,12 @@ class SettingsPage(QWidget):
             if rk_idx >= 0:
                 self.rec_hk_combo.setCurrentIndex(rk_idx)
 
-            # Recordings / Video
+            # Recordings / Video / Images
             self.rec_storage_mode.set_value(
                 "custom" if self.settings.rec_use_custom_dir else "workspace", emit=False
             )
             self.video_folder_mode.set_value(self.settings.video_output_mode, emit=False)
+            self.img_folder_mode.set_value(self.settings.img_output_mode, emit=False)
 
             # YouTube
             self.yt_storage_mode.set_value(
@@ -904,6 +946,8 @@ class SettingsPage(QWidget):
             self._loading = False
 
     def focus_section(self, key: str = "all") -> None:
+        if key == "images":
+            key = "video"
         if key not in ("all", "storage", "appearance", "shots", "video", "yt", "audio"):
             key = "all"
         self.category_filter.set_value(key, emit=False)
@@ -927,6 +971,8 @@ class SettingsPage(QWidget):
         self.rec_dir_edit.setText(self.settings.get_recordings_dir())
         self.video_dir_wrap.setVisible(self.settings.video_output_mode != "source")
         self.video_dir_edit.setText(self.settings.get_video_out_dir())
+        self.img_dir_wrap.setVisible(self.settings.img_output_mode != "source")
+        self.img_dir_edit.setText(self.settings.get_images_dir())
         self.yt_dir_edit.setText(self.settings.get_youtube_dir())
 
         mp3_mode = self.settings.mp3_output_mode
@@ -941,7 +987,8 @@ class SettingsPage(QWidget):
         specs = [
             ("shots", "Скриншоты", not self.settings.shot_use_custom_dir, self.settings.get_shots_dir()),
             ("rec", "Записи", not self.settings.rec_use_custom_dir, self.settings.get_recordings_dir()),
-            ("yt", "YouTube", not self.settings.yt_use_custom_dir, self.settings.get_youtube_dir()),
+            ("img", "Изображения", self.settings.img_output_mode == "workspace", self.settings.get_images_dir()),
+            ("yt", "Загрузчик", not self.settings.yt_use_custom_dir, self.settings.get_youtube_dir()),
             ("mp3", "MP3", self.settings.mp3_output_mode == "workspace", self.settings.get_mp3_dir()),
             ("trim", "Нарезка", self.settings.trim_output_mode == "workspace", self.settings.get_trim_dir()),
         ]
@@ -951,9 +998,10 @@ class SettingsPage(QWidget):
                 b.setText(f"{label}: \\{WORKSPACE_SUBDIRS[key]}")
                 b.setObjectName("TagOk")
                 b.setToolTip(resolved)
-            elif key in ("mp3", "trim") and (
+            elif key in ("mp3", "trim", "img") and (
                 (key == "mp3" and self.settings.mp3_output_mode == "source")
                 or (key == "trim" and self.settings.trim_output_mode == "source")
+                or (key == "img" and self.settings.img_output_mode == "source")
             ):
                 b.setText(f"{label}: исходник")
                 b.setObjectName("TagNeutral")
@@ -1007,6 +1055,7 @@ class SettingsPage(QWidget):
         self.settings.shot_use_custom_dir = self.shot_storage_mode.value() == "custom"
         self.settings.rec_use_custom_dir = self.rec_storage_mode.value() == "custom"
         self.settings.video_output_mode = self.video_folder_mode.value()
+        self.settings.img_output_mode = self.img_folder_mode.value()
         self.settings.yt_use_custom_dir = self.yt_storage_mode.value() == "custom"
         self.settings.mp3_output_mode = self.mp3_folder_mode.value()
         self.settings.mp3_use_source_dir = self.settings.mp3_output_mode == "source"
@@ -1120,6 +1169,26 @@ class SettingsPage(QWidget):
 
     def _open_video_dir(self) -> None:
         folder = Path(self.settings.get_video_out_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
+
+    def _choose_img_dir(self) -> None:
+        start = self.settings.get_images_dir()
+        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для конвертированных изображений", start)
+        if chosen:
+            self.settings.img_output_mode = "custom"
+            self.settings.img_custom_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+
+    def _open_img_dir(self) -> None:
+        folder = Path(self.settings.get_images_dir())
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except Exception:
