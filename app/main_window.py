@@ -49,6 +49,7 @@ from .tab_overview import OverviewPage
 from .tab_screenshot import ScreenshotTab
 from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
+from .tab_video import VideoStudioTab
 from .tab_youtube import YouTubeTab
 from .tray_popover import TrayPopoverWidget
 from .workspace_dialog import WorkspaceSetupDialog
@@ -70,7 +71,7 @@ class _ClickableStatusPill(QFrame):
         lay.setContentsMargins(9, 7, 10, 7)
         lay.setSpacing(8)
 
-        self.icon_lbl = SkeuoIconLabel("tray", 22)
+        self.icon_lbl = SkeuoIconLabel("tray", 28)
         lay.addWidget(self.icon_lbl)
 
         self.label = QLabel("Мини-трей")
@@ -101,6 +102,7 @@ class _ClickableStatusPill(QFrame):
 PAGE_TITLES: dict[str, str] = {
     "overview": "Обзор",
     "shots": "Скриншоты",
+    "video": "Запись и видео",
     "yt": "Скачать с YouTube",
     "mp3": "Видео → MP3",
     "trim": "Нарезка аудио",
@@ -141,6 +143,7 @@ class MainWindow(QMainWindow):
         # Build pages
         self.overview_page = OverviewPage(self.settings, self.media_library, self)
         self.screenshot_tab = ScreenshotTab(self.settings, self)
+        self.video_tab = VideoStudioTab(self.settings, self.media_library, self)
         self.youtube_tab = YouTubeTab(self.settings, self)
         self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self)
         self.trim_tab = AudioTrimTab(self.settings, self.media_library, self)
@@ -150,6 +153,7 @@ class MainWindow(QMainWindow):
         self._pages: dict[str, QWidget] = {
             "overview": self.overview_page,
             "shots": self.screenshot_tab,
+            "video": self.video_tab,
             "yt": self.youtube_tab,
             "mp3": self.mp3_tab,
             "trim": self.trim_tab,
@@ -160,6 +164,7 @@ class MainWindow(QMainWindow):
         self._nav_base_labels: dict[str, str] = {
             "overview": " Обзор",
             "shots": " Скриншоты",
+            "video": " Запись и видео",
             "yt": " YouTube",
             "mp3": " Видео → MP3",
             "trim": " Нарезка аудио",
@@ -169,6 +174,7 @@ class MainWindow(QMainWindow):
         self._nav_icons: dict[str, str] = {
             "overview": "overview",
             "shots": "shots",
+            "video": "record",
             "yt": "youtube",
             "mp3": "mp3",
             "trim": "trim",
@@ -209,7 +215,7 @@ class MainWindow(QMainWindow):
         # ------------------------------------------------------------------
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(218)
+        sidebar.setFixedWidth(238)
         sb = QVBoxLayout(sidebar)
         sb.setContentsMargins(12, 14, 12, 12)
         sb.setSpacing(4)
@@ -217,8 +223,8 @@ class MainWindow(QMainWindow):
         # Brand header
         brand_row = QHBoxLayout()
         brand_row.setContentsMargins(4, 2, 4, 10)
-        brand_row.setSpacing(9)
-        self.brand_mark = SkeuoIconLabel("brand", 30)
+        brand_row.setSpacing(10)
+        self.brand_mark = SkeuoIconLabel("brand", 40)
         brand_row.addWidget(self.brand_mark)
 
         brand_name = QLabel(APP_NAME)
@@ -239,7 +245,7 @@ class MainWindow(QMainWindow):
         grp.setObjectName("NavGroupLabel")
         sb.addWidget(grp)
 
-        for key in ("shots", "yt", "mp3", "trim", "dev"):
+        for key in ("shots", "video", "yt", "mp3", "trim", "dev"):
             sb.addWidget(self._make_nav_button(key))
 
         sb.addStretch(1)
@@ -251,8 +257,8 @@ class MainWindow(QMainWindow):
 
         self.to_tray_btn = QPushButton(" В трей")
         self.to_tray_btn.setObjectName("NavItem")
-        self.to_tray_btn.setIcon(get_icon("tray", 22))
-        self.to_tray_btn.setIconSize(QSize(22, 22))
+        self.to_tray_btn.setIcon(get_icon("tray", 30))
+        self.to_tray_btn.setIconSize(QSize(30, 30))
         self.to_tray_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.to_tray_btn.setToolTip("Свернуть окно в системный трей")
         self.to_tray_btn.clicked.connect(self._minimize_to_tray)
@@ -285,10 +291,19 @@ class MainWindow(QMainWindow):
 
         hl.addStretch()
 
+        self.quick_rec_btn = QPushButton(" Запись")
+        self.quick_rec_btn.setObjectName("SmallButton")
+        self.quick_rec_btn.setIcon(get_icon("record", 22))
+        self.quick_rec_btn.setIconSize(QSize(22, 22))
+        self.quick_rec_btn.setToolTip("Записать область экрана в MP4 или GIF")
+        self.quick_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.quick_rec_btn.clicked.connect(lambda: self.video_tab.trigger_record("area", from_ui=True))
+        hl.addWidget(self.quick_rec_btn)
+
         self.quick_picker_btn = QPushButton(" Пипетка")
         self.quick_picker_btn.setObjectName("SmallButton")
-        self.quick_picker_btn.setIcon(get_icon("pipette", 18))
-        self.quick_picker_btn.setIconSize(QSize(18, 18))
+        self.quick_picker_btn.setIcon(get_icon("pipette", 22))
+        self.quick_picker_btn.setIconSize(QSize(22, 22))
         self.quick_picker_btn.setToolTip("Взять цвет любого пикселя на экране (лупа 11×11)")
         self.quick_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_picker_btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
@@ -296,8 +311,8 @@ class MainWindow(QMainWindow):
 
         self.quick_shot_btn = QPushButton(" Скриншот")
         self.quick_shot_btn.setObjectName("SoftSmallButton")
-        self.quick_shot_btn.setIcon(get_icon("shots", 18))
-        self.quick_shot_btn.setIconSize(QSize(18, 18))
+        self.quick_shot_btn.setIcon(get_icon("shots", 22))
+        self.quick_shot_btn.setIconSize(QSize(22, 22))
         self.quick_shot_btn.setToolTip("Быстро выделить область экрана")
         self.quick_shot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_shot_btn.clicked.connect(
@@ -307,8 +322,8 @@ class MainWindow(QMainWindow):
 
         self.theme_toggle_btn = QPushButton()
         self.theme_toggle_btn.setObjectName("IconButton")
-        self.theme_toggle_btn.setFixedSize(34, 34)
-        self.theme_toggle_btn.setIconSize(QSize(24, 24))
+        self.theme_toggle_btn.setFixedSize(38, 38)
+        self.theme_toggle_btn.setIconSize(QSize(28, 28))
         self.theme_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.theme_toggle_btn.clicked.connect(self._toggle_dark_light)
         hl.addWidget(self.theme_toggle_btn)
@@ -344,8 +359,8 @@ class MainWindow(QMainWindow):
         btn.setObjectName("NavItem")
         icon_name = self._nav_icons.get(key)
         if icon_name:
-            btn.setIcon(get_icon(icon_name, 22))
-            btn.setIconSize(QSize(22, 22))
+            btn.setIcon(get_icon(icon_name, 30))
+            btn.setIconSize(QSize(30, 30))
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setProperty("active", False)
         btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
@@ -357,6 +372,9 @@ class MainWindow(QMainWindow):
         self.overview_page.navigate_requested.connect(self.navigate_to)
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
+        )
+        self.overview_page.record_requested.connect(
+            lambda mode: self.video_tab.trigger_record(mode, from_ui=True)
         )
         self.overview_page.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
 
@@ -370,25 +388,31 @@ class MainWindow(QMainWindow):
 
         # Open Settings focused on relevant section
         self.screenshot_tab.open_settings_requested.connect(self._open_settings_section)
+        self.video_tab.open_settings_requested.connect(self._open_settings_section)
         self.youtube_tab.open_settings_requested.connect(self._open_settings_section)
         self.mp3_tab.open_settings_requested.connect(self._open_settings_section)
         self.trim_tab.open_settings_requested.connect(self._open_settings_section)
 
-        # Window hide/restore during capture
+        # Window hide/restore during capture & recording
         self.screenshot_tab.hide_main_window_requested.connect(self.hide)
         self.screenshot_tab.restore_main_window_requested.connect(self._restore_from_tray)
+        self.video_tab.hide_main_window_requested.connect(self.hide)
+        self.video_tab.restore_main_window_requested.connect(self._restore_from_tray)
 
         # Live badges & activity feed
         self.screenshot_tab.library_changed.connect(self._on_shots_library_changed)
         self.mp3_tab.queue_count_changed.connect(self._on_mp3_queue_changed)
+        self.video_tab.recording_state_changed.connect(self._on_recording_state_changed)
 
         self.screenshot_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.video_tab.activity_logged.connect(self.overview_page.add_activity)
         self.youtube_tab.activity_logged.connect(self.overview_page.add_activity)
         self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
         self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
 
-        # Cross-tool MediaLibrary sync (YouTube -> MP3 -> Trimmer -> Overview)
+        # Cross-tool MediaLibrary sync (YouTube + Recordings -> MP3 -> Trimmer -> Video Studio -> Overview)
         self.screenshot_tab.media_created.connect(self.media_library.register_file)
+        self.video_tab.media_created.connect(self.media_library.register_file)
         self.youtube_tab.media_created.connect(self.media_library.register_file)
         self.mp3_tab.media_created.connect(self.media_library.register_file)
         self.trim_tab.media_created.connect(self.media_library.register_file)
@@ -405,6 +429,9 @@ class MainWindow(QMainWindow):
     def _connect_tray_popover(self) -> None:
         self.tray_popover.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=False)
+        )
+        self.tray_popover.record_area_requested.connect(
+            lambda: self.video_tab.trigger_record("area", from_ui=False)
         )
         self.tray_popover.pick_color_requested.connect(
             lambda: self.trigger_color_picker(from_ui=False)
@@ -435,6 +462,9 @@ class MainWindow(QMainWindow):
             self.settings_page.sync_from_settings()
         elif page_key == "overview":
             self.overview_page.refresh_from_settings()
+        elif page_key == "video":
+            self.video_tab.refresh_recordings_list()
+            self.video_tab.refresh_library_suggestions()
         elif page_key == "mp3":
             self.mp3_tab.refresh_library_suggestions()
         elif page_key == "trim":
@@ -459,13 +489,22 @@ class MainWindow(QMainWindow):
         base = self._nav_base_labels["mp3"]
         self._nav_buttons["mp3"].setText(f"{base}  ({count})" if count > 0 else base)
 
+    def _on_recording_state_changed(self, active: bool) -> None:
+        self.quick_rec_btn.setText(" ■ Стоп" if active else " Запись")
+        self.quick_rec_btn.setObjectName("DangerButton" if active else "SmallButton")
+        self.quick_rec_btn.style().unpolish(self.quick_rec_btn)
+        self.quick_rec_btn.style().polish(self.quick_rec_btn)
+
     def _on_media_library_changed(self) -> None:
+        self.video_tab.refresh_recordings_list()
+        self.video_tab.refresh_library_suggestions()
         self.mp3_tab.refresh_library_suggestions()
         self.trim_tab.refresh_library_suggestions()
         self.overview_page.refresh_from_settings()
 
     def _on_settings_updated(self) -> None:
         self.screenshot_tab.sync_from_settings()
+        self.video_tab.sync_from_settings()
         self.youtube_tab.sync_from_settings()
         self.mp3_tab.sync_from_settings()
         self.trim_tab.sync_from_settings()
@@ -513,7 +552,13 @@ class MainWindow(QMainWindow):
         )
         menu.addAction(self._tray_full_action)
 
-        self._tray_picker_action = QAction(get_icon("pipette", 18), "Пипетка цвета", self)
+        self._tray_rec_action = QAction(get_icon("record", 20), "Запись области экрана", self)
+        self._tray_rec_action.triggered.connect(
+            lambda: self.video_tab.trigger_record("area", from_ui=False)
+        )
+        menu.addAction(self._tray_rec_action)
+
+        self._tray_picker_action = QAction(get_icon("pipette", 20), "Пипетка цвета", self)
         self._tray_picker_action.triggered.connect(
             lambda: self.trigger_color_picker(from_ui=False)
         )
@@ -544,12 +589,16 @@ class MainWindow(QMainWindow):
         if self._tray is not None:
             area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
             full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
+            rec_hk = get_hotkey_label(self.settings.rec_hotkey)
             pick_hk = get_hotkey_label(self.settings.picker_hotkey)
             self._tray_area_action.setText(
                 f"Скриншот области ({area_hk})" if area_hk else "Скриншот области"
             )
             self._tray_full_action.setText(
                 f"Скриншот всего экрана ({full_hk})" if full_hk else "Скриншот всего экрана"
+            )
+            self._tray_rec_action.setText(
+                f"Запись области ({rec_hk})" if rec_hk else "Запись области"
             )
             self._tray_picker_action.setText(
                 f"Пипетка цвета ({pick_hk})" if pick_hk else "Пипетка цвета"
@@ -603,9 +652,11 @@ class MainWindow(QMainWindow):
     def _sync_global_hotkeys(self) -> None:
         a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
         f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
+        r_ok, r_txt = self.hotkeys.register_action("rec", self.settings.rec_hotkey)
         p_ok, p_txt = self.hotkeys.register_action("picker", self.settings.picker_hotkey)
-        self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt, p_ok, p_txt)
+        self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt, p_ok, p_txt, r_ok, r_txt)
         self.screenshot_tab.sync_from_settings()
+        self.video_tab.sync_from_settings()
         self.dev_tab.sync_from_settings()
         self.overview_page.refresh_from_settings()
         self._refresh_tray_labels()
@@ -614,6 +665,9 @@ class MainWindow(QMainWindow):
         if action in ("area", "full"):
             self.tray_popover.hide()
             self.screenshot_tab.trigger_capture(action, from_ui=False)
+        elif action == "rec":
+            self.tray_popover.hide()
+            self.video_tab.trigger_record("area", from_ui=False)
         elif action == "picker":
             self.tray_popover.hide()
             self.trigger_color_picker(from_ui=False)
@@ -710,7 +764,7 @@ class MainWindow(QMainWindow):
     def _update_theme_toggle_icon(self) -> None:
         is_dark = self.settings.ui_theme == "dark"
         self.theme_toggle_btn.setIcon(
-            get_icon("sun" if is_dark else "moon", 24, self.settings.ui_theme, self.settings.ui_accent)
+            get_icon("sun" if is_dark else "moon", 28, self.settings.ui_theme, self.settings.ui_accent)
         )
         self.theme_toggle_btn.setToolTip(
             "Переключить на светлую тему" if is_dark else "Переключить на тёмную тему"
@@ -739,6 +793,7 @@ class MainWindow(QMainWindow):
         self.settings_page.apply_theme(tn, an)
         self.overview_page.apply_theme(tn, an)
         self.screenshot_tab.apply_theme(tn, an)
+        self.video_tab.apply_theme(tn, an)
         self.youtube_tab.apply_theme(tn, an)
         self.mp3_tab.apply_theme(tn, an)
         self.trim_tab.apply_theme(tn, an)
@@ -788,7 +843,8 @@ class MainWindow(QMainWindow):
             return
 
         if (
-            self.mp3_tab.is_busy()
+            self.video_tab.is_busy()
+            or self.mp3_tab.is_busy()
             or self.youtube_tab.is_busy()
             or self.trim_tab.is_busy()
             or self.settings_page.is_busy()
@@ -818,6 +874,7 @@ class MainWindow(QMainWindow):
         self.screenshot_tab.close_aux_windows()
         if self._tray is not None:
             self._tray.hide()
+        self.video_tab.wait_for_stop()
         self.mp3_tab.wait_for_stop()
         self.youtube_tab.wait_for_stop()
         self.trim_tab.wait_for_stop()

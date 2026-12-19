@@ -65,7 +65,7 @@ class WorkspaceSetupDialog(QDialog):
         # Header
         head = QHBoxLayout()
         head.setSpacing(11)
-        mark = SkeuoIconLabel("brand", 34)
+        mark = SkeuoIconLabel("brand", 44)
         head.addWidget(mark)
 
         title_v = QVBoxLayout()
@@ -117,14 +117,15 @@ class WorkspaceSetupDialog(QDialog):
         self._preview_labels: dict[str, QLabel] = {}
         rows = [
             ("shots", "shots", "Скриншоты"),
+            ("rec", "record", "Записи и видео"),
             ("yt", "youtube", "YouTube"),
             ("mp3", "mp3", "Видео → MP3"),
             ("trim", "trim", "Нарезка аудио"),
         ]
         for key, icon_name, title in rows:
             r = QHBoxLayout()
-            r.setSpacing(8)
-            r.addWidget(SkeuoIconLabel(icon_name, 22))
+            r.setSpacing(10)
+            r.addWidget(SkeuoIconLabel(icon_name, 28))
             tag = QLabel(title)
             tag.setObjectName("SectionTitle")
             tag.setFixedWidth(116)
@@ -149,7 +150,7 @@ class WorkspaceSetupDialog(QDialog):
         opt_s = QLabel(
             "Если выключить — ваши ранее заданные папки останутся индивидуальными переопределениями."
             if self._has_existing
-            else "Все 4 инструмента по умолчанию будут сохранять файлы в свои категории выше."
+            else "Все 5 категорий по умолчанию будут сохранять файлы в свои подпапки выше."
         )
         opt_s.setObjectName("MutedLabel")
         opt_s.setWordWrap(True)

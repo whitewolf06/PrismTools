@@ -18,9 +18,11 @@ from .config import (
 )
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+RECORDING_EXTENSIONS = VIDEO_EXTENSIONS | {".gif"}
 
 CATEGORY_LABELS: dict[str, str] = {
     "yt": "YouTube",
+    "rec": "Записи",
     "mp3": "MP3",
     "trim": "Нарезка",
     "shots": "Скриншоты",
@@ -162,32 +164,67 @@ class MediaLibraryService(QObject):
         return out
 
     def list_videos_for_mp3(self, limit: int = 16) -> list[MediaItem]:
-        """Return recent video files from YouTube folder + session so MP3 tab can add them in 1 click."""
+        """Return recent video files from YouTube + Recordings + session so MP3 tab can add them in 1 click."""
         merged: list[MediaItem] = []
         seen: set[str] = set()
 
-        # 1. Session-downloaded YouTube videos first
-        for item in self._session_items_for({"yt"}, VIDEO_EXTENSIONS):
+        # 1. Session-created YouTube & Recordings videos first
+        for item in self._session_items_for({"yt", "rec"}, VIDEO_EXTENSIONS):
             k = _norm_key(item.path)
             if k not in seen:
                 seen.add(k)
                 merged.append(item)
 
-        # 2. Active YouTube output directory (+ workspace YouTube dir if different)
-        dirs_to_scan = [self.settings.get_youtube_dir()]
+        # 2. Active YouTube + Recordings directories
+        cat_dirs: list[tuple[str, list[str]]] = []
+        yt_dirs = [self.settings.get_youtube_dir()]
         ws_yt = self.settings.get_workspace_subdir("yt")
-        if ws_yt.lower() != dirs_to_scan[0].lower():
-            dirs_to_scan.append(ws_yt)
+        if ws_yt.lower() != yt_dirs[0].lower():
+            yt_dirs.append(ws_yt)
+        cat_dirs.append(("yt", yt_dirs))
 
-        for folder in dirs_to_scan:
-            for item in _scan_dir_items(folder, "yt", VIDEO_EXTENSIONS, limit=limit * 2):
+        rec_dirs = [self.settings.get_recordings_dir()]
+        ws_rec = self.settings.get_workspace_subdir("rec")
+        if ws_rec.lower() != rec_dirs[0].lower():
+            rec_dirs.append(ws_rec)
+        cat_dirs.append(("rec", rec_dirs))
+
+        for cat, dirs in cat_dirs:
+            for folder in dirs:
+                for item in _scan_dir_items(folder, cat, VIDEO_EXTENSIONS, limit=limit * 2):
+                    k = _norm_key(item.path)
+                    if k not in seen:
+                        seen.add(k)
+                        merged.append(item)
+
+        merged.sort(key=lambda x: x.mtime, reverse=True)
+        return merged[:limit]
+
+    def list_recordings(self, limit: int = 30) -> list[MediaItem]:
+        """Return recent screen recordings (MP4/GIF/video) from Recordings folder + session."""
+        merged: list[MediaItem] = []
+        seen: set[str] = set()
+        for item in self._session_items_for({"rec"}, RECORDING_EXTENSIONS):
+            k = _norm_key(item.path)
+            if k not in seen:
+                seen.add(k)
+                merged.append(item)
+        rec_dirs = [self.settings.get_recordings_dir()]
+        ws_rec = self.settings.get_workspace_subdir("rec")
+        if ws_rec.lower() != rec_dirs[0].lower():
+            rec_dirs.append(ws_rec)
+        for folder in rec_dirs:
+            for item in _scan_dir_items(folder, "rec", RECORDING_EXTENSIONS, limit=limit * 2):
                 k = _norm_key(item.path)
                 if k not in seen:
                     seen.add(k)
                     merged.append(item)
-
         merged.sort(key=lambda x: x.mtime, reverse=True)
         return merged[:limit]
+
+    def list_videos_for_studio(self, limit: int = 20) -> list[MediaItem]:
+        """Return recent videos from Recordings and YouTube for 1-click compression & trimming."""
+        return self.list_videos_for_mp3(limit=limit)
 
     def list_media_for_trim(self, category_filter: str = "all", limit: int = 20) -> list[MediaItem]:
         """Return recent audio/video files across YouTube, MP3, and Clips for instant loading in Trimmer."""
@@ -237,9 +274,10 @@ class MediaLibraryService(QObject):
         return merged[:limit]
 
     def get_counts(self) -> dict[str, int]:
-        """Fast file counts across the 4 primary tool directories for Overview cards."""
+        """Fast file counts across primary tool directories for Overview cards."""
         return {
             "shots": len(_scan_dir_items(self.settings.get_shots_dir(), "shots", IMAGE_EXTENSIONS, limit=999)),
+            "rec": len(_scan_dir_items(self.settings.get_recordings_dir(), "rec", RECORDING_EXTENSIONS, limit=999)),
             "yt": len(_scan_dir_items(self.settings.get_youtube_dir(), "yt", MEDIA_EXTENSIONS, limit=999)),
             "mp3": len(_scan_dir_items(self.settings.get_mp3_dir(), "mp3", AUDIO_EXTENSIONS, limit=999)),
             "trim": len(_scan_dir_items(self.settings.get_trim_dir(), "trim", AUDIO_EXTENSIONS, limit=999)),

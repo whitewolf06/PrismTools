@@ -44,7 +44,7 @@ class _PopoverActionRow(QFrame):
         lay.setContentsMargins(9, 7, 10, 7)
         lay.setSpacing(10)
 
-        self.icon_lbl = SkeuoIconLabel(icon_name, 22)
+        self.icon_lbl = SkeuoIconLabel(icon_name, 28)
         lay.addWidget(self.icon_lbl)
 
         self.title_lbl = QLabel(title)
@@ -88,6 +88,7 @@ class TrayPopoverWidget(QWidget):
     """Floating mini-tray popover card (ShiftApp vibe) without CPU/RAM telemetry."""
 
     capture_requested = Signal(str)  # "area" | "full"
+    record_area_requested = Signal()
     pick_color_requested = Signal()
     open_main_requested = Signal()
     open_settings_requested = Signal()
@@ -134,7 +135,7 @@ class TrayPopoverWidget(QWidget):
         head = QHBoxLayout()
         head.setSpacing(9)
 
-        self.brand_mark = SkeuoIconLabel("brand", 26)
+        self.brand_mark = SkeuoIconLabel("brand", 34)
         head.addWidget(self.brand_mark)
 
         title = QLabel(APP_NAME)
@@ -145,9 +146,9 @@ class TrayPopoverWidget(QWidget):
 
         self.settings_btn = QPushButton()
         self.settings_btn.setObjectName("TrayIconBtn")
-        self.settings_btn.setFixedSize(28, 28)
-        self.settings_btn.setIcon(get_icon("settings", 20))
-        self.settings_btn.setIconSize(QSize(20, 20))
+        self.settings_btn.setFixedSize(32, 32)
+        self.settings_btn.setIcon(get_icon("settings", 24))
+        self.settings_btn.setIconSize(QSize(24, 24))
         self.settings_btn.setToolTip("Настройки WhiteKit")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(self._on_open_settings)
@@ -171,16 +172,16 @@ class TrayPopoverWidget(QWidget):
 
         self.area_btn = QPushButton(" Область")
         self.area_btn.setObjectName("TrayModePrimary")
-        self.area_btn.setIcon(get_icon("area", 18, self._theme_name, self._accent_name))
-        self.area_btn.setIconSize(QSize(18, 18))
+        self.area_btn.setIcon(get_icon("area", 24, self._theme_name, self._accent_name))
+        self.area_btn.setIconSize(QSize(24, 24))
         self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.area_btn.clicked.connect(lambda: self._emit_capture("area"))
         mb.addWidget(self.area_btn, stretch=1)
 
         self.full_btn = QPushButton(" Экран")
         self.full_btn.setObjectName("TrayModeSecondary")
-        self.full_btn.setIcon(get_icon("screen", 18, self._theme_name, self._accent_name))
-        self.full_btn.setIconSize(QSize(18, 18))
+        self.full_btn.setIcon(get_icon("screen", 24, self._theme_name, self._accent_name))
+        self.full_btn.setIconSize(QSize(24, 24))
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self._emit_capture("full"))
         mb.addWidget(self.full_btn, stretch=1)
@@ -235,14 +236,25 @@ class TrayPopoverWidget(QWidget):
 
         r3 = QHBoxLayout()
         r3.setSpacing(8)
-        l3 = QLabel("Пипетка цвета")
+        l3 = QLabel("Запись области")
         l3.setObjectName("TrayHkLabel")
         r3.addWidget(l3)
         r3.addStretch()
+        self.rec_hk_pill = QLabel("Alt + Shift + R")
+        self.rec_hk_pill.setObjectName("TrayKbd")
+        r3.addWidget(self.rec_hk_pill)
+        hk_v.addLayout(r3)
+
+        r4 = QHBoxLayout()
+        r4.setSpacing(8)
+        l4 = QLabel("Пипетка цвета")
+        l4.setObjectName("TrayHkLabel")
+        r4.addWidget(l4)
+        r4.addStretch()
         self.pick_hk_pill = QLabel("Alt + Shift + C")
         self.pick_hk_pill.setObjectName("TrayKbd")
-        r3.addWidget(self.pick_hk_pill)
-        hk_v.addLayout(r3)
+        r4.addWidget(self.pick_hk_pill)
+        hk_v.addLayout(r4)
 
         lay.addWidget(hk_box)
 
@@ -258,6 +270,10 @@ class TrayPopoverWidget(QWidget):
         self.open_row = _PopoverActionRow("open_app", f"Открыть {APP_NAME}", trailing="↗")
         self.open_row.clicked.connect(self._on_open_main)
         links_v.addWidget(self.open_row)
+
+        self.rec_row = _PopoverActionRow("record", "Записать область (MP4 / GIF)", trailing="›")
+        self.rec_row.clicked.connect(self._on_record_area)
+        links_v.addWidget(self.rec_row)
 
         self.picker_row = _PopoverActionRow("pipette", "Пипетка цвета (лупа)", trailing="›")
         self.picker_row.clicked.connect(self._on_pick_color)
@@ -288,13 +304,13 @@ class TrayPopoverWidget(QWidget):
         lay.addWidget(self.quit_row)
 
         outer.addWidget(self.card)
-        self.setFixedWidth(362)
+        self.setFixedWidth(382)
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self._theme_name = theme_name
         self._accent_name = accent_name
-        self.area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
-        self.full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
+        self.area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
+        self.full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
         self.open_row.icon_lbl.refresh(theme_name, accent_name)
         self.edit_last_row.icon_lbl.refresh(theme_name, accent_name)
         self.quit_row.icon_lbl.refresh(theme_name, accent_name)
@@ -307,20 +323,24 @@ class TrayPopoverWidget(QWidget):
                 font-family: "{font}", "Segoe UI", Arial, sans-serif;
             }}
             QFrame#TrayCard {{
-                background-color: {t["sidebar_bg"]};
-                border: 1px solid {t["border_2"]};
-                border-radius: 14px;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["card_top"]}, stop:0.15 {t["sidebar_bg"]}, stop:1 {t["sidebar_bottom"]});
+                border-top: 1px solid {t["bevel_hi"]};
+                border-left: 1px solid {t["border_2"]};
+                border-right: 1px solid {t["border_2"]};
+                border-bottom: 2px solid {t["bevel_lo"]};
+                border-radius: 15px;
             }}
             QLabel#TrayBrand {{
                 color: {t["text"]};
-                font-size: 14.5px;
+                font-size: 15px;
                 font-weight: 700;
                 background: transparent;
             }}
             QPushButton#TrayIconBtn {{
                 background: transparent;
                 border: 1px solid transparent;
-                border-radius: 7px;
+                border-radius: 8px;
                 color: {t["text_2"]};
                 font-size: 13px;
                 padding: 0px;
@@ -332,19 +352,27 @@ class TrayPopoverWidget(QWidget):
                 color: {t["text"]};
             }}
             QFrame#TrayModeBox {{
-                background-color: {t["input_bg"]};
-                border: 1px solid {t["border"]};
-                border-radius: 10px;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["input_top"]}, stop:1 {t["input_bottom"]});
+                border-top: 1px solid {t["inset_top"]};
+                border-left: 1px solid {t["border"]};
+                border-right: 1px solid {t["border"]};
+                border-bottom: 1px solid {t["inset_bottom"]};
+                border-radius: 11px;
             }}
             QPushButton#TrayModePrimary {{
-                background-color: {t["accent_soft"]};
-                border: 1px solid {t["accent_border"]};
-                border-radius: 7px;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["accent_soft_hover"]}, stop:1 {t["accent_soft"]});
+                border-top: 1px solid {t["accent_border_hover"]};
+                border-left: 1px solid {t["accent_border"]};
+                border-right: 1px solid {t["accent_border"]};
+                border-bottom: 2px solid {t["bevel_lo"]};
+                border-radius: 8px;
                 color: {t["accent"]};
                 font-size: 13px;
                 font-weight: 600;
-                padding: 8px 10px;
-                min-height: 18px;
+                padding: 7px 10px;
+                min-height: 22px;
             }}
             QPushButton#TrayModePrimary:hover {{
                 background-color: {t["accent_soft_hover"]};
@@ -353,16 +381,18 @@ class TrayPopoverWidget(QWidget):
             QPushButton#TrayModeSecondary {{
                 background-color: transparent;
                 border: 1px solid transparent;
-                border-radius: 7px;
+                border-radius: 8px;
                 color: {t["text_2"]};
                 font-size: 13px;
                 font-weight: 500;
-                padding: 8px 10px;
-                min-height: 18px;
+                padding: 7px 10px;
+                min-height: 22px;
             }}
             QPushButton#TrayModeSecondary:hover {{
-                background-color: {t["bg_soft"]};
-                border-color: {t["border"]};
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
+                border-top: 1px solid {t["bevel_hi"]};
+                border-bottom: 1px solid {t["bevel_lo"]};
                 color: {t["text"]};
             }}
             QLabel#TrayDot {{
@@ -376,9 +406,13 @@ class TrayPopoverWidget(QWidget):
                 background: transparent;
             }}
             QFrame#TrayHotkeyBox {{
-                background-color: {t["bg_raised"]};
-                border: 1px solid {t["border"]};
-                border-radius: 9px;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["input_top"]}, stop:1 {t["bg_raised"]});
+                border-top: 1px solid {t["inset_top"]};
+                border-left: 1px solid {t["border"]};
+                border-right: 1px solid {t["border"]};
+                border-bottom: 1px solid {t["inset_bottom"]};
+                border-radius: 10px;
             }}
             QLabel#TraySubHeader {{
                 color: {t["text_3"]};
@@ -392,10 +426,14 @@ class TrayPopoverWidget(QWidget):
                 background: transparent;
             }}
             QLabel#TrayKbd {{
-                background-color: {t["input_bg"]};
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
                 color: {t["text"]};
-                border: 1px solid {t["border_2"]};
-                border-radius: 5px;
+                border-top: 1px solid {t["bevel_hi"]};
+                border-left: 1px solid {t["border_2"]};
+                border-right: 1px solid {t["border_2"]};
+                border-bottom: 2px solid {t["bevel_lo"]};
+                border-radius: 6px;
                 padding: 2px 7px;
                 font-family: "Cascadia Mono", Consolas, monospace;
                 font-size: 11px;
@@ -464,9 +502,11 @@ class TrayPopoverWidget(QWidget):
 
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area) or "Откл."
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full) or "Откл."
+        rec_hk = get_hotkey_label(self.settings.rec_hotkey) or "Откл."
         pick_hk = get_hotkey_label(self.settings.picker_hotkey) or "Откл."
         self.area_hk_pill.setText(area_hk)
         self.full_hk_pill.setText(full_hk)
+        self.rec_hk_pill.setText(rec_hk)
         self.pick_hk_pill.setText(pick_hk)
 
         self.edit_last_row.setEnabled(has_last_shot)
@@ -512,6 +552,10 @@ class TrayPopoverWidget(QWidget):
     def _emit_capture(self, mode: str) -> None:
         self.hide()
         self.capture_requested.emit(mode)
+
+    def _on_record_area(self) -> None:
+        self.hide()
+        self.record_area_requested.emit()
 
     def _on_pick_color(self) -> None:
         self.hide()

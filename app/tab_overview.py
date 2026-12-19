@@ -59,7 +59,7 @@ class _ModuleQuickCard(QFrame):
         top = QHBoxLayout()
         top.setSpacing(12)
 
-        self.icon_box = SkeuoIconLabel(icon_name, 46)
+        self.icon_box = SkeuoIconLabel(icon_name, 58)
         top.addWidget(self.icon_box, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         title_v = QVBoxLayout()
@@ -128,7 +128,7 @@ class _ActivityRow(QFrame):
 
         icon_map = {"✂": "shots", "▶": "youtube", "♫": "mp3", "〰": "trim"}
         icon_key = icon_map.get(entry.icon, entry.icon)
-        ic = SkeuoIconLabel(icon_key, 20)
+        ic = SkeuoIconLabel(icon_key, 28)
         lay.addWidget(ic)
 
         title_lbl = QLabel(entry.title)
@@ -169,8 +169,9 @@ class _ActivityRow(QFrame):
 class OverviewPage(QWidget):
     """Home hub with atmospheric SilkHeroBanner, 4 tool cards, and recent activity feed."""
 
-    navigate_requested = Signal(str)  # "shots" | "yt" | "mp3" | "trim" | "dev" | "settings"
+    navigate_requested = Signal(str)  # "shots" | "video" | "yt" | "mp3" | "trim" | "dev" | "settings"
     capture_requested = Signal(str)  # "area" | "full"
+    record_requested = Signal(str)  # "area" | "full"
     pick_color_requested = Signal()
 
     def __init__(
@@ -231,8 +232,8 @@ class OverviewPage(QWidget):
         hl.addWidget(hero_title)
 
         hero_sub = QLabel(
-            "Мгновенные скриншоты в буфер и библиотеку, загрузка с YouTube, "
-            "пакетное извлечение MP3 и нарезка аудио в реальном времени."
+            "Мгновенные скриншоты, запись экрана в MP4/GIF, сжатие видео под Telegram, "
+            "YouTube, пакетный MP3, нарезка аудио и офлайн Dev-карман."
         )
         hero_sub.setObjectName("MutedLabel")
         hero_sub.setWordWrap(True)
@@ -243,25 +244,26 @@ class OverviewPage(QWidget):
 
         self.hero_area_btn = QPushButton(" Выделить область")
         self.hero_area_btn.setObjectName("PrimaryButton")
-        self.hero_area_btn.setIcon(get_icon("area", 18, self.settings.ui_theme, self.settings.ui_accent))
-        self.hero_area_btn.setIconSize(QSize(18, 18))
+        self.hero_area_btn.setIcon(get_icon("area", 24, self.settings.ui_theme, self.settings.ui_accent))
+        self.hero_area_btn.setIconSize(QSize(24, 24))
         self.hero_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_area_btn.clicked.connect(lambda: self.capture_requested.emit("area"))
         cta_row.addWidget(self.hero_area_btn)
 
+        self.hero_rec_btn = QPushButton(" Запись экрана")
+        self.hero_rec_btn.setObjectName("SoftButton")
+        self.hero_rec_btn.setIcon(get_icon("record", 24))
+        self.hero_rec_btn.setIconSize(QSize(24, 24))
+        self.hero_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hero_rec_btn.clicked.connect(lambda: self.record_requested.emit("area"))
+        cta_row.addWidget(self.hero_rec_btn)
+
         self.hero_full_btn = QPushButton(" Весь экран")
-        self.hero_full_btn.setObjectName("SoftButton")
-        self.hero_full_btn.setIcon(get_icon("screen", 18, self.settings.ui_theme, self.settings.ui_accent))
-        self.hero_full_btn.setIconSize(QSize(18, 18))
+        self.hero_full_btn.setIcon(get_icon("screen", 24, self.settings.ui_theme, self.settings.ui_accent))
+        self.hero_full_btn.setIconSize(QSize(24, 24))
         self.hero_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_full_btn.clicked.connect(lambda: self.capture_requested.emit("full"))
         cta_row.addWidget(self.hero_full_btn)
-
-        yt_quick = QPushButton("YouTube")
-        yt_quick.setObjectName("GhostButton")
-        yt_quick.setCursor(Qt.CursorShape.PointingHandCursor)
-        yt_quick.clicked.connect(lambda: self.navigate_requested.emit("yt"))
-        cta_row.addWidget(yt_quick)
 
         pick_quick = QPushButton("Пипетка")
         pick_quick.setObjectName("GhostButton")
@@ -305,13 +307,21 @@ class OverviewPage(QWidget):
         self.card_shots.clicked.connect(lambda: self.navigate_requested.emit("shots"))
         grid.addWidget(self.card_shots, 0, 0)
 
+        self.card_video = _ModuleQuickCard(
+            "record",
+            "Запись экрана и видео",
+            "Запись области в MP4/GIF, сжатие под Telegram < 20 МБ, обрезка и удаление звука.",
+        )
+        self.card_video.clicked.connect(lambda: self.navigate_requested.emit("video"))
+        grid.addWidget(self.card_video, 0, 1)
+
         self.card_yt = _ModuleQuickCard(
             "youtube",
             "Скачать с YouTube",
             "Видео до лучшего качества (MP4) или аудио (MP3) через встроенный yt-dlp.",
         )
         self.card_yt.clicked.connect(lambda: self.navigate_requested.emit("yt"))
-        grid.addWidget(self.card_yt, 0, 1)
+        grid.addWidget(self.card_yt, 1, 0)
 
         self.card_mp3 = _ModuleQuickCard(
             "mp3",
@@ -319,7 +329,7 @@ class OverviewPage(QWidget):
             "Пакетное извлечение звука из MP4, MKV, MOV, AVI и WebM перетаскиванием.",
         )
         self.card_mp3.clicked.connect(lambda: self.navigate_requested.emit("mp3"))
-        grid.addWidget(self.card_mp3, 1, 0)
+        grid.addWidget(self.card_mp3, 1, 1)
 
         self.card_trim = _ModuleQuickCard(
             "trim",
@@ -327,15 +337,15 @@ class OverviewPage(QWidget):
             "Прослушивание в реальном времени, звуковая волна и точное сохранение фрагментов.",
         )
         self.card_trim.clicked.connect(lambda: self.navigate_requested.emit("trim"))
-        grid.addWidget(self.card_trim, 1, 1)
+        grid.addWidget(self.card_trim, 2, 0)
 
         self.card_dev = _ModuleQuickCard(
             "dev",
-            "Dev-карман и Пипетка цвета",
-            "100% локально: сравнение Diff, JSON-форматтер, декодер Base64/JWT, пароли/хеши, Timestamp и пипетка 11×11.",
+            "Dev-карман и Пипетка",
+            "Локально: Diff, JSON, Base64/JWT, пароли, хеши, Timestamp и лупа 11×11.",
         )
         self.card_dev.clicked.connect(lambda: self.navigate_requested.emit("dev"))
-        grid.addWidget(self.card_dev, 2, 0, 1, 2)
+        grid.addWidget(self.card_dev, 2, 1)
 
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
@@ -372,9 +382,9 @@ class OverviewPage(QWidget):
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self.hero.set_theme(theme_name, accent_name)
-        self.hero_area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
-        self.hero_full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
-        for card in (self.card_shots, self.card_yt, self.card_mp3, self.card_trim, self.card_dev):
+        self.hero_area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
+        self.hero_full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
+        for card in (self.card_shots, self.card_video, self.card_yt, self.card_mp3, self.card_trim, self.card_dev):
             card.set_icon_theme(theme_name, accent_name)
 
     def set_shots_count(self, count: int) -> None:
@@ -412,6 +422,14 @@ class OverviewPage(QWidget):
         self.card_shots.set_badges(
             area_hk or "Горячие клавиши откл.",
             f"В библиотеке: {shots_n}  ·  {self.settings.shot_format.upper()}",
+            ok_style=True,
+        )
+
+        rec_hk = get_hotkey_label(self.settings.rec_hotkey)
+        rec_n = counts.get("rec", 0)
+        self.card_video.set_badges(
+            rec_hk or f"{self.settings.rec_format.upper()} · {self.settings.rec_fps} fps",
+            f"Записей: {rec_n}  ·  \\{WORKSPACE_SUBDIRS['rec']}" if rec_n else f"{self.settings.rec_format.upper()} / GIF · Telegram < 20 МБ",
             ok_style=True,
         )
 

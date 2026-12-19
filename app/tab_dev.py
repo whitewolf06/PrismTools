@@ -861,10 +861,10 @@ class DevPocketTab(QWidget):
         h2.addWidget(t2)
         h2.addStretch()
 
-        file_hash_btn = QPushButton("Выбрать файл…")
+        file_hash_btn = QPushButton(" Выбрать файл…")
         file_hash_btn.setObjectName("SoftSmallButton")
-        file_hash_btn.setIcon(get_icon("folder", 15))
-        file_hash_btn.setIconSize(QSize(15, 15))
+        file_hash_btn.setIcon(get_icon("folder", 20))
+        file_hash_btn.setIconSize(QSize(20, 20))
         file_hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         file_hash_btn.clicked.connect(self._hash_file)
         h2.addWidget(file_hash_btn)
@@ -999,8 +999,8 @@ class DevPocketTab(QWidget):
 
         self.ts_refresh_btn = QPushButton(" Обновить сейчас")
         self.ts_refresh_btn.setObjectName("SoftSmallButton")
-        self.ts_refresh_btn.setIcon(get_icon("refresh", 15, self.settings.ui_theme, self.settings.ui_accent))
-        self.ts_refresh_btn.setIconSize(QSize(15, 15))
+        self.ts_refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
+        self.ts_refresh_btn.setIconSize(QSize(20, 20))
         self.ts_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.ts_refresh_btn.clicked.connect(self._refresh_now_timestamp)
         h1.addWidget(self.ts_refresh_btn)
@@ -1153,7 +1153,7 @@ class DevPocketTab(QWidget):
         l1.setContentsMargins(16, 14, 16, 14)
         l1.setSpacing(12)
 
-        l1.addWidget(SkeuoIconLabel("pipette", 44))
+        l1.addWidget(SkeuoIconLabel("pipette", 56))
         info = QVBoxLayout()
         info.setSpacing(3)
         title_line = QHBoxLayout()
@@ -1175,8 +1175,8 @@ class DevPocketTab(QWidget):
 
         self.launch_picker_btn = QPushButton(" Взять цвет")
         self.launch_picker_btn.setObjectName("PrimaryButton")
-        self.launch_picker_btn.setIcon(get_icon("pipette", 18))
-        self.launch_picker_btn.setIconSize(QSize(18, 18))
+        self.launch_picker_btn.setIcon(get_icon("pipette", 24))
+        self.launch_picker_btn.setIconSize(QSize(24, 24))
         self.launch_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.launch_picker_btn.clicked.connect(self.pick_color_requested.emit)
         l1.addWidget(self.launch_picker_btn)
@@ -1333,6 +1333,6 @@ class DevPocketTab(QWidget):
             self.picker_hk_pill.setVisible(False)
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
-        self.ts_refresh_btn.setIcon(get_icon("refresh", 15, theme_name, accent_name))
+        self.ts_refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
         if self._last_unified_diff:
             self._run_diff()

@@ -161,7 +161,7 @@ class YouTubeTab(QWidget):
         chips_row = QHBoxLayout()
         chips_row.setSpacing(8)
 
-        chips_row.addWidget(SkeuoIconLabel("folder", 18))
+        chips_row.addWidget(SkeuoIconLabel("folder", 24))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
         chips_row.addWidget(self.folder_pill)
@@ -178,8 +178,8 @@ class YouTubeTab(QWidget):
 
         self.settings_btn = QPushButton(" Папка, прокси, yt-dlp")
         self.settings_btn.setObjectName("GhostButton")
-        self.settings_btn.setIcon(get_icon("settings", 17))
-        self.settings_btn.setIconSize(QSize(17, 17))
+        self.settings_btn.setIcon(get_icon("settings", 22))
+        self.settings_btn.setIconSize(QSize(22, 22))
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("yt"))
         chips_row.addWidget(self.settings_btn)
@@ -261,8 +261,8 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.trim_result_btn)
 
         self.open_folder_btn = QPushButton(" Открыть папку")
-        self.open_folder_btn.setIcon(get_icon("folder", 17))
-        self.open_folder_btn.setIconSize(QSize(17, 17))
+        self.open_folder_btn.setIcon(get_icon("folder", 22))
+        self.open_folder_btn.setIconSize(QSize(22, 22))
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_output_folder)
         actions.addWidget(self.open_folder_btn)

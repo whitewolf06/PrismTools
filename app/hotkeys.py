@@ -17,6 +17,7 @@ MOD_SHIFT = 0x0004
 MOD_NOREPEAT = 0x4000
 
 VK_SNAPSHOT = 0x2C  # PrintScreen
+VK_F7 = 0x76
 VK_F8 = 0x77
 VK_F9 = 0x78
 VK_F10 = 0x79
@@ -48,9 +49,19 @@ PICKER_HOTKEY_PRESETS: list[tuple[str, str, int, int]] = [
     ("none", "Отключено", 0, 0),
 ]
 
+REC_HOTKEY_PRESETS: list[tuple[str, str, int, int]] = [
+    ("alt+shift+r", "Alt + Shift + R", MOD_ALT | MOD_SHIFT, ord("R")),
+    ("ctrl+alt+r", "Ctrl + Alt + R", MOD_CONTROL | MOD_ALT, ord("R")),
+    ("ctrl+shift+4", "Ctrl + Shift + 4", MOD_CONTROL | MOD_SHIFT, ord("4")),
+    ("f7", "F7", 0, VK_F7),
+    ("none", "Отключено", 0, 0),
+]
+
 ALL_PRESETS_MAP: dict[str, tuple[str, int, int]] = {
     key: (label, mod, vk)
-    for key, label, mod, vk in (AREA_HOTKEY_PRESETS + FULL_HOTKEY_PRESETS + PICKER_HOTKEY_PRESETS)
+    for key, label, mod, vk in (
+        AREA_HOTKEY_PRESETS + FULL_HOTKEY_PRESETS + PICKER_HOTKEY_PRESETS + REC_HOTKEY_PRESETS
+    )
 }
 
 

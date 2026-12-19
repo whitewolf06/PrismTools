@@ -29,6 +29,8 @@ ASSET_ICONS = {
     "brand",
     "overview",
     "shots",
+    "record",
+    "video",
     "youtube",
     "mp3",
     "trim",
@@ -307,7 +309,7 @@ def get_icon(
         if cached is not None:
             return cached
         icon = QIcon()
-        for sz in (16, 20, 24, 32, 48, 64):
+        for sz in (16, 20, 22, 24, 28, 30, 32, 36, 48, 64):
             pm = get_pixmap(name, sz)
             if not pm.isNull():
                 icon.addPixmap(pm)

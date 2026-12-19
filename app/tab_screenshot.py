@@ -163,16 +163,16 @@ class ScreenshotTab(QWidget):
 
         self.area_btn = QPushButton(" Выделить область")
         self.area_btn.setObjectName("PrimaryButton")
-        self.area_btn.setIcon(get_icon("area", 18, self.settings.ui_theme, self.settings.ui_accent))
-        self.area_btn.setIconSize(QSize(18, 18))
+        self.area_btn.setIcon(get_icon("area", 24, self.settings.ui_theme, self.settings.ui_accent))
+        self.area_btn.setIconSize(QSize(24, 24))
         self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.area_btn.clicked.connect(lambda: self.trigger_capture("area", from_ui=True))
         btn_row.addWidget(self.area_btn)
 
         self.full_btn = QPushButton(" Весь экран")
         self.full_btn.setObjectName("SoftButton")
-        self.full_btn.setIcon(get_icon("screen", 18, self.settings.ui_theme, self.settings.ui_accent))
-        self.full_btn.setIconSize(QSize(18, 18))
+        self.full_btn.setIcon(get_icon("screen", 24, self.settings.ui_theme, self.settings.ui_accent))
+        self.full_btn.setIconSize(QSize(24, 24))
         self.full_btn.setToolTip("Захватить монитор под курсором мыши")
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self.trigger_capture("full", from_ui=True))
@@ -188,8 +188,8 @@ class ScreenshotTab(QWidget):
         btn_row.addStretch()
 
         self.open_dir_btn = QPushButton(" Папка")
-        self.open_dir_btn.setIcon(get_icon("folder", 18))
-        self.open_dir_btn.setIconSize(QSize(18, 18))
+        self.open_dir_btn.setIcon(get_icon("folder", 22))
+        self.open_dir_btn.setIconSize(QSize(22, 22))
         self.open_dir_btn.setToolTip("Открыть папку хранения скриншотов в Проводнике")
         self.open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_dir_btn.clicked.connect(self.open_screenshots_folder)
@@ -197,8 +197,8 @@ class ScreenshotTab(QWidget):
 
         self.settings_btn = QPushButton(" Настройки")
         self.settings_btn.setObjectName("GhostButton")
-        self.settings_btn.setIcon(get_icon("settings", 18))
-        self.settings_btn.setIconSize(QSize(18, 18))
+        self.settings_btn.setIcon(get_icon("settings", 22))
+        self.settings_btn.setIconSize(QSize(22, 22))
         self.settings_btn.setToolTip("Папка хранения, формат, шаблон имени и горячие клавиши")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("shots"))
@@ -212,7 +212,7 @@ class ScreenshotTab(QWidget):
         self.hk_pill.setObjectName("KbdPill")
         meta_row.addWidget(self.hk_pill)
 
-        meta_row.addWidget(SkeuoIconLabel("folder", 18))
+        meta_row.addWidget(SkeuoIconLabel("folder", 24))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
         meta_row.addWidget(self.folder_pill)
@@ -243,8 +243,8 @@ class ScreenshotTab(QWidget):
 
         self.refresh_btn = QPushButton(" Обновить")
         self.refresh_btn.setObjectName("SmallButton")
-        self.refresh_btn.setIcon(get_icon("refresh", 15, self.settings.ui_theme, self.settings.ui_accent))
-        self.refresh_btn.setIconSize(QSize(15, 15))
+        self.refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
+        self.refresh_btn.setIconSize(QSize(20, 20))
         self.refresh_btn.setToolTip("Пересканировать папку скриншотов")
         self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.refresh_btn.clicked.connect(self.reload_library)
@@ -839,9 +839,9 @@ class ScreenshotTab(QWidget):
         )
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
-        self.area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
-        self.full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
-        self.refresh_btn.setIcon(get_icon("refresh", 15, theme_name, accent_name))
+        self.area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
+        self.full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
+        self.refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
         self._render_library()
         for editor in list(self._open_editors):
             try:

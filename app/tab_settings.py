@@ -32,7 +32,12 @@ from .config import (
     safe_is_dir,
     save_settings,
 )
-from .hotkeys import AREA_HOTKEY_PRESETS, FULL_HOTKEY_PRESETS, PICKER_HOTKEY_PRESETS
+from .hotkeys import (
+    AREA_HOTKEY_PRESETS,
+    FULL_HOTKEY_PRESETS,
+    PICKER_HOTKEY_PRESETS,
+    REC_HOTKEY_PRESETS,
+)
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
@@ -127,6 +132,7 @@ class SettingsPage(QWidget):
                 ("storage", "Хранилище"),
                 ("appearance", "Оформление"),
                 ("shots", "Скриншоты"),
+                ("video", "Запись и видео"),
                 ("yt", "YouTube"),
                 ("audio", "Аудио и MP3"),
             ]
@@ -150,7 +156,7 @@ class SettingsPage(QWidget):
 
         ws_head = QHBoxLayout()
         ws_head.setSpacing(10)
-        ws_head.addWidget(SkeuoIconLabel("folder", 28))
+        ws_head.addWidget(SkeuoIconLabel("folder", 36))
         ws_title = QLabel("Общая рабочая папка WhiteKit")
         ws_title.setObjectName("DropTitle")
         ws_head.addWidget(ws_title)
@@ -168,7 +174,7 @@ class SettingsPage(QWidget):
 
         ws_desc = QLabel(
             "Базовая директория, внутри которой автоматически зарезервированы подпапки по категориям "
-            "(Screenshots, YouTube, MP3, Clips). Ниже любой инструмент можно переназначить на отдельную папку."
+            "(Screenshots, Recordings, YouTube, MP3, Clips). Ниже любой инструмент можно переназначить на отдельную папку."
         )
         ws_desc.setObjectName("MutedLabel")
         ws_desc.setWordWrap(True)
@@ -198,6 +204,7 @@ class SettingsPage(QWidget):
         self._ws_cat_badges: dict[str, QLabel] = {}
         for key, label in (
             ("shots", "Скриншоты"),
+            ("rec", "Записи"),
             ("yt", "YouTube"),
             ("mp3", "MP3"),
             ("trim", "Нарезка"),
@@ -222,7 +229,7 @@ class SettingsPage(QWidget):
 
         ac_head = QHBoxLayout()
         ac_head.setSpacing(10)
-        ac_head.addWidget(SkeuoIconLabel("settings", 26))
+        ac_head.addWidget(SkeuoIconLabel("settings", 36))
         ac_title = QLabel("Оформление и окно")
         ac_title.setObjectName("DropTitle")
         ac_head.addWidget(ac_title)
@@ -278,7 +285,7 @@ class SettingsPage(QWidget):
 
         sc_head = QHBoxLayout()
         sc_head.setSpacing(10)
-        sc_head.addWidget(SkeuoIconLabel("shots", 26))
+        sc_head.addWidget(SkeuoIconLabel("shots", 36))
         sc_title = QLabel("Скриншоты: хранение, поведение и клавиши")
         sc_title.setObjectName("DropTitle")
         sc_head.addWidget(sc_title)
@@ -414,8 +421,8 @@ class SettingsPage(QWidget):
 
         self.retry_hk_btn = QPushButton(" Перепроверить")
         self.retry_hk_btn.setObjectName("SmallButton")
-        self.retry_hk_btn.setIcon(get_icon("refresh", 15, self.settings.ui_theme, self.settings.ui_accent))
-        self.retry_hk_btn.setIconSize(QSize(15, 15))
+        self.retry_hk_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
+        self.retry_hk_btn.setIconSize(QSize(20, 20))
         self.retry_hk_btn.setToolTip(
             "Повторно зарегистрировать горячие клавиши (например, после закрытия другой программы)"
         )
@@ -490,8 +497,118 @@ class SettingsPage(QWidget):
             )
         )
 
+        rec_hk_wrap = QWidget()
+        rec_hk_wrap.setStyleSheet("background: transparent;")
+        rw_l = QHBoxLayout(rec_hk_wrap)
+        rw_l.setContentsMargins(0, 0, 0, 0)
+        rw_l.setSpacing(8)
+        self.rec_hk_status = QLabel("")
+        self.rec_hk_status.setObjectName("MutedLabel")
+        rw_l.addWidget(self.rec_hk_status)
+        self.rec_hk_combo = QComboBox()
+        self.rec_hk_combo.setMinimumWidth(185)
+        for key, label, _m, _v in REC_HOTKEY_PRESETS:
+            self.rec_hk_combo.addItem(label, key)
+        self.rec_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
+        rw_l.addWidget(self.rec_hk_combo)
+        sc.addWidget(
+            _make_setting_row(
+                "Запись области экрана (старт / стоп)",
+                "Запускает выделение области для записи, а при повторном нажатии — завершает запись.",
+                rec_hk_wrap,
+            )
+        )
+
         root.addWidget(shots_card)
         self._section_cards["shots"] = shots_card
+
+        # ------------------------------------------------------------------
+        # Section 2.5: Screen Recording & Video Studio Storage
+        # ------------------------------------------------------------------
+        video_card = make_card()
+        vc = QVBoxLayout(video_card)
+        vc.setContentsMargins(16, 14, 16, 14)
+        vc.setSpacing(12)
+
+        vc_head = QHBoxLayout()
+        vc_head.setSpacing(10)
+        vc_head.addWidget(SkeuoIconLabel("record", 36))
+        vc_title = QLabel("Запись экрана и обработка видео")
+        vc_title.setObjectName("DropTitle")
+        vc_head.addWidget(vc_title)
+        vc_head.addStretch()
+        vc.addLayout(vc_head)
+
+        self.rec_storage_mode = SegmentedControl(
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['rec']})"),
+                ("custom", "Своя папка"),
+            ]
+        )
+        self.rec_storage_mode.changed.connect(self._on_storage_mode_changed)
+        vc.addWidget(
+            _make_setting_row(
+                "Хранение записей экрана",
+                "Готовые MP4 и GIF-записи экрана; автоматически видны в «Сжатии видео» и «Видео → MP3».",
+                self.rec_storage_mode,
+            )
+        )
+
+        rec_dir_row = QHBoxLayout()
+        rec_dir_row.setSpacing(8)
+        self.rec_dir_edit = QLineEdit()
+        self.rec_dir_edit.setReadOnly(True)
+        rec_dir_row.addWidget(self.rec_dir_edit, stretch=1)
+
+        rec_browse = QPushButton("Обзор...")
+        rec_browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        rec_browse.clicked.connect(self._choose_rec_dir)
+        rec_dir_row.addWidget(rec_browse)
+
+        rec_open = QPushButton("Открыть папку")
+        rec_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        rec_open.clicked.connect(self._open_rec_dir)
+        rec_dir_row.addWidget(rec_open)
+        vc.addLayout(rec_dir_row)
+
+        vc.addWidget(make_divider())
+
+        self.video_folder_mode = SegmentedControl(
+            [
+                ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['rec']})"),
+                ("source", "Исходник"),
+                ("custom", "Своя"),
+            ]
+        )
+        self.video_folder_mode.changed.connect(self._on_storage_mode_changed)
+        vc.addWidget(
+            _make_setting_row(
+                "Сохранение сжатых и обрезанных видео",
+                "Куда сохранять результат работы модуля «Сжатие и обрезка видео».",
+                self.video_folder_mode,
+            )
+        )
+
+        self.video_dir_wrap = QWidget()
+        self.video_dir_wrap.setStyleSheet("background: transparent;")
+        vd_row = QHBoxLayout(self.video_dir_wrap)
+        vd_row.setContentsMargins(0, 0, 0, 0)
+        vd_row.setSpacing(8)
+        self.video_dir_edit = QLineEdit()
+        self.video_dir_edit.setReadOnly(True)
+        vd_row.addWidget(self.video_dir_edit, stretch=1)
+        video_browse = QPushButton("Обзор...")
+        video_browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        video_browse.clicked.connect(self._choose_video_dir)
+        vd_row.addWidget(video_browse)
+        video_open = QPushButton("Открыть")
+        video_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        video_open.clicked.connect(self._open_video_dir)
+        vd_row.addWidget(video_open)
+        vc.addWidget(self.video_dir_wrap)
+
+        root.addWidget(video_card)
+        self._section_cards["video"] = video_card
 
         # ------------------------------------------------------------------
         # Section 3: YouTube Downloader
@@ -503,7 +620,7 @@ class SettingsPage(QWidget):
 
         yc_head = QHBoxLayout()
         yc_head.setSpacing(10)
-        yc_head.addWidget(SkeuoIconLabel("youtube", 26))
+        yc_head.addWidget(SkeuoIconLabel("youtube", 36))
         yc_title = QLabel("YouTube: хранение, прокси, cookies и yt-dlp")
         yc_title.setObjectName("DropTitle")
         yc_head.addWidget(yc_title)
@@ -609,7 +726,7 @@ class SettingsPage(QWidget):
 
         auc_head = QHBoxLayout()
         auc_head.setSpacing(10)
-        auc_head.addWidget(SkeuoIconLabel("mp3", 26))
+        auc_head.addWidget(SkeuoIconLabel("mp3", 36))
         auc_title = QLabel("Видео → MP3 и Нарезка аудио")
         auc_title.setObjectName("DropTitle")
         auc_head.addWidget(auc_title)
@@ -744,6 +861,15 @@ class SettingsPage(QWidget):
             pk_idx = self.pick_hk_combo.findData(self.settings.picker_hotkey)
             if pk_idx >= 0:
                 self.pick_hk_combo.setCurrentIndex(pk_idx)
+            rk_idx = self.rec_hk_combo.findData(self.settings.rec_hotkey)
+            if rk_idx >= 0:
+                self.rec_hk_combo.setCurrentIndex(rk_idx)
+
+            # Recordings / Video
+            self.rec_storage_mode.set_value(
+                "custom" if self.settings.rec_use_custom_dir else "workspace", emit=False
+            )
+            self.video_folder_mode.set_value(self.settings.video_output_mode, emit=False)
 
             # YouTube
             self.yt_storage_mode.set_value(
@@ -778,7 +904,7 @@ class SettingsPage(QWidget):
             self._loading = False
 
     def focus_section(self, key: str = "all") -> None:
-        if key not in ("all", "storage", "appearance", "shots", "yt", "audio"):
+        if key not in ("all", "storage", "appearance", "shots", "video", "yt", "audio"):
             key = "all"
         self.category_filter.set_value(key, emit=False)
         self._on_category_changed(key)
@@ -798,6 +924,9 @@ class SettingsPage(QWidget):
         self.ws_root_edit.setText(self.settings.workspace_root)
 
         self.shot_dir_edit.setText(self.settings.get_shots_dir())
+        self.rec_dir_edit.setText(self.settings.get_recordings_dir())
+        self.video_dir_wrap.setVisible(self.settings.video_output_mode != "source")
+        self.video_dir_edit.setText(self.settings.get_video_out_dir())
         self.yt_dir_edit.setText(self.settings.get_youtube_dir())
 
         mp3_mode = self.settings.mp3_output_mode
@@ -811,6 +940,7 @@ class SettingsPage(QWidget):
         # Refresh workspace summary badges
         specs = [
             ("shots", "Скриншоты", not self.settings.shot_use_custom_dir, self.settings.get_shots_dir()),
+            ("rec", "Записи", not self.settings.rec_use_custom_dir, self.settings.get_recordings_dir()),
             ("yt", "YouTube", not self.settings.yt_use_custom_dir, self.settings.get_youtube_dir()),
             ("mp3", "MP3", self.settings.mp3_output_mode == "workspace", self.settings.get_mp3_dir()),
             ("trim", "Нарезка", self.settings.trim_output_mode == "workspace", self.settings.get_trim_dir()),
@@ -855,6 +985,7 @@ class SettingsPage(QWidget):
         self.settings.shot_hotkey_area = str(self.area_hk_combo.currentData())
         self.settings.shot_hotkey_full = str(self.full_hk_combo.currentData())
         self.settings.picker_hotkey = str(self.pick_hk_combo.currentData())
+        self.settings.rec_hotkey = str(self.rec_hk_combo.currentData())
         save_settings(self.settings)
         self.hotkeys_changed.emit()
         self.settings_updated.emit()
@@ -874,6 +1005,8 @@ class SettingsPage(QWidget):
         prev_shots = self.settings.get_shots_dir()
 
         self.settings.shot_use_custom_dir = self.shot_storage_mode.value() == "custom"
+        self.settings.rec_use_custom_dir = self.rec_storage_mode.value() == "custom"
+        self.settings.video_output_mode = self.video_folder_mode.value()
         self.settings.yt_use_custom_dir = self.yt_storage_mode.value() == "custom"
         self.settings.mp3_output_mode = self.mp3_folder_mode.value()
         self.settings.mp3_use_source_dir = self.settings.mp3_output_mode == "source"
@@ -954,6 +1087,46 @@ class SettingsPage(QWidget):
         if safe_is_dir(folder):
             open_in_explorer(folder)
 
+    def _choose_rec_dir(self) -> None:
+        start = self.settings.get_recordings_dir()
+        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для записей экрана", start)
+        if chosen:
+            self.settings.rec_use_custom_dir = True
+            self.settings.rec_output_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+
+    def _open_rec_dir(self) -> None:
+        folder = Path(self.settings.get_recordings_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
+
+    def _choose_video_dir(self) -> None:
+        start = self.settings.get_video_out_dir()
+        chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для обработанных видео", start)
+        if chosen:
+            self.settings.video_output_mode = "custom"
+            self.settings.video_custom_dir = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+            self.storage_paths_changed.emit()
+
+    def _open_video_dir(self) -> None:
+        folder = Path(self.settings.get_video_out_dir())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        if safe_is_dir(folder):
+            open_in_explorer(folder)
+
     def _choose_yt_dir(self) -> None:
         start = self.settings.get_youtube_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для загрузок с YouTube", start)
@@ -1025,11 +1198,14 @@ class SettingsPage(QWidget):
         full_text: str,
         pick_ok: bool = True,
         pick_text: str = "",
+        rec_ok: bool = True,
+        rec_text: str = "",
     ) -> None:
         for lbl, ok, txt in (
             (self.area_hk_status, area_ok, area_text),
             (self.full_hk_status, full_ok, full_text),
             (self.pick_hk_status, pick_ok, pick_text),
+            (self.rec_hk_status, rec_ok, rec_text),
         ):
             lbl.setText(f"✓ {txt}" if ok else f"⚠ {txt}")
             lbl.setObjectName("TagOk" if ok else "MutedLabel")
@@ -1101,7 +1277,7 @@ class SettingsPage(QWidget):
             self._version_worker.wait(2000)
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
-        self.retry_hk_btn.setIcon(get_icon("refresh", 15, theme_name, accent_name))
+        self.retry_hk_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
         self.tray_on_close_switch.update()
         self.shot_auto_save_switch.update()
         self.shot_hide_window_switch.update()

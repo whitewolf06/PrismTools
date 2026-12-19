@@ -12,10 +12,11 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
+    "rec": "Recordings",
     "yt": "YouTube",
     "mp3": "MP3",
     "trim": "Clips",
@@ -293,8 +294,18 @@ class AppSettings:
     shot_hotkey_area: str = "alt+shift+s"
     shot_hotkey_full: str = "alt+shift+f"
     picker_hotkey: str = "alt+shift+c"
+    rec_hotkey: str = "alt+shift+r"
     recent_colors: list[str] = field(default_factory=list)
     shot_tray_on_close: bool = True
+
+    # Screen Recorder & Video Studio
+    rec_use_custom_dir: bool = False
+    rec_output_dir: str = ""
+    rec_format: str = "mp4"  # "mp4" | "gif"
+    rec_fps: int = 30
+    rec_draw_mouse: bool = True
+    video_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
+    video_custom_dir: str = ""
 
     # ---------- Resolved Effective Tool Directories ----------
     def get_workspace_subdir(self, category: str) -> str:
@@ -306,6 +317,17 @@ class AppSettings:
         if self.shot_use_custom_dir and self.shot_output_dir.strip():
             return self.shot_output_dir.strip()
         return self.get_workspace_subdir("shots")
+
+    def get_recordings_dir(self) -> str:
+        if self.rec_use_custom_dir and self.rec_output_dir.strip():
+            return self.rec_output_dir.strip()
+        return self.get_workspace_subdir("rec")
+
+    def get_video_out_dir(self) -> str:
+        """Return effective target folder for Video Compress/Trim when mode != 'source'."""
+        if self.video_output_mode == "custom" and self.video_custom_dir.strip():
+            return self.video_custom_dir.strip()
+        return self.get_recordings_dir()
 
     def get_youtube_dir(self) -> str:
         if self.yt_use_custom_dir and self.yt_output_dir.strip():
@@ -344,11 +366,13 @@ class AppSettings:
         self.workspace_configured = True
         if reset_overrides:
             self.shot_use_custom_dir = False
+            self.rec_use_custom_dir = False
             self.yt_use_custom_dir = False
             self.mp3_output_mode = "workspace"
             self.mp3_use_source_dir = False
             self.trim_output_mode = "workspace"
             self.trim_use_source_dir = False
+            self.video_output_mode = "workspace"
         self.ensure_workspace_folders()
 
     def normalized(self) -> "AppSettings":
@@ -395,6 +419,16 @@ class AppSettings:
             self.trim_custom_dir = self.get_workspace_subdir("trim")
         if not self.shot_output_dir:
             self.shot_output_dir = self.get_workspace_subdir("shots")
+        if not self.rec_output_dir:
+            self.rec_output_dir = self.get_workspace_subdir("rec")
+        if not self.video_custom_dir:
+            self.video_custom_dir = self.get_workspace_subdir("rec")
+        if self.rec_format not in ("mp4", "gif"):
+            self.rec_format = "mp4"
+        if self.rec_fps not in (15, 24, 30, 60):
+            self.rec_fps = 30
+        if self.video_output_mode not in ("workspace", "source", "custom"):
+            self.video_output_mode = "workspace"
 
         if self.shot_format not in ("png", "jpg"):
             self.shot_format = "png"
