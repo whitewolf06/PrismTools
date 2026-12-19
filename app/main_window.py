@@ -33,7 +33,7 @@ from .config import (
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
 from .media_library import MediaLibraryService
 from .styles import (
     WhiteKitBrandMark,
@@ -119,6 +119,7 @@ class MainWindow(QMainWindow):
     def __init__(self, enable_tray: bool = True, prompt_workspace: bool = True) -> None:
         super().__init__()
         self.settings = load_settings()
+        set_icon_theme(self.settings.ui_theme, self.settings.ui_accent)
         self._titlebar_synced = False
         self._prompt_workspace = prompt_workspace
         self._workspace_prompted = False
@@ -263,8 +264,7 @@ class MainWindow(QMainWindow):
 
         self.to_tray_btn = QPushButton(" В трей")
         self.to_tray_btn.setObjectName("NavItem")
-        self.to_tray_btn.setIcon(get_icon("tray", 30))
-        self.to_tray_btn.setIconSize(QSize(30, 30))
+        bind_icon(self.to_tray_btn, "tray", 30)
         self.to_tray_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.to_tray_btn.setToolTip("Свернуть окно в системный трей")
         self.to_tray_btn.clicked.connect(self._minimize_to_tray)
@@ -299,8 +299,7 @@ class MainWindow(QMainWindow):
 
         self.quick_rec_btn = QPushButton(" Запись")
         self.quick_rec_btn.setObjectName("SmallButton")
-        self.quick_rec_btn.setIcon(get_icon("record", 22))
-        self.quick_rec_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.quick_rec_btn, "record", 22)
         self.quick_rec_btn.setToolTip("Записать область экрана в MP4 или GIF")
         self.quick_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_rec_btn.clicked.connect(lambda: self.video_tab.trigger_record("area", from_ui=True))
@@ -308,8 +307,7 @@ class MainWindow(QMainWindow):
 
         self.quick_picker_btn = QPushButton(" Пипетка")
         self.quick_picker_btn.setObjectName("SmallButton")
-        self.quick_picker_btn.setIcon(get_icon("pipette", 22))
-        self.quick_picker_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.quick_picker_btn, "pipette", 22)
         self.quick_picker_btn.setToolTip("Взять цвет любого пикселя на экране (лупа 11×11)")
         self.quick_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_picker_btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
@@ -317,8 +315,7 @@ class MainWindow(QMainWindow):
 
         self.quick_shot_btn = QPushButton(" Скриншот")
         self.quick_shot_btn.setObjectName("SoftSmallButton")
-        self.quick_shot_btn.setIcon(get_icon("shots", 22))
-        self.quick_shot_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.quick_shot_btn, "shots", 22)
         self.quick_shot_btn.setToolTip("Быстро выделить область экрана")
         self.quick_shot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.quick_shot_btn.clicked.connect(
@@ -365,8 +362,7 @@ class MainWindow(QMainWindow):
         btn.setObjectName("NavItem")
         icon_name = self._nav_icons.get(key)
         if icon_name:
-            btn.setIcon(get_icon(icon_name, 30))
-            btn.setIconSize(QSize(30, 30))
+            bind_icon(btn, icon_name, 30)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setProperty("active", False)
         btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
@@ -558,25 +554,29 @@ class MainWindow(QMainWindow):
         tray.activated.connect(self._on_tray_activated)
 
         menu = QMenu()
-        self._tray_area_action = QAction(get_icon("shots", 18), "Скриншот области", self)
+        self._tray_area_action = QAction("Скриншот области", self)
+        bind_icon(self._tray_area_action, "shots", 18)
         self._tray_area_action.triggered.connect(
             lambda: self.screenshot_tab.trigger_capture("area", from_ui=False)
         )
         menu.addAction(self._tray_area_action)
 
-        self._tray_full_action = QAction(get_icon("screen", 18), "Скриншот всего экрана", self)
+        self._tray_full_action = QAction("Скриншот всего экрана", self)
+        bind_icon(self._tray_full_action, "screen", 18)
         self._tray_full_action.triggered.connect(
             lambda: self.screenshot_tab.trigger_capture("full", from_ui=False)
         )
         menu.addAction(self._tray_full_action)
 
-        self._tray_rec_action = QAction(get_icon("record", 20), "Запись области экрана", self)
+        self._tray_rec_action = QAction("Запись области экрана", self)
+        bind_icon(self._tray_rec_action, "record", 20)
         self._tray_rec_action.triggered.connect(
             lambda: self.video_tab.trigger_record("area", from_ui=False)
         )
         menu.addAction(self._tray_rec_action)
 
-        self._tray_picker_action = QAction(get_icon("pipette", 20), "Пипетка цвета", self)
+        self._tray_picker_action = QAction("Пипетка цвета", self)
+        bind_icon(self._tray_picker_action, "pipette", 20)
         self._tray_picker_action.triggered.connect(
             lambda: self.trigger_color_picker(from_ui=False)
         )
@@ -584,17 +584,20 @@ class MainWindow(QMainWindow):
 
         menu.addSeparator()
 
-        open_action = QAction(get_icon("brand", 18), f"Открыть {APP_NAME}", self)
+        open_action = QAction(f"Открыть {APP_NAME}", self)
+        bind_icon(open_action, "brand", 18)
         open_action.triggered.connect(self._restore_from_tray)
         menu.addAction(open_action)
 
-        settings_action = QAction(get_icon("settings", 18), "Настройки", self)
+        settings_action = QAction("Настройки", self)
+        bind_icon(settings_action, "settings", 18)
         settings_action.triggered.connect(self._open_settings_from_tray)
         menu.addAction(settings_action)
 
         menu.addSeparator()
 
-        quit_action = QAction(get_icon("power", 18), "Выход", self)
+        quit_action = QAction("Выход", self)
+        bind_icon(quit_action, "power", 18)
         quit_action.triggered.connect(self.quit_application)
         menu.addAction(quit_action)
 
@@ -799,6 +802,7 @@ class MainWindow(QMainWindow):
         self.settings.ui_theme = tn
         self.settings.ui_accent = an
         save_settings(self.settings)
+        set_icon_theme(tn, an)
 
         app = QApplication.instance()
         if app is not None:

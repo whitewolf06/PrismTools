@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from .config import WORKSPACE_SUBDIRS, AppSettings
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaLibraryService
 from .styles import SilkHeroBanner, TactileCard, get_theme, make_card, make_divider
 
@@ -243,23 +243,20 @@ class OverviewPage(QWidget):
 
         self.hero_area_btn = QPushButton(" Выделить область")
         self.hero_area_btn.setObjectName("PrimaryButton")
-        self.hero_area_btn.setIcon(get_icon("area", 24, self.settings.ui_theme, self.settings.ui_accent))
-        self.hero_area_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.hero_area_btn, "area", 20, variant="on_accent")
         self.hero_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_area_btn.clicked.connect(lambda: self.capture_requested.emit("area"))
         cta_row.addWidget(self.hero_area_btn)
 
         self.hero_rec_btn = QPushButton(" Запись экрана")
         self.hero_rec_btn.setObjectName("SoftButton")
-        self.hero_rec_btn.setIcon(get_icon("record", 24))
-        self.hero_rec_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.hero_rec_btn, "record", 24)
         self.hero_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_rec_btn.clicked.connect(lambda: self.record_requested.emit("area"))
         cta_row.addWidget(self.hero_rec_btn)
 
         self.hero_full_btn = QPushButton(" Весь экран")
-        self.hero_full_btn.setIcon(get_icon("screen", 24, self.settings.ui_theme, self.settings.ui_accent))
-        self.hero_full_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.hero_full_btn, "screen", 24)
         self.hero_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hero_full_btn.clicked.connect(lambda: self.capture_requested.emit("full"))
         cta_row.addWidget(self.hero_full_btn)
@@ -389,8 +386,6 @@ class OverviewPage(QWidget):
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self.hero.set_theme(theme_name, accent_name)
-        self.hero_area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
-        self.hero_full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
         for card in (
             self.card_shots,
             self.card_video,

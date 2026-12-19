@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from .config import APP_NAME, AppSettings
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import get_theme, load_legato_fonts
 
 
@@ -147,8 +147,7 @@ class TrayPopoverWidget(QWidget):
         self.settings_btn = QPushButton()
         self.settings_btn.setObjectName("TrayIconBtn")
         self.settings_btn.setFixedSize(32, 32)
-        self.settings_btn.setIcon(get_icon("settings", 24))
-        self.settings_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.settings_btn, "settings", 24)
         self.settings_btn.setToolTip("Настройки WhiteKit")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(self._on_open_settings)
@@ -172,16 +171,14 @@ class TrayPopoverWidget(QWidget):
 
         self.area_btn = QPushButton(" Область")
         self.area_btn.setObjectName("TrayModePrimary")
-        self.area_btn.setIcon(get_icon("area", 24, self._theme_name, self._accent_name))
-        self.area_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.area_btn, "area", 24)
         self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.area_btn.clicked.connect(lambda: self._emit_capture("area"))
         mb.addWidget(self.area_btn, stretch=1)
 
         self.full_btn = QPushButton(" Экран")
         self.full_btn.setObjectName("TrayModeSecondary")
-        self.full_btn.setIcon(get_icon("screen", 24, self._theme_name, self._accent_name))
-        self.full_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.full_btn, "screen", 24)
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self._emit_capture("full"))
         mb.addWidget(self.full_btn, stretch=1)

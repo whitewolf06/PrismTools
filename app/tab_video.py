@@ -44,7 +44,7 @@ from .config import (
 )
 from .errors import translate_ffmpeg_error
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .screen_recorder import (
     FloatingRecorderBar,
@@ -610,16 +610,14 @@ class VideoStudioTab(QWidget):
 
         self.rec_area_btn = QPushButton(" Записать область")
         self.rec_area_btn.setObjectName("PrimaryButton")
-        self.rec_area_btn.setIcon(get_icon("record", 24))
-        self.rec_area_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.rec_area_btn, "record", 20, variant="on_accent")
         self.rec_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_area_btn.clicked.connect(lambda: self.trigger_record("area", from_ui=True))
         btn_row.addWidget(self.rec_area_btn)
 
         self.rec_full_btn = QPushButton(" Весь экран")
         self.rec_full_btn.setObjectName("SoftButton")
-        self.rec_full_btn.setIcon(get_icon("screen", 24, self.settings.ui_theme, self.settings.ui_accent))
-        self.rec_full_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.rec_full_btn, "screen", 24)
         self.rec_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_full_btn.clicked.connect(lambda: self.trigger_record("full", from_ui=True))
         btn_row.addWidget(self.rec_full_btn)
@@ -634,16 +632,14 @@ class VideoStudioTab(QWidget):
         btn_row.addStretch()
 
         self.rec_open_dir_btn = QPushButton(" Папка")
-        self.rec_open_dir_btn.setIcon(get_icon("folder", 22))
-        self.rec_open_dir_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.rec_open_dir_btn, "folder", 22)
         self.rec_open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_open_dir_btn.clicked.connect(self.open_recordings_folder)
         btn_row.addWidget(self.rec_open_dir_btn)
 
         self.rec_settings_btn = QPushButton(" Настройки")
         self.rec_settings_btn.setObjectName("GhostButton")
-        self.rec_settings_btn.setIcon(get_icon("settings", 22))
-        self.rec_settings_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.rec_settings_btn, "settings", 22)
         self.rec_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("video"))
         btn_row.addWidget(self.rec_settings_btn)
@@ -732,8 +728,7 @@ class VideoStudioTab(QWidget):
 
         self.rec_refresh_btn = QPushButton(" Обновить")
         self.rec_refresh_btn.setObjectName("SmallButton")
-        self.rec_refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
-        self.rec_refresh_btn.setIconSize(QSize(20, 20))
+        bind_icon(self.rec_refresh_btn, "refresh", 20)
         self.rec_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_refresh_btn.clicked.connect(self.refresh_recordings_list)
         lib_head.addWidget(self.rec_refresh_btn)
@@ -780,10 +775,7 @@ class VideoStudioTab(QWidget):
         self.studio_lib_refresh_btn = QPushButton()
         self.studio_lib_refresh_btn.setObjectName("SmallButton")
         self.studio_lib_refresh_btn.setFixedSize(34, 30)
-        self.studio_lib_refresh_btn.setIcon(
-            get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent)
-        )
-        self.studio_lib_refresh_btn.setIconSize(QSize(20, 20))
+        bind_icon(self.studio_lib_refresh_btn, "refresh", 20)
         self.studio_lib_refresh_btn.setToolTip("Обновить библиотеку видео")
         self.studio_lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.studio_lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
@@ -897,8 +889,7 @@ class VideoStudioTab(QWidget):
 
         self.video_settings_btn = QPushButton(" Папка сохранения")
         self.video_settings_btn.setObjectName("GhostButton")
-        self.video_settings_btn.setIcon(get_icon("settings", 22))
-        self.video_settings_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.video_settings_btn, "settings", 22)
         self.video_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.video_settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("video"))
         out_strip.addWidget(self.video_settings_btn)
@@ -937,8 +928,7 @@ class VideoStudioTab(QWidget):
 
         self.run_compress_btn = QPushButton(" Сжать и сохранить")
         self.run_compress_btn.setObjectName("PrimaryButton")
-        self.run_compress_btn.setIcon(get_icon("video", 24))
-        self.run_compress_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.run_compress_btn, "video", 20, variant="on_accent")
         self.run_compress_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.run_compress_btn.clicked.connect(self._start_compress)
         act.addWidget(self.run_compress_btn)
@@ -958,8 +948,7 @@ class VideoStudioTab(QWidget):
         act.addWidget(self.open_result_file_btn)
 
         self.open_result_dir_btn = QPushButton(" Открыть папку")
-        self.open_result_dir_btn.setIcon(get_icon("folder", 22))
-        self.open_result_dir_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.open_result_dir_btn, "folder", 22)
         self.open_result_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_result_dir_btn.clicked.connect(self._open_video_out_folder)
         act.addWidget(self.open_result_dir_btn)

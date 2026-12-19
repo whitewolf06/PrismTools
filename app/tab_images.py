@@ -38,7 +38,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import CollapsibleSection, SegmentedControl, make_card, make_divider
 
@@ -372,8 +372,7 @@ class ImageConverterTab(QWidget):
         self.lib_refresh_btn = QPushButton()
         self.lib_refresh_btn.setObjectName("SmallButton")
         self.lib_refresh_btn.setFixedSize(34, 30)
-        self.lib_refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
-        self.lib_refresh_btn.setIconSize(QSize(20, 20))
+        bind_icon(self.lib_refresh_btn, "refresh", 20)
         self.lib_refresh_btn.setToolTip("Обновить список скриншотов")
         self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
@@ -503,8 +502,7 @@ class ImageConverterTab(QWidget):
 
         self.settings_btn = QPushButton(" Папка сохранения")
         self.settings_btn.setObjectName("GhostButton")
-        self.settings_btn.setIcon(get_icon("settings", 22))
-        self.settings_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.settings_btn, "settings", 22)
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("images"))
         r3.addWidget(self.settings_btn)
@@ -541,8 +539,7 @@ class ImageConverterTab(QWidget):
 
         self.convert_btn = QPushButton(" Конвертировать")
         self.convert_btn.setObjectName("PrimaryButton")
-        self.convert_btn.setIcon(get_icon("images", 24))
-        self.convert_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.convert_btn, "images", 20, variant="on_accent")
         self.convert_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.convert_btn.clicked.connect(self._start_conversion)
         act.addWidget(self.convert_btn)
@@ -556,8 +553,7 @@ class ImageConverterTab(QWidget):
         act.addStretch()
 
         self.open_folder_btn = QPushButton(" Открыть папку")
-        self.open_folder_btn.setIcon(get_icon("folder", 22))
-        self.open_folder_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.open_folder_btn, "folder", 22)
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_result_folder)
         act.addWidget(self.open_folder_btn)

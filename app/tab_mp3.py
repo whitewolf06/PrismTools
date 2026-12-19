@@ -34,7 +34,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import CollapsibleSection, TechnicalLogSection, get_theme, make_card
 from .workers import AudioExtractWorker
@@ -295,8 +295,7 @@ class VideoToMp3Tab(QWidget):
 
         self.settings_btn = QPushButton(" Папка сохранения")
         self.settings_btn.setObjectName("GhostButton")
-        self.settings_btn.setIcon(get_icon("settings", 22))
-        self.settings_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.settings_btn, "settings", 22)
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("audio"))
         oc.addWidget(self.settings_btn)
@@ -353,8 +352,7 @@ class VideoToMp3Tab(QWidget):
         actions.addWidget(self.trim_result_btn)
 
         self.open_folder_btn = QPushButton(" Открыть папку")
-        self.open_folder_btn.setIcon(get_icon("folder", 22))
-        self.open_folder_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.open_folder_btn, "folder", 22)
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_result_folder)
         actions.addWidget(self.open_folder_btn)

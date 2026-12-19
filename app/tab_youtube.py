@@ -33,7 +33,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import SegmentedControl, TechnicalLogSection, make_card, make_divider
 from .workers import (
     MediaPreviewWorker,
@@ -242,8 +242,7 @@ class YouTubeTab(QWidget):
 
         self.settings_btn = QPushButton(" Папка, прокси, cookies, yt-dlp")
         self.settings_btn.setObjectName("GhostButton")
-        self.settings_btn.setIcon(get_icon("settings", 22))
-        self.settings_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.settings_btn, "settings", 22)
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("yt"))
         chips_row.addWidget(self.settings_btn)
@@ -308,8 +307,7 @@ class YouTubeTab(QWidget):
 
         self.download_btn = QPushButton(" Скачать")
         self.download_btn.setObjectName("PrimaryButton")
-        self.download_btn.setIcon(get_icon("youtube", 24))
-        self.download_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.download_btn, "youtube", 20, variant="on_accent")
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.clicked.connect(self._start_download)
         actions.addWidget(self.download_btn)
@@ -337,8 +335,7 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.trim_result_btn)
 
         self.open_folder_btn = QPushButton(" Открыть папку")
-        self.open_folder_btn.setIcon(get_icon("folder", 22))
-        self.open_folder_btn.setIconSize(QSize(22, 22))
+        bind_icon(self.open_folder_btn, "folder", 22)
         self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_folder_btn.clicked.connect(self._open_output_folder)
         actions.addWidget(self.open_folder_btn)

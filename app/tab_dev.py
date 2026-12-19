@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 from .color_picker import format_color_formats
 from .config import AppSettings, save_settings
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, get_icon
+from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import SegmentedControl, get_theme, make_card, make_divider
 
 
@@ -863,8 +863,7 @@ class DevPocketTab(QWidget):
 
         file_hash_btn = QPushButton(" Выбрать файл…")
         file_hash_btn.setObjectName("SoftSmallButton")
-        file_hash_btn.setIcon(get_icon("folder", 20))
-        file_hash_btn.setIconSize(QSize(20, 20))
+        bind_icon(file_hash_btn, "folder", 20)
         file_hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         file_hash_btn.clicked.connect(self._hash_file)
         h2.addWidget(file_hash_btn)
@@ -1175,8 +1174,7 @@ class DevPocketTab(QWidget):
 
         self.launch_picker_btn = QPushButton(" Взять цвет")
         self.launch_picker_btn.setObjectName("PrimaryButton")
-        self.launch_picker_btn.setIcon(get_icon("pipette", 24))
-        self.launch_picker_btn.setIconSize(QSize(24, 24))
+        bind_icon(self.launch_picker_btn, "pipette", 20, variant="on_accent")
         self.launch_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.launch_picker_btn.clicked.connect(self.pick_color_requested.emit)
         l1.addWidget(self.launch_picker_btn)
