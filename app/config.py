@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.10.4"
+APP_VERSION = "0.10.5"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -244,20 +244,84 @@ def make_unique_path(path: Path) -> Path:
         index += 1
 
 
+def _win_select_in_explorer(norm_file_path: str) -> bool:
+    """Open Windows Explorer and highlight a specific file via native Win32 SHOpenFolderAndSelectItems.
+
+    Avoids the notorious `explorer.exe "/select,path with spaces"` quoting bug that makes
+    Windows Explorer silently fall back to the Documents folder.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        ole32 = ctypes.windll.ole32
+        shell32 = ctypes.windll.shell32
+
+        shell32.ILCreateFromPathW.argtypes = [wintypes.LPCWSTR]
+        shell32.ILCreateFromPathW.restype = ctypes.c_void_p
+        shell32.SHOpenFolderAndSelectItems.argtypes = [
+            ctypes.c_void_p,
+            wintypes.UINT,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+        ]
+        shell32.SHOpenFolderAndSelectItems.restype = ctypes.c_long
+        shell32.ILFree.argtypes = [ctypes.c_void_p]
+        shell32.ILFree.restype = None
+
+        hr_co = ole32.CoInitializeEx(None, 0x2)  # COINIT_APARTMENTTHREADED
+        should_uninit = hr_co in (0, 1)  # S_OK or S_FALSE
+        pidl = None
+        try:
+            pidl = shell32.ILCreateFromPathW(norm_file_path)
+            if not pidl:
+                return False
+            hr = shell32.SHOpenFolderAndSelectItems(pidl, 0, None, 0)
+            return hr == 0
+        finally:
+            if pidl:
+                shell32.ILFree(pidl)
+            if should_uninit:
+                ole32.CoUninitialize()
+    except Exception:
+        return False
+
+
+def open_file_default(file_path: str | Path) -> bool:
+    """Open a local file in the default Windows application (video player, audio player, etc.)."""
+    if not file_path:
+        return False
+    target = Path(file_path)
+    if not safe_is_file(target):
+        return False
+    if sys.platform == "win32":
+        try:
+            os.startfile(os.path.normpath(str(target.resolve())))  # type: ignore[attr-defined]
+            return True
+        except Exception:
+            return False
+    return False
+
+
 def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> bool:
-    """Open a folder in Windows Explorer, optionally selecting a specific file."""
+    """Open a folder in Windows Explorer, optionally selecting a specific file reliably."""
+    if not folder_or_file:
+        return False
     target = Path(folder_or_file)
     if sys.platform == "win32":
         try:
-            if select_file and target.is_file():
-                subprocess.Popen(
-                    ["explorer", f"/select,{os.path.normpath(str(target))}"],
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
+            if select_file and safe_is_file(target):
+                norm_file = os.path.normpath(str(target.resolve()))
+                if _win_select_in_explorer(norm_file):
+                    return True
+                # Raw-string fallback keeping `/select,` unquoted and quoting ONLY the path
+                subprocess.Popen(f'explorer.exe /select,"{norm_file}"')
                 return True
-            folder = target if target.is_dir() else target.parent
-            if folder.exists():
-                os.startfile(str(folder))  # type: ignore[attr-defined]
+
+            folder = target if safe_is_dir(target) else target.parent
+            if safe_is_dir(folder):
+                norm_dir = os.path.normpath(str(folder.resolve()))
+                os.startfile(norm_dir)  # type: ignore[attr-defined]
                 return True
         except Exception:
             return False

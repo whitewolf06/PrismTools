@@ -30,6 +30,7 @@ from .config import (
     QUALITY_OPTIONS,
     VIDEO_EXTENSIONS,
     AppSettings,
+    open_file_default,
     open_in_explorer,
     safe_is_dir,
     safe_is_file,
@@ -72,6 +73,8 @@ class YouTubeTab(QWidget):
         self._download_worker: Optional[YouTubeDownloadWorker] = None
         self._preview_worker: Optional[MediaPreviewWorker] = None
         self._last_downloaded_file: str = ""
+        self._downloaded_signature: Optional[tuple[str, str, str, int, bool]] = None
+        self._active_download_signature: Optional[tuple[str, str, str, int, bool]] = None
         self._last_title: str = ""
         self._detected_service: str = ""
         self._loading = False
@@ -226,6 +229,7 @@ class YouTubeTab(QWidget):
         self.playlist_cb.setToolTip(
             "Если ссылка ведёт на плейлист/альбом — скачать все элементы в отдельную подпапку"
         )
+        self.playlist_cb.toggled.connect(lambda _c: self._update_controls_state())
         mode_row.addWidget(self.playlist_cb)
         oc_layout.addLayout(mode_row)
 
@@ -326,6 +330,23 @@ class YouTubeTab(QWidget):
         self.download_btn.clicked.connect(self._start_download)
         actions.addWidget(self.download_btn)
 
+        self.open_file_btn = QPushButton(" Открыть файл")
+        self.open_file_btn.setObjectName("PrimaryButton")
+        bind_icon(self.open_file_btn, "video", 20, variant="on_accent")
+        self.open_file_btn.setToolTip("Открыть скачанный файл в системном плеере")
+        self.open_file_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.open_file_btn.clicked.connect(self._open_downloaded_file)
+        self.open_file_btn.setVisible(False)
+        actions.addWidget(self.open_file_btn)
+
+        self.redownload_btn = QPushButton("Скачать заново")
+        self.redownload_btn.setObjectName("SmallButton")
+        self.redownload_btn.setToolTip("Повторно скачать этот же ролик")
+        self.redownload_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.redownload_btn.clicked.connect(self._start_download)
+        self.redownload_btn.setVisible(False)
+        actions.addWidget(self.redownload_btn)
+
         self.cancel_btn = QPushButton("Отмена")
         self.cancel_btn.setObjectName("DangerButton")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -364,7 +385,7 @@ class YouTubeTab(QWidget):
         svc_id, label, is_audio, looks_pl = detect_media_service(text)
         self._detected_service = label
         if not svc_id:
-            self.service_pill.setText("YouTube · VK · Rutube · SoundCloud · Twitch · Bandcamp · TikTok")
+            self.service_pill.setText("YouTube · VK · Rutube · SoundCloud · Twitch · TikTok")
             self.service_pill.setObjectName("TagNeutral")
             self.preview_frame.setVisible(False)
         elif svc_id == "unknown":
@@ -559,6 +580,7 @@ class YouTubeTab(QWidget):
         self.settings.yt_quality = str(self.quality_combo.currentData())
         self.settings.yt_audio_bitrate = int(self.bitrate_combo.currentData())
         save_settings(self.settings)
+        self._update_controls_state()
 
     def _on_mode_changed(self, _mode: str) -> None:
         self._sync_mode_visibility()
@@ -625,6 +647,8 @@ class YouTubeTab(QWidget):
 
         self._save_current_settings()
         self._last_downloaded_file = ""
+        self._downloaded_signature = None
+        self._active_download_signature = self._current_download_signature()
         self._last_title = ""
         self.tech_log.clear()
         self.video_title_label.setText("Получение данных...")
@@ -696,6 +720,7 @@ class YouTubeTab(QWidget):
             self._set_banner("Загрузка отменена пользователем.", "warning")
         elif success:
             self._last_downloaded_file = file_path
+            self._downloaded_signature = self._active_download_signature
             self.progress_bar.setValue(100)
             self.percent_label.setText("100%")
             self.stage_label.setText("Статус: готово")
@@ -751,6 +776,32 @@ class YouTubeTab(QWidget):
         if safe_is_file(self._last_downloaded_file):
             self.send_to_video_requested.emit(self._last_downloaded_file)
 
+    def _current_download_signature(self) -> tuple[str, str, str, int, bool]:
+        return (
+            self.url_edit.text().strip(),
+            self.mode_segmented.value(),
+            str(self.quality_combo.currentData() or ""),
+            int(self.bitrate_combo.currentData() or 192),
+            self.playlist_cb.isChecked(),
+        )
+
+    def _is_current_downloaded(self) -> bool:
+        return (
+            not self.is_busy()
+            and self._downloaded_signature is not None
+            and self._downloaded_signature == self._current_download_signature()
+            and safe_is_file(self._last_downloaded_file)
+        )
+
+    def _open_downloaded_file(self) -> None:
+        if safe_is_file(self._last_downloaded_file):
+            open_file_default(self._last_downloaded_file)
+        else:
+            # File was moved or deleted externally -> revert button back to "Скачать"
+            self._last_downloaded_file = ""
+            self._downloaded_signature = None
+            self._update_controls_state()
+
     def _open_output_folder(self) -> None:
         if safe_is_file(self._last_downloaded_file):
             open_in_explorer(self._last_downloaded_file, select_file=True)
@@ -767,6 +818,7 @@ class YouTubeTab(QWidget):
         busy = self.is_busy()
         previewing = self._preview_worker is not None and self._preview_worker.isRunning()
         has_url = bool(self.url_edit.text().strip())
+        already_done = self._is_current_downloaded()
 
         self.url_edit.setEnabled(not busy)
         self.paste_btn.setEnabled(not busy)
@@ -775,8 +827,15 @@ class YouTubeTab(QWidget):
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)
         self.playlist_cb.setEnabled(not busy)
+        self.cookies_btn.setEnabled(not busy)
 
+        self.download_btn.setVisible(not already_done)
         self.download_btn.setEnabled(not busy and has_url)
+        self.open_file_btn.setVisible(already_done)
+        self.open_file_btn.setEnabled(already_done)
+        self.redownload_btn.setVisible(already_done)
+        self.redownload_btn.setEnabled(already_done and has_url)
+        self.cancel_btn.setVisible(not already_done)
         self.cancel_btn.setEnabled(busy)
 
         can_trim = bool(safe_is_file(self._last_downloaded_file) and not busy)
