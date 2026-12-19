@@ -57,9 +57,11 @@ from .styles import (
     CollapsibleSection,
     SegmentedControl,
     TechnicalLogSection,
+    get_theme,
     make_card,
     make_divider,
 )
+from .wasapi_capture import get_microphone_label, list_microphones
 from .workers import parse_ffmpeg_time_to_seconds
 
 VIDEO_PRESETS: list[tuple[str, str, str]] = [
@@ -509,6 +511,7 @@ class VideoStudioTab(QWidget):
         self._rec_worker: Optional[ScreenRecordWorker] = None
         self._rec_bar: Optional[FloatingRecorderBar] = None
         self._rec_border: Optional[RecordingBorderOverlay] = None
+        self._pending_rec_target: Optional[tuple[QRect, QRect, QScreen]] = None
         self._hid_window_for_rec = False
         self._loading_settings = False
 
@@ -593,8 +596,8 @@ class VideoStudioTab(QWidget):
         t_lbl.setObjectName("DropTitle")
         tv.addWidget(t_lbl)
         s_lbl = QLabel(
-            "Выделите участок на любом мониторе — запись идёт через встроенный FFmpeg "
-            "с компактной плавающей панелью и сохранением в \\Recordings."
+            "Выделите участок на любом мониторе, затем подтвердите формат и звук (ПК / микрофон) "
+            "на компактной плавающей панели перед стартом. Готовые файлы сохраняются в \\Recordings."
         )
         s_lbl.setObjectName("MutedLabel")
         s_lbl.setWordWrap(True)
@@ -683,8 +686,35 @@ class VideoStudioTab(QWidget):
         opts.addWidget(self.rec_folder_pill)
         hc.addLayout(opts)
 
+        # Quick audio row (System Audio + Microphone + Mic selector)
+        audio_row = QHBoxLayout()
+        audio_row.setSpacing(10)
+
+        aud_lbl = QLabel("Звук (MP4):")
+        aud_lbl.setObjectName("SectionTitle")
+        audio_row.addWidget(aud_lbl)
+
+        self.rec_sys_cb = QCheckBox("Звук экрана (ПК)")
+        self.rec_sys_cb.setToolTip("Записывать системный звук Windows (WASAPI Loopback)")
+        self.rec_sys_cb.toggled.connect(self._on_rec_options_changed)
+        audio_row.addWidget(self.rec_sys_cb)
+
+        self.rec_mic_cb = QCheckBox("Микрофон")
+        self.rec_mic_cb.setToolTip("Записывать голос с выбранного микрофона")
+        self.rec_mic_cb.toggled.connect(self._on_rec_options_changed)
+        audio_row.addWidget(self.rec_mic_cb)
+
+        self.rec_mic_combo = QComboBox()
+        self.rec_mic_combo.setMinimumWidth(220)
+        self.rec_mic_combo.setMaximumWidth(330)
+        self.rec_mic_combo.setToolTip("Выберите микрофон (по умолчанию — системный Windows)")
+        self.rec_mic_combo.currentIndexChanged.connect(self._on_rec_options_changed)
+        audio_row.addWidget(self.rec_mic_combo, stretch=1)
+        hc.addLayout(audio_row)
+
         self.rec_status_banner = QLabel(
-            "Нажмите «Записать область» или глобальную клавишу — появится рамка выделения и компактный таймер."
+            "Нажмите «Записать область» или горячую клавишу — после выделения появится панель "
+            "с выбором звука и кнопкой «Начать» (автостарта нет)."
         )
         self.rec_status_banner.setObjectName("BannerNormal")
         self.rec_status_banner.setWordWrap(True)
@@ -966,8 +996,12 @@ class VideoStudioTab(QWidget):
             if idx >= 0:
                 self.rec_fps_combo.setCurrentIndex(idx)
             self.rec_mouse_cb.setChecked(self.settings.rec_draw_mouse)
+            self.rec_sys_cb.setChecked(self.settings.rec_audio_system)
+            self.rec_mic_cb.setChecked(self.settings.rec_audio_mic)
+            self._populate_rec_mics(self.settings.rec_mic_device)
         finally:
             self._loading_settings = False
+        self._sync_rec_audio_widgets()
 
         hk = get_hotkey_label(self.settings.rec_hotkey)
         if hk:
@@ -998,24 +1032,67 @@ class VideoStudioTab(QWidget):
             self.video_folder_pill.setText(short)
             self.video_folder_pill.setToolTip(raw)
 
+    def _populate_rec_mics(self, select_id: str) -> None:
+        self.rec_mic_combo.clear()
+        for dev_id, label in list_microphones():
+            self.rec_mic_combo.addItem(label, dev_id)
+        idx = self.rec_mic_combo.findData(select_id)
+        if idx < 0:
+            idx = 0
+        if self.rec_mic_combo.count() > 0:
+            self.rec_mic_combo.setCurrentIndex(idx)
+
+    def _sync_rec_audio_widgets(self) -> None:
+        is_mp4 = self.rec_fmt_seg.value() == "mp4"
+        busy = self.is_recording()
+        self.rec_sys_cb.setEnabled(is_mp4 and not busy)
+        self.rec_mic_cb.setEnabled(is_mp4 and not busy)
+        self.rec_mic_combo.setEnabled(is_mp4 and not busy)
+
     def _on_rec_options_changed(self, *_args) -> None:
+        self._sync_rec_audio_widgets()
         if self._loading_settings:
             return
         self.settings.rec_format = self.rec_fmt_seg.value()
         self.settings.rec_fps = int(self.rec_fps_combo.currentData() or 30)
         self.settings.rec_draw_mouse = self.rec_mouse_cb.isChecked()
+        self.settings.rec_audio_system = self.rec_sys_cb.isChecked()
+        self.settings.rec_audio_mic = self.rec_mic_cb.isChecked()
+        mic_data = self.rec_mic_combo.currentData()
+        if mic_data:
+            self.settings.rec_mic_device = str(mic_data)
         save_settings(self.settings)
 
+    def _on_hud_options_changed(self, fmt: str, rec_sys: bool, rec_mic: bool) -> None:
+        self.settings.rec_format = fmt
+        self.settings.rec_audio_system = rec_sys
+        self.settings.rec_audio_mic = rec_mic
+        save_settings(self.settings)
+        self._loading_settings = True
+        try:
+            self.rec_fmt_seg.set_value(fmt, emit=False)
+            self.rec_sys_cb.setChecked(rec_sys)
+            self.rec_mic_cb.setChecked(rec_mic)
+        finally:
+            self._loading_settings = False
+        self._sync_rec_audio_widgets()
+
     # ------------------------------------------------------------------
-    # Screen Recording Lifecycle
+    # Screen Recording Lifecycle (Select -> Armed Confirm -> Record)
     # ------------------------------------------------------------------
     def is_recording(self) -> bool:
         return self._rec_worker is not None and self._rec_worker.isRunning()
 
+    def is_armed(self) -> bool:
+        return self._rec_bar is not None and self._rec_bar.is_armed() and not self.is_recording()
+
     def trigger_record(self, mode: str = "area", from_ui: bool = False) -> None:
-        """Start area/fullscreen recording, or stop active recording if already running."""
+        """Select area -> show pre-start confirmation HUD; if armed -> start; if recording -> stop."""
         if self.is_recording():
             self.stop_active_recording()
+            return
+        if self.is_armed() and self._rec_bar is not None:
+            self._rec_bar.trigger_start()
             return
         if self._selector is not None:
             return
@@ -1038,7 +1115,7 @@ class VideoStudioTab(QWidget):
             sg = screen.geometry()
             local_full = QRect(0, 0, sg.width(), sg.height())
             phys = compute_even_capture_rect(local_full, screen)
-            self._start_ffmpeg_recording(phys, sg, screen)
+            self._arm_recording(phys, sg, screen)
             return
 
         sel = MultiScreenRecordSelector(
@@ -1055,42 +1132,71 @@ class VideoStudioTab(QWidget):
 
     def _on_region_selected(self, phys_rect: QRect, log_rect: QRect, screen: QScreen) -> None:
         self._selector = None
-        self._start_ffmpeg_recording(phys_rect, log_rect, screen)
+        self._arm_recording(phys_rect, log_rect, screen)
 
     def _on_region_cancelled(self) -> None:
         self._selector = None
         self._restore_if_hid()
 
-    def _start_ffmpeg_recording(self, phys_rect: QRect, log_rect: QRect, screen: QScreen) -> None:
-        fmt = self.settings.rec_format
-        fps = min(15, self.settings.rec_fps) if fmt == "gif" else self.settings.rec_fps
-        out_dir = self.settings.get_recordings_dir()
+    def _arm_recording(self, phys_rect: QRect, log_rect: QRect, screen: QScreen) -> None:
+        """Show region border + confirmation HUD (format, system audio, mic, Start) without auto-starting."""
+        self._teardown_rec_overlays()
+        self._pending_rec_target = (phys_rect, log_rect, screen)
 
-        self.rec_tech_log.clear()
-        self._set_rec_banner(
-            f"Идёт запись {fmt.upper()} ({phys_rect.width()}×{phys_rect.height()}, {fps} fps)…",
-            "normal",
-        )
-
-        # Show thin click-through border around captured region (unless recording full screen)
+        t = get_theme(self.settings.ui_theme, self.settings.ui_accent)
         if log_rect != screen.geometry():
-            border = RecordingBorderOverlay(log_rect)
+            border = RecordingBorderOverlay(log_rect, accent_hex=t["accent"])
             border.show()
             self._rec_border = border
 
         bar = FloatingRecorderBar(
-            fmt=fmt,
-            fps=fps,
+            fmt=self.settings.rec_format,
+            fps=self.settings.rec_fps,
             dims_text=f"{phys_rect.width()}×{phys_rect.height()}",
+            rec_system=self.settings.rec_audio_system,
+            rec_mic=self.settings.rec_audio_mic,
+            mic_label=get_microphone_label(self.settings.rec_mic_device),
             theme_name=self.settings.ui_theme,
             accent_name=self.settings.ui_accent,
         )
+        bar.options_changed.connect(self._on_hud_options_changed)
+        bar.start_requested.connect(self._start_armed_recording)
         bar.stop_requested.connect(self.stop_active_recording)
         bar.cancel_requested.connect(self.cancel_active_recording)
         bar.position_near_rect(log_rect, screen)
         bar.show()
         bar.raise_()
+        bar.activateWindow()
         self._rec_bar = bar
+
+        self._set_rec_banner(
+            f"Область {phys_rect.width()}×{phys_rect.height()} выбрана. Настройте звук на панели и нажмите «Начать».",
+            "normal",
+        )
+
+    def _start_armed_recording(self, fmt: str, rec_sys: bool, rec_mic: bool) -> None:
+        if self._pending_rec_target is None or self.is_recording():
+            return
+        phys_rect, _log_rect, _screen = self._pending_rec_target
+        self._on_hud_options_changed(fmt, rec_sys, rec_mic)
+
+        fps = min(15, self.settings.rec_fps) if fmt == "gif" else self.settings.rec_fps
+        out_dir = self.settings.get_recordings_dir()
+
+        self.rec_tech_log.clear()
+        audio_info = []
+        if fmt == "mp4" and rec_sys:
+            audio_info.append("звук ПК")
+        if fmt == "mp4" and rec_mic:
+            audio_info.append("микрофон")
+        aud_txt = f", {' + '.join(audio_info)}" if audio_info else ""
+        self._set_rec_banner(
+            f"Идёт запись {fmt.upper()} ({phys_rect.width()}×{phys_rect.height()}, {fps} fps{aud_txt})…",
+            "normal",
+        )
+
+        if self._rec_border is not None:
+            self._rec_border.set_recording(True)
 
         worker = ScreenRecordWorker(
             phys_rect=phys_rect,
@@ -1098,9 +1204,13 @@ class VideoStudioTab(QWidget):
             fmt=fmt,
             fps=fps,
             draw_mouse=self.settings.rec_draw_mouse,
+            record_system_audio=rec_sys,
+            record_mic=rec_mic,
+            mic_device=self.settings.rec_mic_device,
             parent=self,
         )
-        worker.recording_started.connect(bar.start_clock)
+        if self._rec_bar is not None:
+            worker.recording_started.connect(self._rec_bar.start_clock)
         worker.status_changed.connect(self._on_rec_status_changed)
         worker.log_line.connect(self.rec_tech_log.append_line)
         worker.finished_recording.connect(self._on_recording_finished)
@@ -1115,17 +1225,27 @@ class VideoStudioTab(QWidget):
             if self._rec_border is not None:
                 self._rec_border.hide()
             if self._rec_bar is not None:
-                msg = "Сборка GIF…" if self._rec_worker.fmt == "gif" else "Сохранение MP4…"
+                if self._rec_worker.fmt == "gif":
+                    msg = "Сборка GIF…"
+                elif self._rec_worker.record_system_audio or self._rec_worker.record_mic:
+                    msg = "Сведение звука и видео…"
+                else:
+                    msg = "Сохранение MP4…"
                 self._rec_bar.set_finalizing(msg)
             self._rec_worker.stop_recording()
 
     def cancel_active_recording(self) -> None:
-        if self._rec_worker is not None and self._rec_worker.isRunning():
+        if self.is_recording() and self._rec_worker is not None:
             if self._rec_border is not None:
                 self._rec_border.hide()
             if self._rec_bar is not None:
                 self._rec_bar.set_finalizing("Отмена…")
             self._rec_worker.cancel_recording()
+        elif self.is_armed():
+            self._pending_rec_target = None
+            self._teardown_rec_overlays()
+            self._set_rec_banner("Запись отменена до старта.", "normal")
+            self._restore_if_hid()
 
     def _on_rec_status_changed(self, text: str) -> None:
         if self._rec_bar is not None:
@@ -1182,6 +1302,7 @@ class VideoStudioTab(QWidget):
         self.rec_fps_combo.setEnabled(not busy)
         self.rec_mouse_cb.setEnabled(not busy)
         self.rec_stop_btn.setVisible(busy)
+        self._sync_rec_audio_widgets()
 
     def _set_rec_banner(self, text: str, kind: str = "normal") -> None:
         mapping = {

@@ -42,6 +42,7 @@ from .hotkeys import (
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
+from .wasapi_capture import list_microphones
 from .workers import YtDlpUpdateWorker, get_yt_dlp_version
 
 
@@ -578,6 +579,57 @@ class SettingsPage(QWidget):
 
         vc.addWidget(make_divider())
 
+        # Screen Recording Audio Controls (System Audio Loopback + Microphone Device)
+        self.rec_sys_audio_switch = ToggleSwitch()
+        self.rec_sys_audio_switch.toggled.connect(self._save_general_settings)
+        vc.addWidget(
+            _make_setting_row(
+                "Записывать звук экрана (ПК)",
+                "Системный звук Windows (WASAPI Loopback) — работает без «Стереомикшера». Можно переключать перед стартом.",
+                self.rec_sys_audio_switch,
+            )
+        )
+
+        self.rec_mic_switch = ToggleSwitch()
+        self.rec_mic_switch.toggled.connect(self._save_general_settings)
+        vc.addWidget(
+            _make_setting_row(
+                "Записывать микрофон по умолчанию",
+                "Включает запись голоса с микрофона (также можно включать/выключать прямо на панели перед стартом).",
+                self.rec_mic_switch,
+            )
+        )
+
+        mic_wrap = QWidget()
+        mic_wrap.setStyleSheet("background: transparent;")
+        mw_l = QHBoxLayout(mic_wrap)
+        mw_l.setContentsMargins(0, 0, 0, 0)
+        mw_l.setSpacing(6)
+        self.rec_mic_combo = QComboBox()
+        self.rec_mic_combo.setMinimumWidth(260)
+        self.rec_mic_combo.setMaximumWidth(340)
+        self.rec_mic_combo.currentIndexChanged.connect(self._save_general_settings)
+        mw_l.addWidget(self.rec_mic_combo)
+
+        self.refresh_mics_btn = QPushButton()
+        self.refresh_mics_btn.setObjectName("SmallButton")
+        self.refresh_mics_btn.setFixedSize(34, 30)
+        self.refresh_mics_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
+        self.refresh_mics_btn.setIconSize(QSize(20, 20))
+        self.refresh_mics_btn.setToolTip("Обновить список подключённых микрофонов")
+        self.refresh_mics_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.refresh_mics_btn.clicked.connect(self._populate_microphones)
+        mw_l.addWidget(self.refresh_mics_btn)
+        vc.addWidget(
+            _make_setting_row(
+                "Микрофон для записи экрана",
+                "По умолчанию используется системный микрофон Windows.",
+                mic_wrap,
+            )
+        )
+
+        vc.addWidget(make_divider())
+
         self.video_folder_mode = SegmentedControl(
             [
                 ("workspace", f"Общая (\\{WORKSPACE_SUBDIRS['rec']})"),
@@ -910,6 +962,9 @@ class SettingsPage(QWidget):
             self.rec_storage_mode.set_value(
                 "custom" if self.settings.rec_use_custom_dir else "workspace", emit=False
             )
+            self.rec_sys_audio_switch.setChecked(self.settings.rec_audio_system)
+            self.rec_mic_switch.setChecked(self.settings.rec_audio_mic)
+            self._populate_microphones(select_id=self.settings.rec_mic_device)
             self.video_folder_mode.set_value(self.settings.video_output_mode, emit=False)
             self.img_folder_mode.set_value(self.settings.img_output_mode, emit=False)
 
@@ -1080,6 +1135,12 @@ class SettingsPage(QWidget):
         self.settings.shot_auto_save = self.shot_auto_save_switch.isChecked()
         self.settings.shot_hide_window = self.shot_hide_window_switch.isChecked()
         self.settings.shot_delay_sec = int(self.shot_delay_combo.currentData() or 0)
+
+        self.settings.rec_audio_system = self.rec_sys_audio_switch.isChecked()
+        self.settings.rec_audio_mic = self.rec_mic_switch.isChecked()
+        mic_data = self.rec_mic_combo.currentData()
+        if mic_data:
+            self.settings.rec_mic_device = str(mic_data)
 
         self.settings.yt_proxy = self.yt_proxy_edit.text().strip()
         self.settings.yt_cookies_browser = str(self.yt_cookies_combo.currentData() or "none")
@@ -1345,8 +1406,27 @@ class SettingsPage(QWidget):
         if self._version_worker is not None and self._version_worker.isRunning():
             self._version_worker.wait(2000)
 
+    def _populate_microphones(self, select_id: Optional[str] = None) -> None:
+        target = select_id if select_id is not None else self.settings.rec_mic_device
+        was_loading = self._loading
+        self._loading = True
+        try:
+            self.rec_mic_combo.clear()
+            for dev_id, label in list_microphones():
+                self.rec_mic_combo.addItem(label, dev_id)
+            idx = self.rec_mic_combo.findData(target)
+            if idx < 0:
+                idx = 0
+            if self.rec_mic_combo.count() > 0:
+                self.rec_mic_combo.setCurrentIndex(idx)
+        finally:
+            self._loading = was_loading
+
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self.retry_hk_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
+        self.refresh_mics_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
         self.tray_on_close_switch.update()
         self.shot_auto_save_switch.update()
         self.shot_hide_window_switch.update()
+        self.rec_sys_audio_switch.update()
+        self.rec_mic_switch.update()

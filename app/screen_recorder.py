@@ -45,6 +45,7 @@ from .config import (
 )
 from .errors import translate_ffmpeg_error
 from .styles import get_theme, load_legato_fonts
+from .wasapi_capture import WasapiStreamRecorder, get_microphone_label
 
 WDA_EXCLUDEFROMCAPTURE = 0x00000011
 
@@ -307,7 +308,10 @@ class _RecordRegionOverlay(QWidget):
             p.drawText(QRectF(bx, by, bw, bh), Qt.AlignmentFlag.AlignCenter, badge)
         else:
             p.fillRect(0, 0, w, h, veil)
-            hint = f"● Выделите область для записи ({self._fmt}, {self._fps} fps)  ·  Двойной клик — весь экран  ·  Esc / ПКМ — отмена"
+            hint = (
+                f"Выделите область для записи ({self._fmt}, {self._fps} fps)  ·  "
+                "Двойной клик — весь экран  ·  Старт после подтверждения  ·  Esc / ПКМ — отмена"
+            )
             f = QFont(load_legato_fonts(), 10, QFont.Weight.Medium)
             p.setFont(f)
             fm = p.fontMetrics()
@@ -410,11 +414,13 @@ class MultiScreenRecordSelector(QObject):
 # Click-through recording outline frame (sits outside the recorded region)
 # ---------------------------------------------------------------------------
 class RecordingBorderOverlay(QWidget):
-    """Thin click-through crimson border surrounding the active capture rectangle."""
+    """Thin click-through outline surrounding the capture rectangle (accent when armed, crimson when recording)."""
 
-    def __init__(self, logical_rect: QRect) -> None:
+    def __init__(self, logical_rect: QRect, accent_hex: str = "#38bdf8") -> None:
         super().__init__(None)
         self._pad = 4
+        self._accent_hex = accent_hex
+        self._recording = False
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -427,6 +433,10 @@ class RecordingBorderOverlay(QWidget):
             logical_rect.adjusted(-self._pad, -self._pad, self._pad, self._pad)
         )
 
+    def set_recording(self, recording: bool) -> None:
+        self._recording = recording
+        self.update()
+
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         exclude_window_from_capture(self)
@@ -434,7 +444,8 @@ class RecordingBorderOverlay(QWidget):
     def paintEvent(self, _event: QPaintEvent) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        pen = QPen(QColor("#fb7185"), 2.0, Qt.PenStyle.DashLine)
+        col = QColor("#fb7185") if self._recording else QColor(self._accent_hex)
+        pen = QPen(col, 2.0, Qt.PenStyle.DashLine)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(QRectF(1.5, 1.5, self.width() - 3.0, self.height() - 3.0))
@@ -442,11 +453,13 @@ class RecordingBorderOverlay(QWidget):
 
 
 # ---------------------------------------------------------------------------
-# Compact Floating Recorder Control Pill (Rec Timer + Stop + Cancel)
+# Compact Floating Recorder Control Pill (Armed Confirm -> Active Recording)
 # ---------------------------------------------------------------------------
 class FloatingRecorderBar(QWidget):
-    """Compact draggable always-on-top recording HUD pill (excluded from capture)."""
+    """Draggable always-on-top recorder HUD with pre-start audio/format confirmation (excluded from capture)."""
 
+    start_requested = Signal(str, bool, bool)  # fmt, rec_system, rec_mic
+    options_changed = Signal(str, bool, bool)  # fmt, rec_system, rec_mic
     stop_requested = Signal()
     cancel_requested = Signal()
 
@@ -455,11 +468,19 @@ class FloatingRecorderBar(QWidget):
         fmt: str,
         fps: int,
         dims_text: str,
+        rec_system: bool = True,
+        rec_mic: bool = False,
+        mic_label: str = "Системный по умолчанию",
         theme_name: str = "dark",
         accent_name: str = "mint",
     ) -> None:
         super().__init__(None)
         self._theme = get_theme(theme_name, accent_name)
+        self._fmt = "gif" if fmt.lower() == "gif" else "mp4"
+        self._fps = fps
+        self._dims_text = dims_text
+        self._mic_label = mic_label
+        self._armed = True
         self._drag_offset: Optional[QPoint] = None
         self._started_at = time.monotonic()
         self._blink_on = True
@@ -484,43 +505,95 @@ class FloatingRecorderBar(QWidget):
 
         lay = QHBoxLayout(self.card)
         lay.setContentsMargins(12, 8, 10, 8)
-        lay.setSpacing(10)
+        lay.setSpacing(8)
 
+        # Status dot + timer/ready label
         self.dot_lbl = QLabel("●")
-        self.dot_lbl.setStyleSheet("color: #fb7185; font-size: 13px; background: transparent;")
+        self.dot_lbl.setStyleSheet(f"color: {self._theme['accent']}; font-size: 12px; background: transparent;")
         lay.addWidget(self.dot_lbl)
 
-        self.timer_lbl = QLabel("00:00")
+        self.timer_lbl = QLabel(dims_text)
         self.timer_lbl.setStyleSheet(
             f"color: {self._theme['text']}; font-family: 'Cascadia Mono', Consolas, monospace; "
-            "font-size: 14px; font-weight: 700; background: transparent;"
+            "font-size: 12.5px; font-weight: 600; background: transparent;"
         )
         lay.addWidget(self.timer_lbl)
 
-        self.meta_lbl = QLabel(f"{fmt.upper()} · {fps}fps · {dims_text}")
+        # ---- Pre-start confirmation controls (visible while armed) ----
+        self.armed_wrap = QWidget()
+        self.armed_wrap.setObjectName("RecSubWrap")
+        al = QHBoxLayout(self.armed_wrap)
+        al.setContentsMargins(2, 0, 2, 0)
+        al.setSpacing(6)
+
+        self.fmt_btn = QPushButton(self._fmt.upper())
+        self.fmt_btn.setObjectName("RecTogglePill")
+        self.fmt_btn.setToolTip("Переключить формат записи: MP4 / GIF")
+        self.fmt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.fmt_btn.clicked.connect(self._toggle_fmt)
+        al.addWidget(self.fmt_btn)
+
+        self.sys_btn = QPushButton("Звук ПК")
+        self.sys_btn.setObjectName("RecTogglePill")
+        self.sys_btn.setCheckable(True)
+        self.sys_btn.setChecked(rec_system)
+        self.sys_btn.setToolTip("Записывать системный звук компьютера (WASAPI Loopback)")
+        self.sys_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.sys_btn.toggled.connect(self._emit_options)
+        al.addWidget(self.sys_btn)
+
+        self.mic_btn = QPushButton("Микрофон")
+        self.mic_btn.setObjectName("RecTogglePill")
+        self.mic_btn.setCheckable(True)
+        self.mic_btn.setChecked(rec_mic)
+        self.mic_btn.setToolTip(f"Записывать микрофон: {mic_label}")
+        self.mic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mic_btn.toggled.connect(self._emit_options)
+        al.addWidget(self.mic_btn)
+
+        self.start_btn = QPushButton("● Начать")
+        self.start_btn.setObjectName("RecStartBtn")
+        self.start_btn.setToolTip("Подтвердить параметры и начать запись экрана")
+        self.start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.start_btn.clicked.connect(self.trigger_start)
+        al.addWidget(self.start_btn)
+        lay.addWidget(self.armed_wrap)
+
+        # ---- Active recording controls (hidden until started) ----
+        self.live_wrap = QWidget()
+        self.live_wrap.setObjectName("RecSubWrap")
+        ll = QHBoxLayout(self.live_wrap)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(8)
+
+        self.meta_lbl = QLabel("")
         self.meta_lbl.setStyleSheet(
             f"color: {self._theme['text_2']}; font-size: 11.5px; background: transparent;"
         )
-        lay.addWidget(self.meta_lbl)
+        ll.addWidget(self.meta_lbl)
 
         self.stop_btn = QPushButton("■ Стоп")
         self.stop_btn.setObjectName("RecStopBtn")
         self.stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.stop_btn.clicked.connect(self.stop_requested.emit)
-        lay.addWidget(self.stop_btn)
+        ll.addWidget(self.stop_btn)
+        self.live_wrap.setVisible(False)
+        lay.addWidget(self.live_wrap)
 
+        # Cancel / Close button (shared across armed & active)
         self.cancel_btn = QPushButton("✕")
         self.cancel_btn.setObjectName("RecCancelBtn")
         self.cancel_btn.setFixedSize(28, 28)
-        self.cancel_btn.setToolTip("Отменить запись без сохранения")
+        self.cancel_btn.setToolTip("Отменить (Esc)")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.clicked.connect(self.cancel_requested.emit)
         lay.addWidget(self.cancel_btn)
 
         outer.addWidget(self.card)
         self._apply_style()
+        self._sync_audio_enabled()
 
-        # Timer runs ONLY while actively recording (stopped immediately on finalize/close)
+        # Timer runs ONLY while actively recording (0% idle CPU while armed or stopped)
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(500)
         self._tick_timer.timeout.connect(self._on_tick)
@@ -536,7 +609,35 @@ class FloatingRecorderBar(QWidget):
                 border: 1px solid {t["border_2"]};
                 border-radius: 12px;
             }}
-            QPushButton#RecStopBtn {{
+            QWidget#RecSubWrap {{
+                background: transparent;
+            }}
+            QPushButton#RecTogglePill {{
+                background-color: {t["bg_raised"]};
+                color: {t["text_2"]};
+                border: 1px solid {t["border"]};
+                border-radius: 7px;
+                padding: 4px 10px;
+                font-size: 12px;
+                font-weight: 500;
+            }}
+            QPushButton#RecTogglePill:hover {{
+                background-color: {t["bg_soft"]};
+                color: {t["text"]};
+                border-color: {t["border_2"]};
+            }}
+            QPushButton#RecTogglePill:checked {{
+                background-color: {t["accent_soft"]};
+                color: {t["accent"]};
+                border: 1px solid {t["accent_border"]};
+                font-weight: 600;
+            }}
+            QPushButton#RecTogglePill:disabled {{
+                background-color: {t["disabled_bg"]};
+                color: {t["text_3"]};
+                border: 1px solid {t["border"]};
+            }}
+            QPushButton#RecStartBtn, QPushButton#RecStopBtn {{
                 background-color: #e11d48;
                 color: #ffffff;
                 border: 1px solid #f43f5e;
@@ -545,8 +646,8 @@ class FloatingRecorderBar(QWidget):
                 font-size: 12.5px;
                 font-weight: 700;
             }}
-            QPushButton#RecStopBtn:hover {{
-                background: #f43f5e;
+            QPushButton#RecStartBtn:hover, QPushButton#RecStopBtn:hover {{
+                background-color: #f43f5e;
             }}
             QPushButton#RecCancelBtn {{
                 background: transparent;
@@ -563,9 +664,74 @@ class FloatingRecorderBar(QWidget):
             """
         )
 
+    def is_armed(self) -> bool:
+        return self._armed
+
+    def _toggle_fmt(self) -> None:
+        self._fmt = "gif" if self._fmt == "mp4" else "mp4"
+        self.fmt_btn.setText(self._fmt.upper())
+        self._sync_audio_enabled()
+        self._emit_options()
+
+    def _sync_audio_enabled(self) -> None:
+        is_mp4 = self._fmt == "mp4"
+        self.sys_btn.setEnabled(is_mp4)
+        self.mic_btn.setEnabled(is_mp4)
+        if not is_mp4:
+            self.sys_btn.setToolTip("Формат GIF не поддерживает запись звука")
+            self.mic_btn.setToolTip("Формат GIF не поддерживает запись звука")
+        else:
+            self.sys_btn.setToolTip("Записывать системный звук компьютера (WASAPI Loopback)")
+            self.mic_btn.setToolTip(f"Записывать микрофон: {self._mic_label}")
+
+    def _emit_options(self, *_args) -> None:
+        self.options_changed.emit(self._fmt, self.sys_btn.isChecked(), self.mic_btn.isChecked())
+
+    def trigger_start(self) -> None:
+        if not self._armed:
+            return
+        self._armed = False
+        rec_sys = self.sys_btn.isChecked() if self._fmt == "mp4" else False
+        rec_mic = self.mic_btn.isChecked() if self._fmt == "mp4" else False
+        self.enter_recording_mode(rec_sys, rec_mic)
+        self.start_requested.emit(self._fmt, rec_sys, rec_mic)
+
+    def enter_recording_mode(self, rec_sys: bool, rec_mic: bool) -> None:
+        self._armed = False
+        self.armed_wrap.setVisible(False)
+        self.live_wrap.setVisible(True)
+        self.dot_lbl.setStyleSheet("color: #fb7185; font-size: 13px; background: transparent;")
+        self.timer_lbl.setText("00:00")
+        self.timer_lbl.setStyleSheet(
+            f"color: {self._theme['text']}; font-family: 'Cascadia Mono', Consolas, monospace; "
+            "font-size: 14px; font-weight: 700; background: transparent;"
+        )
+
+        audio_parts: list[str] = []
+        if rec_sys:
+            audio_parts.append("ПК")
+        if rec_mic:
+            audio_parts.append("Мик")
+        audio_tag = f" · Звук: {'+'.join(audio_parts)}" if audio_parts else ""
+        eff_fps = min(15, self._fps) if self._fmt == "gif" else self._fps
+        self.meta_lbl.setText(f"{self._fmt.upper()} · {eff_fps}fps{audio_tag}")
+        self.cancel_btn.setToolTip("Отменить запись без сохранения")
+        self.adjustSize()
+
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         exclude_window_from_capture(self)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self._armed and event.key() == Qt.Key.Key_Escape:
+            self.cancel_requested.emit()
+            event.accept()
+            return
+        if self._armed and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.trigger_start()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def start_clock(self) -> None:
         self._started_at = time.monotonic()
@@ -577,6 +743,7 @@ class FloatingRecorderBar(QWidget):
         self.meta_lbl.setText(message)
         self.stop_btn.setEnabled(False)
         self.cancel_btn.setEnabled(False)
+        self.adjustSize()
 
     def position_near_rect(self, logical_rect: QRect, screen: QScreen) -> None:
         self.adjustSize()
@@ -619,10 +786,10 @@ class FloatingRecorderBar(QWidget):
 
 
 # ---------------------------------------------------------------------------
-# Background FFmpeg Screen Recording Worker (MP4 or 2-stage palette GIF)
+# Background FFmpeg + WASAPI Screen Recording Worker (MP4+Audio or GIF)
 # ---------------------------------------------------------------------------
 class ScreenRecordWorker(QThread):
-    """Captures a screen rect via FFmpeg gdigrab and saves crisp MP4 or palette-optimized GIF."""
+    """Captures screen video via FFmpeg gdigrab + optional Windows WASAPI system/mic audio, muxing cleanly."""
 
     recording_started = Signal()
     status_changed = Signal(str)
@@ -636,6 +803,9 @@ class ScreenRecordWorker(QThread):
         fmt: str = "mp4",
         fps: int = 30,
         draw_mouse: bool = True,
+        record_system_audio: bool = False,
+        record_mic: bool = False,
+        mic_device: str = "default",
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
@@ -644,6 +814,9 @@ class ScreenRecordWorker(QThread):
         self.fmt = "gif" if fmt.lower() == "gif" else "mp4"
         self.fps = min(20, max(10, fps)) if self.fmt == "gif" else max(10, min(60, fps))
         self.draw_mouse = draw_mouse
+        self.record_system_audio = bool(record_system_audio) and self.fmt == "mp4"
+        self.record_mic = bool(record_mic) and self.fmt == "mp4"
+        self.mic_device = mic_device or "default"
 
         self._stop_event = threading.Event()
         self._cancel_event = threading.Event()
@@ -672,6 +845,17 @@ class ScreenRecordWorker(QThread):
         if proc is not None and proc.poll() is None:
             kill_process_tree(proc)
 
+    @staticmethod
+    def _make_temp_file(suffix: str) -> Path:
+        import os
+
+        fd, tmp_name = tempfile.mkstemp(prefix="whitekit_rec_", suffix=suffix)
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        return Path(tmp_name)
+
     def run(self) -> None:
         ffmpeg_path = find_ffmpeg()
         if not ffmpeg_path:
@@ -694,18 +878,14 @@ class ScreenRecordWorker(QThread):
             )
             return
 
-        temp_mp4: Optional[Path] = None
-        if self.fmt == "gif":
-            fd, tmp_name = tempfile.mkstemp(prefix="whitekit_rec_", suffix=".mp4")
-            try:
-                import os
-                os.close(fd)
-            except OSError:
-                pass
-            temp_mp4 = Path(tmp_name)
-            capture_target = temp_mp4
-        else:
-            capture_target = final_path
+        needs_post_stage = self.fmt == "gif" or self.record_system_audio or self.record_mic
+        temp_mp4: Optional[Path] = self._make_temp_file(".mp4") if needs_post_stage else None
+        sys_wav: Optional[Path] = self._make_temp_file("_sys.wav") if self.record_system_audio else None
+        mic_wav: Optional[Path] = self._make_temp_file("_mic.wav") if self.record_mic else None
+        capture_target = temp_mp4 if temp_mp4 is not None else final_path
+
+        sys_rec: Optional[WasapiStreamRecorder] = None
+        mic_rec: Optional[WasapiStreamRecorder] = None
 
         r = self.phys_rect
         cmd = [
@@ -757,9 +937,29 @@ class ScreenRecordWorker(QThread):
             )
             with self._lock:
                 self._proc = proc
+
+            # Start WASAPI audio stream(s) aligned with video start clock
+            started_t = time.monotonic()
+            if sys_wav is not None:
+                sys_rec = WasapiStreamRecorder(sys_wav, loopback=True)
+                if sys_rec.start(shared_start_t=started_t):
+                    self.log_line.emit("[WASAPI] Запись системного звука (Loopback) активна.")
+                else:
+                    self.log_line.emit(f"[WASAPI] Системный звук недоступен: {sys_rec.error}")
+                    sys_rec = None
+
+            if mic_wav is not None:
+                mic_rec = WasapiStreamRecorder(mic_wav, loopback=False, device_id=self.mic_device)
+                if mic_rec.start(shared_start_t=started_t):
+                    self.log_line.emit(
+                        f"[WASAPI] Запись микрофона активна ({get_microphone_label(self.mic_device)})."
+                    )
+                else:
+                    self.log_line.emit(f"[WASAPI] Микрофон недоступен: {mic_rec.error}")
+                    mic_rec = None
+
             self.recording_started.emit()
 
-            # Read stderr in background so pipe never fills
             def _drain_stderr() -> None:
                 assert proc.stderr is not None
                 for ln in proc.stderr:
@@ -771,10 +971,8 @@ class ScreenRecordWorker(QThread):
             t_err = threading.Thread(target=_drain_stderr, daemon=True)
             t_err.start()
 
-            # Wait until stopped or exited unexpectedly
             while proc.poll() is None:
                 if self._stop_event.wait(timeout=0.15):
-                    # Give FFmpeg up to 5 seconds after 'q' to flush moov atom
                     try:
                         proc.wait(timeout=5.0)
                     except subprocess.TimeoutExpired:
@@ -784,30 +982,33 @@ class ScreenRecordWorker(QThread):
             t_err.join(timeout=1.5)
             ret = proc.returncode
         except Exception as exc:
-            self._cleanup_file(temp_mp4)
-            self._cleanup_file(final_path if self.fmt == "mp4" else None)
+            if sys_rec:
+                sys_rec.stop()
+            if mic_rec:
+                mic_rec.stop()
+            self._cleanup_files(temp_mp4, sys_wav, mic_wav, final_path if self.fmt == "mp4" else None)
             self.finished_recording.emit(False, f"Ошибка запуска записи: {exc}", "", 0.0)
             return
         finally:
             with self._lock:
                 self._proc = None
 
+        has_sys_wav = bool(sys_rec and sys_rec.stop() and sys_wav and sys_wav.is_file())
+        has_mic_wav = bool(mic_rec and mic_rec.stop() and mic_wav and mic_wav.is_file())
         duration = max(0.1, time.monotonic() - started_t)
 
         if self._cancel_event.is_set():
-            self._cleanup_file(temp_mp4)
-            self._cleanup_file(final_path)
+            self._cleanup_files(temp_mp4, sys_wav, mic_wav, final_path)
             self.finished_recording.emit(False, "Запись отменена.", "", duration)
             return
 
         if not capture_target.is_file() or capture_target.stat().st_size == 0:
-            self._cleanup_file(temp_mp4)
-            self._cleanup_file(final_path)
+            self._cleanup_files(temp_mp4, sys_wav, mic_wav, final_path)
             err = translate_ffmpeg_error("\n".join(stderr_lines))
             self.finished_recording.emit(False, err or f"Запись завершилась с кодом {ret}.", "", duration)
             return
 
-        # Stage 2: Convert captured MP4 into palette-optimized crisp GIF
+        # Stage 2A: Convert captured MP4 into palette-optimized crisp GIF
         if self.fmt == "gif" and temp_mp4 is not None:
             self.status_changed.emit("Сборка оптимизированного GIF…")
             gif_vf = (
@@ -827,55 +1028,147 @@ class ScreenRecordWorker(QThread):
                 gif_vf,
                 str(final_path),
             ]
-            self.log_line.emit(f"$ {' '.join(gif_cmd)}")
-            try:
-                gproc = subprocess.Popen(
-                    gif_cmd,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    creationflags=get_subprocess_flags(),
-                )
-                with self._lock:
-                    self._proc = gproc
-                _, gerr = gproc.communicate(timeout=180)
-                if gerr and gerr.strip():
-                    self.log_line.emit(gerr.strip())
-                gret = gproc.returncode
-            except Exception as exc:
-                self._cleanup_file(temp_mp4)
-                self._cleanup_file(final_path)
-                self.finished_recording.emit(False, f"Ошибка сборки GIF: {exc}", "", duration)
+            ok_gif = self._run_post_ffmpeg(gif_cmd)
+            self._cleanup_files(temp_mp4, sys_wav, mic_wav)
+            if not ok_gif or not final_path.is_file():
+                self._cleanup_files(final_path)
+                self.finished_recording.emit(False, "Не удалось собрать GIF-файл.", "", duration)
                 return
-            finally:
-                with self._lock:
-                    self._proc = None
-                self._cleanup_file(temp_mp4)
 
-            if self._cancel_event.is_set() or gret != 0 or not final_path.is_file():
-                self._cleanup_file(final_path)
-                self.finished_recording.emit(
-                    False,
-                    "Не удалось собрать GIF-файл.",
-                    "",
-                    duration,
-                )
+        # Stage 2B: Fast stream-copy mux of captured MP4 + WASAPI audio track(s)
+        elif self.fmt == "mp4" and temp_mp4 is not None:
+            if has_sys_wav and has_mic_wav and sys_wav is not None and mic_wav is not None:
+                self.status_changed.emit("Сведение видео, звука ПК и микрофона…")
+                mux_cmd = [
+                    str(ffmpeg_path),
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(temp_mp4),
+                    "-i",
+                    str(sys_wav),
+                    "-i",
+                    str(mic_wav),
+                    "-filter_complex",
+                    (
+                        "[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.85[a1];"
+                        "[2:a]aresample=48000,aformat=channel_layouts=stereo,volume=1.15[a2];"
+                        "[a1][a2]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]"
+                    ),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "[aout]",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-shortest",
+                    "-movflags",
+                    "+faststart",
+                    str(final_path),
+                ]
+                ok_mux = self._run_post_ffmpeg(mux_cmd)
+            elif (has_sys_wav and sys_wav is not None) or (has_mic_wav and mic_wav is not None):
+                audio_src = sys_wav if has_sys_wav else mic_wav
+                self.status_changed.emit("Сведение звука и видео…")
+                mux_cmd = [
+                    str(ffmpeg_path),
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(temp_mp4),
+                    "-i",
+                    str(audio_src),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-ac",
+                    "2",
+                    "-ar",
+                    "48000",
+                    "-shortest",
+                    "-movflags",
+                    "+faststart",
+                    str(final_path),
+                ]
+                ok_mux = self._run_post_ffmpeg(mux_cmd)
+            else:
+                # Audio streams were unavailable — salvage clean video seamlessly
+                try:
+                    import shutil
+
+                    shutil.move(str(temp_mp4), str(final_path))
+                    temp_mp4 = None
+                    ok_mux = True
+                except OSError:
+                    ok_mux = False
+
+            self._cleanup_files(temp_mp4, sys_wav, mic_wav)
+            if not ok_mux or not final_path.is_file():
+                self._cleanup_files(final_path)
+                self.finished_recording.emit(False, "Не удалось свести видео и звук.", "", duration)
                 return
+
+        audio_note = ""
+        if has_sys_wav and has_mic_wav:
+            audio_note = " (звук ПК + микрофон)"
+        elif has_sys_wav:
+            audio_note = " (звук ПК)"
+        elif has_mic_wav:
+            audio_note = " (микрофон)"
 
         self.finished_recording.emit(
             True,
-            f"Запись сохранена: {final_path.name}",
+            f"Запись сохранена{audio_note}: {final_path.name}",
             str(final_path),
             duration,
         )
 
+    def _run_post_ffmpeg(self, cmd: list[str]) -> bool:
+        self.log_line.emit(f"$ {' '.join(cmd)}")
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=get_subprocess_flags(),
+            )
+            with self._lock:
+                self._proc = proc
+            _, err = proc.communicate(timeout=180)
+            if err and err.strip():
+                self.log_line.emit(err.strip())
+            return not self._cancel_event.is_set() and proc.returncode == 0
+        except Exception as exc:
+            self.log_line.emit(f"[ОШИБКА] {exc}")
+            return False
+        finally:
+            with self._lock:
+                self._proc = None
+
     @staticmethod
-    def _cleanup_file(path: Optional[Path]) -> None:
-        if path is not None:
-            try:
-                if path.is_file():
-                    path.unlink()
-            except OSError:
-                pass
+    def _cleanup_files(*paths: Optional[Path]) -> None:
+        for path in paths:
+            if path is not None:
+                try:
+                    if path.is_file():
+                        path.unlink()
+                except OSError:
+                    pass

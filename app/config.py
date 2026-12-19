@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.9.2"
+APP_VERSION = "0.10.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -317,6 +317,9 @@ class AppSettings:
     rec_format: str = "mp4"  # "mp4" | "gif"
     rec_fps: int = 30
     rec_draw_mouse: bool = True
+    rec_audio_system: bool = True
+    rec_audio_mic: bool = False
+    rec_mic_device: str = "default"
     video_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
     video_custom_dir: str = ""
 
@@ -454,6 +457,8 @@ class AppSettings:
             self.rec_format = "mp4"
         if self.rec_fps not in (15, 24, 30, 60):
             self.rec_fps = 30
+        if not self.rec_mic_device or not isinstance(self.rec_mic_device, str):
+            self.rec_mic_device = "default"
         if self.video_output_mode not in ("workspace", "source", "custom"):
             self.video_output_mode = "workspace"
         if not self.img_custom_dir:
