@@ -37,6 +37,7 @@ from .config import (
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import CollapsibleSection, FlowLayout, TechnicalLogSection, get_theme, make_card
+from .toast import show_toast
 from .workers import AudioExtractWorker
 
 
@@ -759,6 +760,7 @@ class VideoToMp3Tab(QWidget):
                 )
             else:
                 self._set_banner("Конвертация отменена пользователем.", "warning")
+            show_toast("Конвертация в MP3 отменена", kind="warning", duration_ms=2600)
         elif err_count == 0 and ok_count > 0:
             self.progress_bar.setValue(100)
             self.percent_label.setText("100%")
@@ -768,16 +770,24 @@ class VideoToMp3Tab(QWidget):
             else:
                 self._set_banner(f"Готово! Успешно конвертировано файлов: {ok_count}.", "success")
                 title = f"Конвертировано MP3: {ok_count} шт."
+            reveal_cb = (
+                lambda fp=last_file, fd=last_dir: open_in_explorer(fp, select_file=True)
+                if safe_is_file(fp)
+                else open_in_explorer(fd)
+            )
             self.activity_logged.emit(
                 "♫",
                 title,
                 "Видео → MP3",
                 f"{self.settings.mp3_bitrate} кбит/с",
-                (
-                    lambda fp=last_file, fd=last_dir: open_in_explorer(fp, select_file=True)
-                    if safe_is_file(fp)
-                    else open_in_explorer(fd)
-                ),
+                reveal_cb,
+            )
+            show_toast(
+                "MP3 готов",
+                title,
+                kind="success",
+                action_label="В папку",
+                on_action=reveal_cb,
             )
         elif ok_count > 0 and err_count > 0:
             self._set_banner(
@@ -785,11 +795,17 @@ class VideoToMp3Tab(QWidget):
                 "Подробности смотрите в таблице и техническом логе ниже.",
                 "warning",
             )
+            show_toast(
+                "Конвертация завершена с ошибками",
+                f"Успешно: {ok_count}, ошибок: {err_count}",
+                kind="warning",
+            )
         else:
             self._set_banner(
                 "Не удалось конвертировать выбранные файлы. Раскройте «Технический лог» ниже.",
                 "error",
             )
+            show_toast("Ошибка конвертации MP3", "Подробности доступны в техническом логе.", kind="error")
 
     def _on_worker_thread_done(self) -> None:
         self._worker = None

@@ -37,6 +37,7 @@ from .config import (
     get_subprocess_flags,
     kill_process_tree,
     make_unique_path,
+    open_file_default,
     open_in_explorer,
     safe_is_dir,
     safe_is_file,
@@ -62,6 +63,7 @@ from .styles import (
     make_card,
     make_divider,
 )
+from .toast import show_toast
 from .wasapi_capture import get_microphone_label, list_microphones
 from .workers import parse_ffmpeg_time_to_seconds
 
@@ -1272,9 +1274,22 @@ class VideoStudioTab(QWidget):
             )
             self.refresh_recordings_list()
             self.refresh_library_suggestions()
+            show_toast(
+                "Запись экрана сохранена",
+                f"{p.name} ({meta})",
+                kind="success",
+                action_label="Открыть",
+                on_action=lambda fp=out_path: open_file_default(fp),
+            )
         else:
-            kind = "normal" if "отменена" in message.lower() else "error"
+            is_cancel = "отменена" in message.lower()
+            kind = "normal" if is_cancel else "error"
             self._set_rec_banner(message, kind)
+            show_toast(
+                "Запись отменена" if is_cancel else "Ошибка записи экрана",
+                "" if is_cancel else message,
+                kind="warning" if is_cancel else "error",
+            )
 
     def _on_rec_thread_done(self) -> None:
         self._rec_worker = None
@@ -1613,9 +1628,22 @@ class VideoStudioTab(QWidget):
             )
             self.refresh_recordings_list()
             self.refresh_library_suggestions()
+            show_toast(
+                "Видео готово",
+                summary.lstrip("✓ ").strip(),
+                kind="success",
+                action_label="Открыть",
+                on_action=lambda fp=out_path: open_file_default(fp),
+            )
         else:
-            kind = "normal" if "отменена" in message.lower() else "error"
+            is_cancel = "отменена" in message.lower()
+            kind = "normal" if is_cancel else "error"
             self._set_comp_banner(message, kind)
+            show_toast(
+                "Сжатие отменено" if is_cancel else "Ошибка обработки видео",
+                "" if is_cancel else message,
+                kind="warning" if is_cancel else "error",
+            )
 
     def _on_compress_thread_done(self) -> None:
         self._compress_worker = None

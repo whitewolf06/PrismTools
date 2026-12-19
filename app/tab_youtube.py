@@ -38,6 +38,7 @@ from .config import (
 )
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card, make_divider
+from .toast import show_toast
 from .workers import (
     MediaPreviewWorker,
     YouTubeDownloadWorker,
@@ -435,6 +436,7 @@ class YouTubeTab(QWidget):
         if not ok:
             self.preview_frame.setVisible(False)
             self._set_banner(err or "Не удалось получить превью.", "error")
+            show_toast("Не удалось получить превью", err or "Проверьте ссылку или настройки.", kind="error")
             return
 
         title = info.get("title", "Без названия")
@@ -718,6 +720,7 @@ class YouTubeTab(QWidget):
             self.stage_label.setText("Статус: отменено")
             self.detail_label.setText("")
             self._set_banner("Загрузка отменена пользователем.", "warning")
+            show_toast("Загрузка отменена", kind="warning", duration_ms=2600)
         elif success:
             self._last_downloaded_file = file_path
             self._downloaded_signature = self._active_download_signature
@@ -738,12 +741,20 @@ class YouTubeTab(QWidget):
                 mode_tag,
                 (lambda fp=file_path: open_in_explorer(fp, select_file=True)) if file_path else None,
             )
+            show_toast(
+                "Загрузка завершена",
+                label,
+                kind="success",
+                action_label="Открыть" if safe_is_file(file_path) else "",
+                on_action=(lambda fp=file_path: open_file_default(fp)) if safe_is_file(file_path) else None,
+            )
         else:
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
             self.stage_label.setText("Статус: ошибка")
             self.detail_label.setText("")
             self._set_banner(message, "error")
+            show_toast("Ошибка загрузки", message, kind="error")
 
     def _on_download_thread_done(self) -> None:
         self._download_worker = None

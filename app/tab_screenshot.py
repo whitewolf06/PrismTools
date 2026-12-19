@@ -34,6 +34,7 @@ from .screenshot_capture import (
 )
 from .screenshot_editor import ScreenshotEditorWindow
 from .styles import FlowLayout, get_theme, make_card
+from .toast import show_toast
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 MAX_DISK_CARDS = 24
@@ -540,15 +541,24 @@ class ScreenshotTab(QWidget):
             )
             rec.saved_path = str(saved)
             self._set_banner(f"Сохранено: {saved.name}", "success")
+            show_toast(
+                "Скриншот сохранён",
+                saved.name,
+                kind="success",
+                action_label="В папку",
+                on_action=lambda fp=rec.saved_path: open_in_explorer(fp, select_file=True),
+            )
             self.media_created.emit("shots", rec.saved_path)
             self._scan_disk_folder()
             self._render_library()
         except Exception as exc:
             self._set_banner(f"Ошибка сохранения: {exc}", "error")
+            show_toast("Ошибка сохранения скриншота", str(exc), kind="error")
 
     def _copy_record_now(self, rec: ScreenshotRecord) -> None:
         copy_pixmap_to_clipboard(rec.pixmap)
         self._set_banner("Скриншот скопирован в буфер обмена (Ctrl+V).", "success")
+        show_toast("Скопировано в буфер", "Вставьте через Ctrl+V", kind="success", duration_ms=2200)
 
     def _remove_record(self, rec: ScreenshotRecord) -> None:
         self._records = [r for r in self._records if r.record_id != rec.record_id]
@@ -562,6 +572,7 @@ class ScreenshotTab(QWidget):
         if not pm.isNull():
             copy_pixmap_to_clipboard(pm)
             self._set_banner(f"Скопировано в буфер: {path.name}", "success")
+            show_toast("Скопировано в буфер", path.name, kind="success", duration_ms=2200)
 
     def _delete_disk_file(self, path: Path) -> None:
         reply = QMessageBox.question(

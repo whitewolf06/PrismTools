@@ -42,6 +42,7 @@ from .hotkeys import (
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
+from .toast import show_toast
 from .wasapi_capture import list_microphones
 from .workers import YtDlpUpdateWorker, get_yt_dlp_version
 
@@ -1225,6 +1226,7 @@ class SettingsPage(QWidget):
         self.storage_paths_changed.emit()
         if self.settings.get_shots_dir() != prev_shots:
             self.screenshots_dir_changed.emit()
+        show_toast("Все инструменты переведены в общую папку", self.settings.workspace_root, kind="info")
 
     def _choose_shot_dir(self) -> None:
         start = self.settings.get_shots_dir()
@@ -1441,6 +1443,11 @@ class SettingsPage(QWidget):
             self.yt_dlp_ver_label.setText(f"Установлена версия: {new_version}")
             self.yt_dlp_version_changed.emit(new_version)
         self._set_yt_banner(message, "success" if success else "error")
+        show_toast(
+            "yt-dlp обновлён" if success else "Ошибка обновления yt-dlp",
+            message,
+            kind="success" if success else "error",
+        )
 
     def _on_update_thread_done(self) -> None:
         self._update_worker = None

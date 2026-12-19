@@ -41,6 +41,7 @@ from .config import (
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import CollapsibleSection, FlowLayout, SegmentedControl, make_card, make_divider
+from .toast import show_toast
 
 RESIZE_OPTIONS: list[tuple[int, str]] = [
     (0, "Без изменения"),
@@ -803,6 +804,7 @@ class ImageConverterTab(QWidget):
 
         if cancelled:
             self._set_banner(f"Отменено. Успешно обработано: {ok_n}.", "warning")
+            show_toast("Конвертация изображений отменена", kind="warning", duration_ms=2600)
         elif ok_n > 0 and err_n == 0:
             if tot_in > 0 and tot_out > 0:
                 diff = int(round((1.0 - tot_out / tot_in) * 100))
@@ -815,17 +817,35 @@ class ImageConverterTab(QWidget):
                 msg = f"✓ Готово! Обработано файлов: {ok_n}."
             self._set_banner(msg, "success")
             fmt_up = self.fmt_seg.value().upper()
+            reveal_cb = (
+                (lambda fp=last_file: open_in_explorer(fp, select_file=True))
+                if last_file
+                else (lambda fd=last_dir: open_in_explorer(fd))
+            )
             self.activity_logged.emit(
                 "images",
                 f"Конвертация {ok_n} шт. → {fmt_up}",
                 "Изображения",
                 format_file_size(tot_out),
-                (lambda fp=last_file: open_in_explorer(fp, select_file=True)) if last_file else None,
+                reveal_cb if last_file else None,
+            )
+            show_toast(
+                f"Изображения готовы ({fmt_up})",
+                msg.lstrip("✓ ").strip(),
+                kind="success",
+                action_label="В папку",
+                on_action=reveal_cb,
             )
         elif ok_n > 0:
             self._set_banner(f"Завершено с ошибками: успешно {ok_n}, ошибок {err_n}.", "warning")
+            show_toast(
+                "Конвертация завершена с ошибками",
+                f"Успешно: {ok_n}, ошибок: {err_n}",
+                kind="warning",
+            )
         else:
             self._set_banner(f"Не удалось обработать файлы (ошибок: {err_n}).", "error")
+            show_toast("Ошибка конвертации изображений", f"Не удалось обработать файлы ({err_n}).", kind="error")
 
     def _on_thread_done(self) -> None:
         self._worker = None

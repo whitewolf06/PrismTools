@@ -42,6 +42,7 @@ from .config import (
     MEDIA_EXTENSIONS,
     WORKSPACE_SUBDIRS,
     AppSettings,
+    open_file_default,
     open_in_explorer,
     safe_is_dir,
     safe_is_file,
@@ -59,6 +60,7 @@ from .styles import (
     make_card,
     make_divider,
 )
+from .toast import show_toast
 from .workers import (
     AudioTrimWorker,
     WaveformWorker,
@@ -1320,6 +1322,7 @@ class AudioTrimTab(QWidget):
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
             self._set_banner(message, "warning")
+            show_toast("Сохранение фрагмента отменено", kind="warning", duration_ms=2600)
         elif success:
             self._last_saved_file = output_path
             self.progress_bar.setValue(100)
@@ -1331,17 +1334,26 @@ class AudioTrimTab(QWidget):
             if output_path:
                 self.media_created.emit("trim", output_path)
             clip_len = format_time_ms(max(0, self._end_ms - self._start_ms))
+            clip_name = Path(output_path).name if output_path else "Аудиофрагмент"
             self.activity_logged.emit(
                 "〰",
-                Path(output_path).name if output_path else "Аудиофрагмент",
+                clip_name,
                 "Нарезка аудио",
                 clip_len,
                 (lambda fp=output_path: open_in_explorer(fp, select_file=True)) if output_path else None,
+            )
+            show_toast(
+                "Фрагмент сохранён",
+                f"{clip_name} ({clip_len})",
+                kind="success",
+                action_label="Открыть" if safe_is_file(output_path) else "",
+                on_action=(lambda fp=output_path: open_file_default(fp)) if safe_is_file(output_path) else None,
             )
         else:
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
             self._set_banner(message, "error")
+            show_toast("Ошибка нарезки аудио", message, kind="error")
 
     def _on_trim_thread_done(self) -> None:
         self._trim_worker = None

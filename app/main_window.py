@@ -55,6 +55,7 @@ from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
 from .tab_video import VideoStudioTab
 from .tab_youtube import YouTubeTab
+from .toast import ToastManager
 from .tray_popover import TrayPopoverWidget
 from .workspace_dialog import WorkspaceSetupDialog
 
@@ -197,6 +198,7 @@ class MainWindow(QMainWindow):
         self._connect_tray_popover()
 
         self._build_shell()
+        self.toasts = ToastManager(self, self.settings.ui_theme, self.settings.ui_accent)
         self._connect_pages()
         self.navigate_to("overview")
         self._update_theme_toggle_icon()
@@ -846,6 +848,7 @@ class MainWindow(QMainWindow):
         self.trim_tab.apply_theme(tn, an)
         self.dev_tab.apply_theme(tn, an)
         self.tray_popover.apply_theme(tn, an)
+        self.toasts.apply_theme(tn, an)
         apply_windows_titlebar_theme(self, get_theme(tn, an)["is_dark"])
 
     # ---------- Lifecycle & Close ----------

@@ -42,6 +42,7 @@ from .config import AppSettings, save_settings
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import FlowLayout, SegmentedControl, get_theme, make_card, make_divider
+from .toast import show_toast
 
 
 def _decode_jwt_part(part: str) -> dict:
@@ -477,6 +478,7 @@ class DevPocketTab(QWidget):
         if txt:
             QApplication.clipboard().setText(txt)
             self._set_json_banner("JSON скопирован в буфер обмена ✓", "success")
+            show_toast("JSON скопирован", "Готов ко вставке через Ctrl+V", kind="success", duration_ms=2200)
 
     def _clear_json(self) -> None:
         self.json_edit.clear()
@@ -490,10 +492,9 @@ class DevPocketTab(QWidget):
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError as exc:
-            self._set_json_banner(
-                f"Ошибка JSON (строка {exc.lineno}, колонка {exc.colno}): {exc.msg}",
-                "error",
-            )
+            err_txt = f"Строка {exc.lineno}, колонка {exc.colno}: {exc.msg}"
+            self._set_json_banner(f"Ошибка JSON ({err_txt})", "error")
+            show_toast("Ошибка синтаксиса JSON", err_txt, kind="error")
             return
 
         sort_keys = self.json_sort_chk.isChecked()
