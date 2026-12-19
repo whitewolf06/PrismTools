@@ -325,10 +325,7 @@ class TrayPopoverWidget(QWidget):
             QFrame#TrayCard {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                     stop:0 {t["card_top"]}, stop:0.15 {t["sidebar_bg"]}, stop:1 {t["sidebar_bottom"]});
-                border-top: 1px solid {t["bevel_hi"]};
-                border-left: 1px solid {t["border_2"]};
-                border-right: 1px solid {t["border_2"]};
-                border-bottom: 2px solid {t["bevel_lo"]};
+                border: 1px solid {t["border_2"]};
                 border-radius: 15px;
             }}
             QLabel#TrayBrand {{
@@ -353,20 +350,14 @@ class TrayPopoverWidget(QWidget):
             }}
             QFrame#TrayModeBox {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["input_top"]}, stop:1 {t["input_bottom"]});
-                border-top: 1px solid {t["inset_top"]};
-                border-left: 1px solid {t["border"]};
-                border-right: 1px solid {t["border"]};
-                border-bottom: 1px solid {t["inset_bottom"]};
+                    stop:0 {t["input_top"]}, stop:0.22 {t["input_bg"]}, stop:1 {t["input_bottom"]});
+                border: 1px solid {t["border"]};
                 border-radius: 11px;
             }}
             QPushButton#TrayModePrimary {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["accent_soft_hover"]}, stop:1 {t["accent_soft"]});
-                border-top: 1px solid {t["accent_border_hover"]};
-                border-left: 1px solid {t["accent_border"]};
-                border-right: 1px solid {t["accent_border"]};
-                border-bottom: 2px solid {t["bevel_lo"]};
+                    stop:0 {t["accent_soft_hover"]}, stop:0.65 {t["accent_soft"]}, stop:1 {t["input_bg"]});
+                border: 1px solid {t["accent_border"]};
                 border-radius: 8px;
                 color: {t["accent"]};
                 font-size: 13px;
@@ -376,7 +367,7 @@ class TrayPopoverWidget(QWidget):
             }}
             QPushButton#TrayModePrimary:hover {{
                 background-color: {t["accent_soft_hover"]};
-                border-color: {t["accent_border_hover"]};
+                border: 1px solid {t["accent_border_hover"]};
             }}
             QPushButton#TrayModeSecondary {{
                 background-color: transparent;
@@ -391,8 +382,7 @@ class TrayPopoverWidget(QWidget):
             QPushButton#TrayModeSecondary:hover {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                     stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
-                border-top: 1px solid {t["bevel_hi"]};
-                border-bottom: 1px solid {t["bevel_lo"]};
+                border: 1px solid {t["border"]};
                 color: {t["text"]};
             }}
             QLabel#TrayDot {{
@@ -407,11 +397,8 @@ class TrayPopoverWidget(QWidget):
             }}
             QFrame#TrayHotkeyBox {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["input_top"]}, stop:1 {t["bg_raised"]});
-                border-top: 1px solid {t["inset_top"]};
-                border-left: 1px solid {t["border"]};
-                border-right: 1px solid {t["border"]};
-                border-bottom: 1px solid {t["inset_bottom"]};
+                    stop:0 {t["input_top"]}, stop:0.25 {t["input_bg"]}, stop:1 {t["bg_raised"]});
+                border: 1px solid {t["border"]};
                 border-radius: 10px;
             }}
             QLabel#TraySubHeader {{
@@ -429,10 +416,7 @@ class TrayPopoverWidget(QWidget):
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                     stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
                 color: {t["text"]};
-                border-top: 1px solid {t["bevel_hi"]};
-                border-left: 1px solid {t["border_2"]};
-                border-right: 1px solid {t["border_2"]};
-                border-bottom: 2px solid {t["bevel_lo"]};
+                border: 1px solid {t["border_2"]};
                 border-radius: 6px;
                 padding: 2px 7px;
                 font-family: "Cascadia Mono", Consolas, monospace;

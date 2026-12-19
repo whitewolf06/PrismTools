@@ -23,7 +23,7 @@ from .config import WORKSPACE_SUBDIRS, AppSettings
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, get_icon
 from .media_library import MediaLibraryService
-from .styles import SilkHeroBanner, get_theme, make_card, make_divider
+from .styles import SilkHeroBanner, TactileCard, get_theme, make_card, make_divider
 
 
 @dataclass
@@ -36,8 +36,8 @@ class ActivityEntry:
     callback: Optional[Callable[[], None]] = None
 
 
-class _ModuleQuickCard(QFrame):
-    """Clickable ShiftApp/WhiteVPN quick-launch tool card."""
+class _ModuleQuickCard(TactileCard):
+    """Clickable ShiftApp/WhiteVPN quick-launch tool card with smooth QPainter 3D bevel."""
 
     clicked = Signal()
 
@@ -48,8 +48,7 @@ class _ModuleQuickCard(QFrame):
         desc: str,
         parent: Optional[QWidget] = None,
     ) -> None:
-        super().__init__(parent)
-        self.setObjectName("InteractiveCard")
+        super().__init__(interactive=True, radius=13.0, parent=parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         lay = QVBoxLayout(self)
