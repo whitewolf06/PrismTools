@@ -23,8 +23,9 @@ from .config import (
     get_subprocess_flags,
     kill_process_tree,
     make_unique_path,
+    safe_is_file,
 )
-from .errors import translate_ffmpeg_error, translate_yt_dlp_error
+from .errors import is_browser_cookie_error, translate_ffmpeg_error, translate_yt_dlp_error
 
 
 def format_bytes(num_bytes: float) -> str:
@@ -419,6 +420,16 @@ def detect_media_service(url: str) -> tuple[str, str, bool, bool]:
     return ("generic", "Сайт (yt-dlp)", False, False)
 
 
+def _append_cookie_args(cmd: list[str], cookies_browser: str, cookies_file: str = "") -> None:
+    """Append either --cookies <file> or --cookies-from-browser <browser> to yt-dlp command."""
+    cf = (cookies_file or "").strip()
+    if cookies_browser == "file":
+        if cf and safe_is_file(cf):
+            cmd.extend(["--cookies", cf])
+    elif cookies_browser in ("chrome", "edge", "firefox"):
+        cmd.extend(["--cookies-from-browser", cookies_browser])
+
+
 class MediaPreviewWorker(QThread):
     """Fetch video/audio/playlist metadata and optional thumbnail via yt-dlp without downloading."""
 
@@ -429,12 +440,14 @@ class MediaPreviewWorker(QThread):
         url: str,
         proxy: str = "",
         cookies_browser: str = "none",
+        cookies_file: str = "",
         parent=None,
     ) -> None:
         super().__init__(parent)
         self.url = url.strip()
         self.proxy = proxy.strip()
         self.cookies_browser = cookies_browser
+        self.cookies_file = (cookies_file or "").strip()
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
         self._proc: Optional[subprocess.Popen] = None
@@ -446,12 +459,9 @@ class MediaPreviewWorker(QThread):
         if p is not None:
             kill_process_tree(p)
 
-    def run(self) -> None:
-        yt_dlp_path = find_yt_dlp()
-        if not yt_dlp_path:
-            self.preview_ready.emit(False, {}, "Не найден bin/yt-dlp.exe.")
-            return
-
+    def _run_probe(
+        self, yt_dlp_path: Path, cookies_browser: str, cookies_file: str
+    ) -> tuple[int, str, str, Optional[str]]:
         cmd = [
             str(yt_dlp_path),
             "--dump-single-json",
@@ -468,8 +478,7 @@ class MediaPreviewWorker(QThread):
             cmd.extend(["--js-runtimes", f"{js_rt[0]}:{js_rt[1]}"])
         if self.proxy:
             cmd.extend(["--proxy", self.proxy])
-        if self.cookies_browser in ("chrome", "edge", "firefox"):
-            cmd.extend(["--cookies-from-browser", self.cookies_browser])
+        _append_cookie_args(cmd, cookies_browser, cookies_file)
         cmd.append(self.url)
 
         env = os.environ.copy()
@@ -490,23 +499,58 @@ class MediaPreviewWorker(QThread):
             with self._lock:
                 self._proc = proc
             stdout, stderr = proc.communicate(timeout=30)
-            ret = proc.returncode
+            return proc.returncode or 0, stdout or "", stderr or "", None
         except subprocess.TimeoutExpired:
             with self._lock:
                 p = self._proc
             if p is not None:
                 kill_process_tree(p)
-            self.preview_ready.emit(False, {}, "Таймаут получения данных по ссылке.")
-            return
+            return -1, "", "", "Таймаут получения данных по ссылке."
         except Exception as exc:
-            self.preview_ready.emit(False, {}, f"Ошибка запуска yt-dlp: {exc}")
-            return
+            return -1, "", "", f"Ошибка запуска yt-dlp: {exc}"
         finally:
             with self._lock:
                 self._proc = None
 
+    def run(self) -> None:
+        yt_dlp_path = find_yt_dlp()
+        if not yt_dlp_path:
+            self.preview_ready.emit(False, {}, "Не найден bin/yt-dlp.exe.")
+            return
+
+        ret, stdout, stderr, fatal_err = self._run_probe(
+            yt_dlp_path, self.cookies_browser, self.cookies_file
+        )
+        if fatal_err:
+            self.preview_ready.emit(False, {}, fatal_err)
+            return
         if self._cancel_event.is_set():
             return
+
+        cookie_fallback = ""
+        if (
+            (ret != 0 or not stdout.strip())
+            and self.cookies_browser in ("chrome", "edge", "firefox")
+            and is_browser_cookie_error(stderr)
+        ):
+            # Chrome/Edge on Windows locks its cookie DB while open -> retry automatically without browser cookies
+            cookie_fallback = self.cookies_browser
+            ret2, stdout2, stderr2, fatal_err2 = self._run_probe(yt_dlp_path, "none", "")
+            if self._cancel_event.is_set():
+                return
+            if not fatal_err2 and ret2 == 0 and stdout2.strip():
+                ret, stdout, stderr = ret2, stdout2, stderr2
+            else:
+                if fatal_err2:
+                    self.preview_ready.emit(False, {}, fatal_err2)
+                    return
+                err2 = translate_yt_dlp_error(stderr2 or stderr, ret2 or 1)
+                self.preview_ready.emit(
+                    False,
+                    {},
+                    f"Браузер ({cookie_fallback.title()}) заблокировал cookies, а без них: {err2}",
+                )
+                return
 
         if ret != 0 or not stdout.strip():
             err = translate_yt_dlp_error(stderr or "", ret or 1)
@@ -558,6 +602,7 @@ class MediaPreviewWorker(QThread):
             "is_playlist": is_playlist and playlist_count > 1,
             "playlist_count": playlist_count,
             "thumb_bytes": thumb_bytes,
+            "cookie_fallback": cookie_fallback,
         }
         self.preview_ready.emit(True, info, "")
 
@@ -572,6 +617,7 @@ def build_yt_dlp_command(
     output_dir: str,
     proxy: str = "",
     cookies_browser: str = "none",
+    cookies_file: str = "",
     download_playlist: bool = False,
 ) -> list[str]:
     """Build a reliable multi-service yt-dlp CLI command for video (MP4) or audio (MP3) download."""
@@ -640,8 +686,7 @@ def build_yt_dlp_command(
     if clean_proxy:
         cmd.extend(["--proxy", clean_proxy])
 
-    if cookies_browser in ("chrome", "edge", "firefox"):
-        cmd.extend(["--cookies-from-browser", cookies_browser])
+    _append_cookie_args(cmd, cookies_browser, cookies_file)
 
     cmd.append(url.strip())
     return cmd
@@ -676,6 +721,7 @@ class YouTubeDownloadWorker(QThread):
         output_dir: str,
         proxy: str = "",
         cookies_browser: str = "none",
+        cookies_file: str = "",
         download_playlist: bool = False,
         parent=None,
     ) -> None:
@@ -687,6 +733,7 @@ class YouTubeDownloadWorker(QThread):
         self.output_dir = output_dir
         self.proxy = proxy.strip()
         self.cookies_browser = cookies_browser
+        self.cookies_file = (cookies_file or "").strip()
         self.download_playlist = download_playlist
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
@@ -702,30 +749,13 @@ class YouTubeDownloadWorker(QThread):
     def _is_cancelled(self) -> bool:
         return self._cancel_event.is_set()
 
-    def run(self) -> None:
-        yt_dlp_path = find_yt_dlp()
-        ffmpeg_path = find_ffmpeg()
-
-        if not yt_dlp_path:
-            msg = "Не найден yt-dlp (bin/yt-dlp.exe). Проверьте наличие файла в папке bin."
-            self.log_line.emit(f"[ОШИБКА] {msg}")
-            self.finished_download.emit(False, msg, "", False)
-            return
-
-        if not ffmpeg_path:
-            msg = "Не найден FFmpeg (bin/ffmpeg.exe). Он нужен для склейки потоков и MP3."
-            self.log_line.emit(f"[ОШИБКА] {msg}")
-            self.finished_download.emit(False, msg, "", False)
-            return
-
-        try:
-            Path(self.output_dir).mkdir(parents=True, exist_ok=True)
-        except Exception as exc:
-            msg = f"Не удалось создать папку сохранения: {exc}"
-            self.log_line.emit(f"[ОШИБКА] {msg}")
-            self.finished_download.emit(False, msg, "", False)
-            return
-
+    def _run_attempt(
+        self,
+        yt_dlp_path: Path,
+        ffmpeg_path: Path,
+        cookies_browser: str,
+        cookies_file: str,
+    ) -> tuple[int, list[str], str, str, list[str], Optional[str]]:
         cmd = build_yt_dlp_command(
             yt_dlp_path=yt_dlp_path,
             ffmpeg_path=ffmpeg_path,
@@ -735,15 +765,12 @@ class YouTubeDownloadWorker(QThread):
             bitrate=self.bitrate,
             output_dir=self.output_dir,
             proxy=self.proxy,
-            cookies_browser=self.cookies_browser,
+            cookies_browser=cookies_browser,
+            cookies_file=cookies_file,
             download_playlist=self.download_playlist,
         )
 
-        _, svc_name, _, _ = detect_media_service(self.url)
-        svc_label = svc_name or "сервису"
         self.log_line.emit(f"$ {' '.join(cmd)}")
-        self.status_changed.emit(f"Получение информации ({svc_label})...")
-        self.progress_updated.emit(-1, "—", f"Подключение к {svc_label}...")
 
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
@@ -762,10 +789,7 @@ class YouTubeDownloadWorker(QThread):
                 bufsize=1,
             )
         except Exception as exc:
-            msg = f"Не удалось запустить yt-dlp: {exc}"
-            self.log_line.emit(f"[ОШИБКА] {msg}")
-            self.finished_download.emit(False, msg, "", False)
-            return
+            return -1, [], "", "", [], f"Не удалось запустить yt-dlp: {exc}"
 
         with self._lock:
             self._process = proc
@@ -861,24 +885,100 @@ class YouTubeDownloadWorker(QThread):
         with self._lock:
             self._process = None
 
+        return (
+            proc.returncode or 0,
+            collected_logs,
+            final_filepath,
+            already_downloaded_path,
+            downloaded_files,
+            None,
+        )
+
+    def run(self) -> None:
+        yt_dlp_path = find_yt_dlp()
+        ffmpeg_path = find_ffmpeg()
+
+        if not yt_dlp_path:
+            msg = "Не найден yt-dlp (bin/yt-dlp.exe). Проверьте наличие файла в папке bin."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        if not ffmpeg_path:
+            msg = "Не найден FFmpeg (bin/ffmpeg.exe). Он нужен для склейки потоков и MP3."
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        try:
+            Path(self.output_dir).mkdir(parents=True, exist_ok=True)
+        except Exception as exc:
+            msg = f"Не удалось создать папку сохранения: {exc}"
+            self.log_line.emit(f"[ОШИБКА] {msg}")
+            self.finished_download.emit(False, msg, "", False)
+            return
+
+        _, svc_name, _, _ = detect_media_service(self.url)
+        svc_label = svc_name or "сервису"
+        self.status_changed.emit(f"Получение информации ({svc_label})...")
+        self.progress_updated.emit(-1, "—", f"Подключение к {svc_label}...")
+
+        ret, logs, final_fp, already_fp, dl_files, fatal = self._run_attempt(
+            yt_dlp_path, ffmpeg_path, self.cookies_browser, self.cookies_file
+        )
+        if fatal:
+            self.log_line.emit(f"[ОШИБКА] {fatal}")
+            self.finished_download.emit(False, fatal, "", False)
+            return
+
         if self._is_cancelled():
             self.log_line.emit("[ОТМЕНА] Загрузка прервана пользователем.")
             self.finished_download.emit(False, "Загрузка отменена.", "", True)
             return
 
-        if proc.returncode == 0:
-            result_path = final_filepath or already_downloaded_path
-            if len(downloaded_files) > 1:
-                msg = f"Готово! Скачан плейлист ({len(downloaded_files)} файлов)."
+        used_fallback = False
+        if (
+            ret != 0
+            and self.cookies_browser in ("chrome", "edge", "firefox")
+            and is_browser_cookie_error("\n".join(logs))
+        ):
+            used_fallback = True
+            b_title = self.cookies_browser.title()
+            self.log_line.emit(
+                f"[ИНФО] Браузер {b_title} заблокировал базу cookies — автоматически повторяю загрузку без cookies браузера..."
+            )
+            self.status_changed.emit(f"{b_title} заблокировал cookies — повтор без cookies...")
+            self.progress_updated.emit(-1, "—", f"Повторное подключение к {svc_label} без cookies...")
+            ret, logs, final_fp, already_fp, dl_files, fatal = self._run_attempt(
+                yt_dlp_path, ffmpeg_path, "none", ""
+            )
+            if fatal:
+                self.log_line.emit(f"[ОШИБКА] {fatal}")
+                self.finished_download.emit(False, fatal, "", False)
+                return
+            if self._is_cancelled():
+                self.log_line.emit("[ОТМЕНА] Загрузка прервана пользователем.")
+                self.finished_download.emit(False, "Загрузка отменена.", "", True)
+                return
+
+        if ret == 0:
+            result_path = final_fp or already_fp
+            note = " (скачано без cookies браузера)" if used_fallback else ""
+            if len(dl_files) > 1:
+                msg = f"Готово! Скачан плейлист ({len(dl_files)} файлов){note}."
             elif result_path and Path(result_path).is_file():
-                msg = f"Готово! Сохранён файл: {Path(result_path).name}"
+                msg = f"Готово! Сохранён файл: {Path(result_path).name}{note}"
             else:
-                msg = "Загрузка успешно завершена!"
+                msg = f"Загрузка успешно завершена{note}!"
             self.progress_updated.emit(100, "—", "Готово")
             self.finished_download.emit(True, msg, result_path, False)
         else:
-            raw_text = "\n".join(collected_logs)
-            human_err = translate_yt_dlp_error(raw_text, proc.returncode or 1)
+            raw_text = "\n".join(logs)
+            human_err = translate_yt_dlp_error(raw_text, ret or 1)
+            if used_fallback:
+                human_err = (
+                    f"{self.cookies_browser.title()} заблокировал cookies, а без них загрузка не удалась: {human_err}"
+                )
             self.finished_download.emit(False, human_err, "", False)
 
     def _handle_structured_progress(self, payload: str, stream_index: int) -> None:

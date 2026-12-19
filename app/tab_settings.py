@@ -769,14 +769,36 @@ class SettingsPage(QWidget):
         self.yt_cookies_combo.setMinimumWidth(190)
         for code, title in BROWSER_COOKIES_OPTIONS:
             self.yt_cookies_combo.addItem(title, code)
-        self.yt_cookies_combo.currentIndexChanged.connect(self._save_general_settings)
+        self.yt_cookies_combo.currentIndexChanged.connect(self._on_cookies_mode_changed)
         yc.addWidget(
             _make_setting_row(
-                "Cookies из браузера",
-                "Помогает при возрастных ограничениях или проверке входа (Chrome/Edge иногда нужно закрыть на время загрузки).",
+                "Cookies для авторизации",
+                "Если открытый Chrome/Edge блокирует файл cookies, WhiteKit автоматически скачает без них. Для закрытых видео надёжнее всего «Файл cookies.txt» или Firefox.",
                 self.yt_cookies_combo,
             )
         )
+
+        self.yt_cookies_file_wrap = QWidget()
+        self.yt_cookies_file_wrap.setObjectName("SubRowWrap")
+        cfl = QHBoxLayout(self.yt_cookies_file_wrap)
+        cfl.setContentsMargins(0, 0, 0, 0)
+        cfl.setSpacing(8)
+        self.yt_cookies_file_edit = QLineEdit()
+        self.yt_cookies_file_edit.setReadOnly(True)
+        self.yt_cookies_file_edit.setPlaceholderText("Выберите экспортированный файл cookies.txt (Netscape format)…")
+        cfl.addWidget(self.yt_cookies_file_edit, stretch=1)
+
+        self.yt_cookies_browse_btn = QPushButton("Выбрать cookies.txt…")
+        self.yt_cookies_browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.yt_cookies_browse_btn.clicked.connect(self._choose_cookies_file)
+        cfl.addWidget(self.yt_cookies_browse_btn)
+
+        self.yt_cookies_clear_btn = QPushButton("Очистить")
+        self.yt_cookies_clear_btn.setObjectName("SmallButton")
+        self.yt_cookies_clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.yt_cookies_clear_btn.clicked.connect(self._clear_cookies_file)
+        cfl.addWidget(self.yt_cookies_clear_btn)
+        yc.addWidget(self.yt_cookies_file_wrap)
 
         yc.addWidget(make_divider())
 
@@ -976,6 +998,8 @@ class SettingsPage(QWidget):
             c_idx = self.yt_cookies_combo.findData(self.settings.yt_cookies_browser)
             if c_idx >= 0:
                 self.yt_cookies_combo.setCurrentIndex(c_idx)
+            self.yt_cookies_file_edit.setText(self.settings.yt_cookies_file)
+            self.yt_cookies_file_wrap.setVisible(self.settings.yt_cookies_browser == "file")
 
             # Audio / MP3
             br_idx = self.mp3_bitrate_combo.findData(self.settings.mp3_bitrate)
@@ -1144,7 +1168,36 @@ class SettingsPage(QWidget):
 
         self.settings.yt_proxy = self.yt_proxy_edit.text().strip()
         self.settings.yt_cookies_browser = str(self.yt_cookies_combo.currentData() or "none")
+        self.settings.yt_cookies_file = self.yt_cookies_file_edit.text().strip()
         save_settings(self.settings)
+        self.settings_updated.emit()
+
+    def _on_cookies_mode_changed(self, *_args) -> None:
+        mode = str(self.yt_cookies_combo.currentData() or "none")
+        self.yt_cookies_file_wrap.setVisible(mode == "file")
+        self._save_general_settings()
+
+    def _choose_cookies_file(self) -> None:
+        start = self.settings.yt_cookies_file or str(Path.home() / "Downloads")
+        chosen, _ = QFileDialog.getOpenFileName(
+            self,
+            "Выберите файл cookies.txt",
+            start,
+            "Cookies (*.txt);;Все файлы (*.*)",
+        )
+        if chosen:
+            self.settings.yt_cookies_browser = "file"
+            self.settings.yt_cookies_file = chosen
+            save_settings(self.settings)
+            self._load_from_settings()
+            self.settings_updated.emit()
+
+    def _clear_cookies_file(self) -> None:
+        self.settings.yt_cookies_file = ""
+        if self.settings.yt_cookies_browser == "file":
+            self.settings.yt_cookies_browser = "none"
+        save_settings(self.settings)
+        self._load_from_settings()
         self.settings_updated.emit()
 
     # ---------- Folder Pickers ----------

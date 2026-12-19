@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.10.2"
+APP_VERSION = "0.10.3"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -94,6 +94,7 @@ BROWSER_COOKIES_OPTIONS = [
     ("chrome", "Chrome"),
     ("edge", "Edge"),
     ("firefox", "Firefox"),
+    ("file", "Файл cookies.txt"),
 ]
 
 
@@ -287,6 +288,7 @@ class AppSettings:
     yt_output_dir: str = ""  # custom override path when yt_use_custom_dir=True
     yt_proxy: str = ""
     yt_cookies_browser: str = "none"
+    yt_cookies_file: str = ""
 
     # Audio Trimmer
     trim_bitrate: int = 192

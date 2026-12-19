@@ -11,10 +11,12 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -234,9 +236,12 @@ class YouTubeTab(QWidget):
         self.proxy_pill.setObjectName("TagNeutral")
         chips_row.addWidget(self.proxy_pill)
 
-        self.cookies_pill = QLabel("")
-        self.cookies_pill.setObjectName("TagNeutral")
-        chips_row.addWidget(self.cookies_pill)
+        self.cookies_btn = QPushButton("Cookies: выкл ▾")
+        self.cookies_btn.setObjectName("SmallButton")
+        self.cookies_btn.setToolTip("Быстро переключить или отключить cookies браузера для загрузчика")
+        self.cookies_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cookies_btn.clicked.connect(self._open_cookies_menu)
+        chips_row.addWidget(self.cookies_btn)
 
         chips_row.addStretch()
 
@@ -390,6 +395,7 @@ class YouTubeTab(QWidget):
             url=url,
             proxy=self.settings.yt_proxy,
             cookies_browser=self.settings.yt_cookies_browser,
+            cookies_file=self.settings.yt_cookies_file,
             parent=self,
         )
         w.preview_ready.connect(self._on_preview_ready)
@@ -438,7 +444,14 @@ class YouTubeTab(QWidget):
             self.thumb_lbl.setVisible(False)
 
         self.preview_frame.setVisible(True)
-        self._set_banner("Превью получено — выберите формат и нажмите «Скачать».", "success")
+        fb = info.get("cookie_fallback")
+        if fb:
+            self._set_banner(
+                f"Превью получено (без cookies — открытый {str(fb).title()} заблокировал файл). Нажмите «Скачать».",
+                "success",
+            )
+        else:
+            self._set_banner("Превью получено — выберите формат и нажмите «Скачать».", "success")
 
     def _on_preview_thread_done(self) -> None:
         self._preview_worker = None
@@ -482,15 +495,55 @@ class YouTubeTab(QWidget):
         self.proxy_pill.style().polish(self.proxy_pill)
 
         cookies_map = dict(BROWSER_COOKIES_OPTIONS)
-        if self.settings.yt_cookies_browser != "none":
-            bname = cookies_map.get(self.settings.yt_cookies_browser, self.settings.yt_cookies_browser)
-            self.cookies_pill.setText(f"Cookies: {bname}")
-            self.cookies_pill.setObjectName("TagOk")
-            self.cookies_pill.setVisible(True)
+        cb = self.settings.yt_cookies_browser
+        if cb == "file":
+            fname = Path(self.settings.yt_cookies_file).name if self.settings.yt_cookies_file else "не выбран"
+            self.cookies_btn.setText(f"Cookies: {fname} ▾")
+            self.cookies_btn.setObjectName("SoftSmallButton")
+            self.cookies_btn.setToolTip(self.settings.yt_cookies_file or "Нажмите, чтобы выбрать файл cookies.txt")
+        elif cb != "none":
+            bname = cookies_map.get(cb, cb)
+            self.cookies_btn.setText(f"Cookies: {bname} ▾")
+            self.cookies_btn.setObjectName("SoftSmallButton")
+            self.cookies_btn.setToolTip(
+                f"Активны cookies {bname}. Если браузер открыт и блокирует файл, WhiteKit автоматически скачает без них. Нажмите, чтобы переключить."
+            )
         else:
-            self.cookies_pill.setVisible(False)
-        self.cookies_pill.style().unpolish(self.cookies_pill)
-        self.cookies_pill.style().polish(self.cookies_pill)
+            self.cookies_btn.setText("Cookies: выкл ▾")
+            self.cookies_btn.setObjectName("SmallButton")
+            self.cookies_btn.setToolTip("Cookies отключены (рекомендуется для открытых видео). Нажмите, чтобы выбрать.")
+        self.cookies_btn.style().unpolish(self.cookies_btn)
+        self.cookies_btn.style().polish(self.cookies_btn)
+
+    def _open_cookies_menu(self) -> None:
+        menu = QMenu(self)
+        for code, title in BROWSER_COOKIES_OPTIONS:
+            label = f"✓ {title}" if self.settings.yt_cookies_browser == code else f"   {title}"
+            act = menu.addAction(label)
+            if code == "file":
+                act.triggered.connect(self._pick_cookies_file_quick)
+            else:
+                act.triggered.connect(lambda _c=False, c=code: self._set_cookies_mode_quick(c))
+        menu.exec(self.cookies_btn.mapToGlobal(self.cookies_btn.rect().bottomLeft()))
+
+    def _set_cookies_mode_quick(self, code: str) -> None:
+        self.settings.yt_cookies_browser = code
+        save_settings(self.settings)
+        self._refresh_settings_pills()
+
+    def _pick_cookies_file_quick(self) -> None:
+        start = self.settings.yt_cookies_file or str(Path.home() / "Downloads")
+        chosen, _ = QFileDialog.getOpenFileName(
+            self,
+            "Выберите файл cookies.txt",
+            start,
+            "Cookies (*.txt);;Все файлы (*.*)",
+        )
+        if chosen:
+            self.settings.yt_cookies_browser = "file"
+            self.settings.yt_cookies_file = chosen
+            save_settings(self.settings)
+            self._refresh_settings_pills()
 
     def _save_current_settings(self) -> None:
         if self._loading:
@@ -590,6 +643,7 @@ class YouTubeTab(QWidget):
             output_dir=out_dir,
             proxy=self.settings.yt_proxy,
             cookies_browser=self.settings.yt_cookies_browser,
+            cookies_file=self.settings.yt_cookies_file,
             download_playlist=self.playlist_cb.isChecked(),
             parent=self,
         )

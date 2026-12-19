@@ -48,6 +48,19 @@ def translate_ffmpeg_error(raw_output: str, return_code: int = 1) -> str:
     )
 
 
+def is_browser_cookie_error(raw_output: str) -> bool:
+    """Return True if yt-dlp failed while reading/decrypting a browser's local cookies DB."""
+    low = (raw_output or "").lower()
+    return (
+        ("could not copy" in low and "cookie" in low)
+        or "failed to decrypt with dpapi" in low
+        or "app-bound" in low
+        or ("permissionerror" in low and "cookie" in low)
+        or "cookie database" in low
+        or ("could not find" in low and "cookies" in low)
+    )
+
+
 def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
     """Convert raw yt-dlp output into a clear Russian error message with actionable hints."""
     text = (raw_output or "").strip()
@@ -60,37 +73,38 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
         "could not copy" in low
         and "cookie" in low
         or "failed to decrypt with dpapi" in low
+        or "app-bound" in low
         or ("permissionerror" in low and "cookie" in low)
         or "cookie database" in low
     ):
         return (
-            "Не удалось прочитать cookies из браузера: пока Chrome или Edge открыт, "
-            "Windows блокирует файл cookies. Полностью закройте браузер и повторите попытку, "
-            "либо выберите Firefox в блоке «Дополнительно»."
+            "Не удалось прочитать cookies из браузера: пока Chrome/Edge открыт (или включено шифрование Chrome), "
+            "Windows блокирует файл cookies. Отключите cookies браузера, выберите «Файл cookies.txt» или Firefox "
+            "в «Настройках → Загрузчик»."
         )
 
     if "could not find" in low and "cookies" in low:
         return (
             "Не удалось найти профиль или cookies выбранного браузера. "
-            "Убедитесь, что браузер установлен и вы входили в нём на YouTube."
+            "Убедитесь, что браузер установлен, либо переключите cookies на «Не использовать» / «Файл cookies.txt»."
         )
 
     if "sign in to confirm you" in low or "confirm you're not a bot" in low or "not a bot" in low:
         return (
             "YouTube запросил проверку аккаунта (защита от ботов). "
-            "Откройте «Дополнительно» и выберите cookies из браузера (Chrome, Edge или Firefox)."
+            "Подключите cookies из Firefox или «Файл cookies.txt» в «Настройках → Загрузчик» (либо смените прокси)."
         )
 
     if "sign in to confirm your age" in low or "age-restricted" in low or "confirm your age" in low:
         return (
-            "У видео есть возрастное ограничение. Откройте «Дополнительно» "
-            "и выберите cookies из браузера, в котором выполнен вход в YouTube."
+            "У видео есть возрастное ограничение. Подключите cookies (Firefox или «Файл cookies.txt») "
+            "в «Настройках → Загрузчик»."
         )
 
     if "private video" in low:
         return (
             "Это видео с ограниченным доступом (приватное). "
-            "Если у вас есть доступ, выберите cookies из браузера в блоке «Дополнительно»."
+            "Если у вас есть доступ, подключите cookies (Firefox или «Файл cookies.txt») в «Настройках → Загрузчик»."
         )
 
     if "members-only" in low or "join this channel" in low:
@@ -116,7 +130,7 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
     ):
         return (
             "Не удалось подключиться через указанный прокси-сервер. "
-            "Проверьте адрес, порт и протокол (http:// или socks5://) в блоке «Дополнительно»."
+            "Проверьте адрес, порт и протокол (http:// или socks5://) в «Настройках → Загрузчик»."
         )
 
     if (
@@ -125,18 +139,18 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
         or "truncated id" in low
         or "incomplete youtube id" in low
     ):
-        return "Некорректная ссылка. Вставьте полную ссылку на видео YouTube (например, https://www.youtube.com/watch?v=...)."
+        return "Некорректная ссылка. Вставьте полную ссылку на видео или трек (например, https://www.youtube.com/watch?v=...)."
 
     if "requested format is not available" in low:
         return (
             "Выбранное качество недоступно для этого видео. "
-            "Попробуйте качество «Лучшее» или нажмите «Обновить yt-dlp» в блоке «Дополнительно»."
+            "Попробуйте качество «Лучшее» или нажмите «Обновить yt-dlp» в «Настройках → Загрузчик»."
         )
 
     if "http error 403" in low or "403: forbidden" in low:
         return (
-            "YouTube отклонил загрузку (ошибка 403). Попробуйте нажать «Обновить yt-dlp» "
-            "в блоке «Дополнительно» или включить cookies браузера."
+            "Сервис отклонил загрузку (ошибка 403). Попробуйте нажать «Обновить yt-dlp» "
+            "в «Настройках → Загрузчик» или подключить cookies."
         )
 
     if "http error 429" in low or "too many requests" in low:
@@ -170,8 +184,8 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
         or "eof occurred in violation of protocol" in low
     ):
         return (
-            "Не удалось подключиться к YouTube (таймаут или обрыв соединения). "
-            "Проверьте интернет или укажите прокси в блоке «Дополнительно»."
+            "Не удалось подключиться к сервису (таймаут или обрыв соединения). "
+            "Проверьте интернет или укажите прокси в «Настройках → Загрузчик»."
         )
 
     # Try to extract the last ERROR: line if present
@@ -182,8 +196,8 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
     ]
     if error_lines:
         return (
-            "Не удалось скачать видео. Попробуйте обновить yt-dlp или проверить настройки в "
-            "блоке «Дополнительно» (подробности в техническом логе)."
+            "Не удалось скачать медиа. Попробуйте обновить yt-dlp или проверить настройки в "
+            "«Настройках → Загрузчик» (подробности в техническом логе)."
         )
 
     return (
