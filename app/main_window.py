@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .color_picker import ColorPickedToast, MultiScreenColorPicker, format_color_formats
 from .config import (
     APP_NAME,
     APP_VERSION,
@@ -42,6 +43,7 @@ from .styles import (
     get_theme,
     make_divider,
 )
+from .tab_dev import DevPocketTab
 from .tab_mp3 import VideoToMp3Tab
 from .tab_overview import OverviewPage
 from .tab_screenshot import ScreenshotTab
@@ -102,6 +104,7 @@ PAGE_TITLES: dict[str, str] = {
     "yt": "Скачать с YouTube",
     "mp3": "Видео → MP3",
     "trim": "Нарезка аудио",
+    "dev": "Dev-карман",
     "settings": "Настройки",
 }
 
@@ -119,6 +122,9 @@ class MainWindow(QMainWindow):
         self._tray_hint_shown = False
         self._tray: Optional[QSystemTrayIcon] = None
         self._current_page: str = "overview"
+        self._active_color_picker: Optional[MultiScreenColorPicker] = None
+        self._active_color_toast: Optional[ColorPickedToast] = None
+        self._hid_window_for_picker = False
 
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setMinimumSize(880, 620)
@@ -138,6 +144,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab = YouTubeTab(self.settings, self)
         self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self)
         self.trim_tab = AudioTrimTab(self.settings, self.media_library, self)
+        self.dev_tab = DevPocketTab(self.settings, self)
         self.settings_page = SettingsPage(self.settings, self)
 
         self._pages: dict[str, QWidget] = {
@@ -146,6 +153,7 @@ class MainWindow(QMainWindow):
             "yt": self.youtube_tab,
             "mp3": self.mp3_tab,
             "trim": self.trim_tab,
+            "dev": self.dev_tab,
             "settings": self.settings_page,
         }
         self._nav_buttons: dict[str, QPushButton] = {}
@@ -155,6 +163,7 @@ class MainWindow(QMainWindow):
             "yt": " YouTube",
             "mp3": " Видео → MP3",
             "trim": " Нарезка аудио",
+            "dev": " Dev-карман",
             "settings": " Настройки",
         }
         self._nav_icons: dict[str, str] = {
@@ -163,6 +172,7 @@ class MainWindow(QMainWindow):
             "yt": "youtube",
             "mp3": "mp3",
             "trim": "trim",
+            "dev": "dev",
             "settings": "settings",
         }
 
@@ -229,7 +239,7 @@ class MainWindow(QMainWindow):
         grp.setObjectName("NavGroupLabel")
         sb.addWidget(grp)
 
-        for key in ("shots", "yt", "mp3", "trim"):
+        for key in ("shots", "yt", "mp3", "trim", "dev"):
             sb.addWidget(self._make_nav_button(key))
 
         sb.addStretch(1)
@@ -274,6 +284,15 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.page_title_lbl)
 
         hl.addStretch()
+
+        self.quick_picker_btn = QPushButton(" Пипетка")
+        self.quick_picker_btn.setObjectName("SmallButton")
+        self.quick_picker_btn.setIcon(get_icon("pipette", 18))
+        self.quick_picker_btn.setIconSize(QSize(18, 18))
+        self.quick_picker_btn.setToolTip("Взять цвет любого пикселя на экране (лупа 11×11)")
+        self.quick_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.quick_picker_btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
+        hl.addWidget(self.quick_picker_btn)
 
         self.quick_shot_btn = QPushButton(" Скриншот")
         self.quick_shot_btn.setObjectName("SoftSmallButton")
@@ -339,6 +358,11 @@ class MainWindow(QMainWindow):
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
         )
+        self.overview_page.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
+
+        # Dev pocket & color picker
+        self.dev_tab.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
+        self.dev_tab.open_settings_requested.connect(self._open_settings_section)
 
         # Cross-tool handoffs
         self.mp3_tab.send_to_trim_requested.connect(self._open_in_trimmer)
@@ -381,6 +405,9 @@ class MainWindow(QMainWindow):
     def _connect_tray_popover(self) -> None:
         self.tray_popover.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=False)
+        )
+        self.tray_popover.pick_color_requested.connect(
+            lambda: self.trigger_color_picker(from_ui=False)
         )
         self.tray_popover.open_main_requested.connect(self._restore_from_tray)
         self.tray_popover.open_settings_requested.connect(self._open_settings_from_tray)
@@ -442,6 +469,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab.sync_from_settings()
         self.mp3_tab.sync_from_settings()
         self.trim_tab.sync_from_settings()
+        self.dev_tab.sync_from_settings()
         self.overview_page.refresh_from_settings()
         self._refresh_tray_popover()
 
@@ -485,6 +513,12 @@ class MainWindow(QMainWindow):
         )
         menu.addAction(self._tray_full_action)
 
+        self._tray_picker_action = QAction(get_icon("pipette", 18), "Пипетка цвета", self)
+        self._tray_picker_action.triggered.connect(
+            lambda: self.trigger_color_picker(from_ui=False)
+        )
+        menu.addAction(self._tray_picker_action)
+
         menu.addSeparator()
 
         open_action = QAction(get_icon("brand", 18), f"Открыть {APP_NAME}", self)
@@ -510,11 +544,15 @@ class MainWindow(QMainWindow):
         if self._tray is not None:
             area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
             full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
+            pick_hk = get_hotkey_label(self.settings.picker_hotkey)
             self._tray_area_action.setText(
                 f"Скриншот области ({area_hk})" if area_hk else "Скриншот области"
             )
             self._tray_full_action.setText(
                 f"Скриншот всего экрана ({full_hk})" if full_hk else "Скриншот всего экрана"
+            )
+            self._tray_picker_action.setText(
+                f"Пипетка цвета ({pick_hk})" if pick_hk else "Пипетка цвета"
             )
         self._refresh_tray_popover()
 
@@ -561,12 +599,14 @@ class MainWindow(QMainWindow):
         self.navigate_to("yt")
         self.youtube_tab.paste_and_focus()
 
-    # ---------- Global Hotkeys ----------
+    # ---------- Global Hotkeys & Color Picker ----------
     def _sync_global_hotkeys(self) -> None:
         a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
         f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
-        self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt)
+        p_ok, p_txt = self.hotkeys.register_action("picker", self.settings.picker_hotkey)
+        self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt, p_ok, p_txt)
         self.screenshot_tab.sync_from_settings()
+        self.dev_tab.sync_from_settings()
         self.overview_page.refresh_from_settings()
         self._refresh_tray_labels()
 
@@ -574,6 +614,78 @@ class MainWindow(QMainWindow):
         if action in ("area", "full"):
             self.tray_popover.hide()
             self.screenshot_tab.trigger_capture(action, from_ui=False)
+        elif action == "picker":
+            self.tray_popover.hide()
+            self.trigger_color_picker(from_ui=False)
+
+    def trigger_color_picker(self, from_ui: bool = False) -> None:
+        if self._active_color_picker is not None:
+            return
+        if self._active_color_toast is not None:
+            try:
+                self._active_color_toast.close()
+            except Exception:
+                pass
+            self._active_color_toast = None
+
+        self._hid_window_for_picker = False
+        delay_ms = 20
+        if from_ui and self.settings.shot_hide_window:
+            self._hid_window_for_picker = True
+            self.hide()
+            delay_ms = 220
+
+        QTimer.singleShot(delay_ms, self._execute_color_picker)
+
+    def _execute_color_picker(self) -> None:
+        picker = MultiScreenColorPicker(
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+            parent=self,
+        )
+        picker.picked.connect(self._on_color_picked)
+        picker.cancelled.connect(self._on_color_pick_cancelled)
+        self._active_color_picker = picker
+        picker.start()
+
+    def _on_color_pick_cancelled(self) -> None:
+        self._active_color_picker = None
+        if self._hid_window_for_picker:
+            self._hid_window_for_picker = False
+            self._restore_from_tray()
+
+    def _on_color_picked(self, color, fmt: str, screen) -> None:
+        self._active_color_picker = None
+        fmts = format_color_formats(color)
+        copied_val = fmts.get(fmt, fmts["hex"])
+        QApplication.clipboard().setText(copied_val)
+        self.dev_tab.record_picked_color(color)
+
+        def _open_palette() -> None:
+            self._restore_from_tray()
+            self.navigate_to("dev")
+            self.dev_tab.open_subtool("colors")
+
+        self.overview_page.add_activity(
+            "pipette",
+            fmts["hex"].upper(),
+            "Пипетка",
+            fmts["rgb"],
+            _open_palette,
+        )
+
+        toast = ColorPickedToast(
+            color=color,
+            initial_format=fmt,
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+        )
+        toast.destroyed.connect(self._on_color_toast_destroyed)
+        self._active_color_toast = toast
+        toast.show_on_screen(screen)
+
+    def _on_color_toast_destroyed(self) -> None:
+        self._active_color_toast = None
 
     # ---------- Theme & Accent ----------
     def showEvent(self, event: QShowEvent) -> None:
@@ -630,6 +742,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab.apply_theme(tn, an)
         self.mp3_tab.apply_theme(tn, an)
         self.trim_tab.apply_theme(tn, an)
+        self.dev_tab.apply_theme(tn, an)
         self.tray_popover.apply_theme(tn, an)
         apply_windows_titlebar_theme(self, get_theme(tn, an)["is_dark"])
 
@@ -696,6 +809,12 @@ class MainWindow(QMainWindow):
         self.hotkeys.unregister_all()
         self.tray_popover.hide()
         self.tray_popover.close()
+        if self._active_color_toast is not None:
+            try:
+                self._active_color_toast.close()
+            except Exception:
+                pass
+            self._active_color_toast = None
         self.screenshot_tab.close_aux_windows()
         if self._tray is not None:
             self._tray.hide()

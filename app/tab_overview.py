@@ -169,8 +169,9 @@ class _ActivityRow(QFrame):
 class OverviewPage(QWidget):
     """Home hub with atmospheric SilkHeroBanner, 4 tool cards, and recent activity feed."""
 
-    navigate_requested = Signal(str)  # "shots" | "yt" | "mp3" | "trim" | "settings"
+    navigate_requested = Signal(str)  # "shots" | "yt" | "mp3" | "trim" | "dev" | "settings"
     capture_requested = Signal(str)  # "area" | "full"
+    pick_color_requested = Signal()
 
     def __init__(
         self,
@@ -262,11 +263,17 @@ class OverviewPage(QWidget):
         yt_quick.clicked.connect(lambda: self.navigate_requested.emit("yt"))
         cta_row.addWidget(yt_quick)
 
-        trim_quick = QPushButton("Нарезка аудио")
-        trim_quick.setObjectName("GhostButton")
-        trim_quick.setCursor(Qt.CursorShape.PointingHandCursor)
-        trim_quick.clicked.connect(lambda: self.navigate_requested.emit("trim"))
-        cta_row.addWidget(trim_quick)
+        pick_quick = QPushButton("Пипетка")
+        pick_quick.setObjectName("GhostButton")
+        pick_quick.setCursor(Qt.CursorShape.PointingHandCursor)
+        pick_quick.clicked.connect(self.pick_color_requested.emit)
+        cta_row.addWidget(pick_quick)
+
+        dev_quick = QPushButton("Dev-карман")
+        dev_quick.setObjectName("GhostButton")
+        dev_quick.setCursor(Qt.CursorShape.PointingHandCursor)
+        dev_quick.clicked.connect(lambda: self.navigate_requested.emit("dev"))
+        cta_row.addWidget(dev_quick)
 
         cta_row.addStretch()
         hl.addLayout(cta_row)
@@ -322,6 +329,14 @@ class OverviewPage(QWidget):
         self.card_trim.clicked.connect(lambda: self.navigate_requested.emit("trim"))
         grid.addWidget(self.card_trim, 1, 1)
 
+        self.card_dev = _ModuleQuickCard(
+            "dev",
+            "Dev-карман и Пипетка цвета",
+            "100% локально: сравнение Diff, JSON-форматтер, декодер Base64/JWT, пароли/хеши, Timestamp и пипетка 11×11.",
+        )
+        self.card_dev.clicked.connect(lambda: self.navigate_requested.emit("dev"))
+        grid.addWidget(self.card_dev, 2, 0, 1, 2)
+
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         root.addLayout(grid)
@@ -359,7 +374,7 @@ class OverviewPage(QWidget):
         self.hero.set_theme(theme_name, accent_name)
         self.hero_area_btn.setIcon(get_icon("area", 18, theme_name, accent_name))
         self.hero_full_btn.setIcon(get_icon("screen", 18, theme_name, accent_name))
-        for card in (self.card_shots, self.card_yt, self.card_mp3, self.card_trim):
+        for card in (self.card_shots, self.card_yt, self.card_mp3, self.card_trim, self.card_dev):
             card.set_icon_theme(theme_name, accent_name)
 
     def set_shots_count(self, count: int) -> None:
@@ -434,6 +449,17 @@ class OverviewPage(QWidget):
             "Волна + плеер",
             f"Нарезок: {trim_n} · {trim_rule}" if trim_n else trim_rule,
             ok_style=bool(trim_n),
+        )
+
+        pick_hk = get_hotkey_label(self.settings.picker_hotkey)
+        colors_n = len(self.settings.recent_colors)
+        dev_meta = f"Пипетка: {pick_hk}" if pick_hk else "Офлайн-утилиты"
+        if colors_n:
+            dev_meta += f" · Цветов: {colors_n}"
+        self.card_dev.set_badges(
+            "Diff · JSON · JWT · Хеши · Цвета",
+            dev_meta,
+            ok_style=True,
         )
 
     def add_activity(

@@ -88,6 +88,7 @@ class TrayPopoverWidget(QWidget):
     """Floating mini-tray popover card (ShiftApp vibe) without CPU/RAM telemetry."""
 
     capture_requested = Signal(str)  # "area" | "full"
+    pick_color_requested = Signal()
     open_main_requested = Signal()
     open_settings_requested = Signal()
     edit_last_requested = Signal()
@@ -232,6 +233,17 @@ class TrayPopoverWidget(QWidget):
         r2.addWidget(self.full_hk_pill)
         hk_v.addLayout(r2)
 
+        r3 = QHBoxLayout()
+        r3.setSpacing(8)
+        l3 = QLabel("Пипетка цвета")
+        l3.setObjectName("TrayHkLabel")
+        r3.addWidget(l3)
+        r3.addStretch()
+        self.pick_hk_pill = QLabel("Alt + Shift + C")
+        self.pick_hk_pill.setObjectName("TrayKbd")
+        r3.addWidget(self.pick_hk_pill)
+        hk_v.addLayout(r3)
+
         lay.addWidget(hk_box)
 
         # 5. Divider + quick links
@@ -246,6 +258,10 @@ class TrayPopoverWidget(QWidget):
         self.open_row = _PopoverActionRow("open_app", f"Открыть {APP_NAME}", trailing="↗")
         self.open_row.clicked.connect(self._on_open_main)
         links_v.addWidget(self.open_row)
+
+        self.picker_row = _PopoverActionRow("pipette", "Пипетка цвета (лупа)", trailing="›")
+        self.picker_row.clicked.connect(self._on_pick_color)
+        links_v.addWidget(self.picker_row)
 
         self.edit_last_row = _PopoverActionRow("edit", "Редактировать последний скрин", trailing="›")
         self.edit_last_row.clicked.connect(self._on_edit_last)
@@ -272,7 +288,7 @@ class TrayPopoverWidget(QWidget):
         lay.addWidget(self.quit_row)
 
         outer.addWidget(self.card)
-        self.setFixedWidth(346)
+        self.setFixedWidth(362)
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self._theme_name = theme_name
@@ -448,8 +464,10 @@ class TrayPopoverWidget(QWidget):
 
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area) or "Откл."
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full) or "Откл."
+        pick_hk = get_hotkey_label(self.settings.picker_hotkey) or "Откл."
         self.area_hk_pill.setText(area_hk)
         self.full_hk_pill.setText(full_hk)
+        self.pick_hk_pill.setText(pick_hk)
 
         self.edit_last_row.setEnabled(has_last_shot)
         self.edit_last_row.set_meta("" if has_last_shot else "Нет")
@@ -494,6 +512,10 @@ class TrayPopoverWidget(QWidget):
     def _emit_capture(self, mode: str) -> None:
         self.hide()
         self.capture_requested.emit(mode)
+
+    def _on_pick_color(self) -> None:
+        self.hide()
+        self.pick_color_requested.emit()
 
     def _on_open_main(self) -> None:
         self.hide()

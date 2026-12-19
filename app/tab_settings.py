@@ -32,7 +32,7 @@ from .config import (
     safe_is_dir,
     save_settings,
 )
-from .hotkeys import AREA_HOTKEY_PRESETS, FULL_HOTKEY_PRESETS
+from .hotkeys import AREA_HOTKEY_PRESETS, FULL_HOTKEY_PRESETS, PICKER_HOTKEY_PRESETS
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
@@ -468,6 +468,28 @@ class SettingsPage(QWidget):
             )
         )
 
+        pick_wrap = QWidget()
+        pick_wrap.setStyleSheet("background: transparent;")
+        pw_l = QHBoxLayout(pick_wrap)
+        pw_l.setContentsMargins(0, 0, 0, 0)
+        pw_l.setSpacing(8)
+        self.pick_hk_status = QLabel("")
+        self.pick_hk_status.setObjectName("MutedLabel")
+        pw_l.addWidget(self.pick_hk_status)
+        self.pick_hk_combo = QComboBox()
+        self.pick_hk_combo.setMinimumWidth(185)
+        for key, label, _m, _v in PICKER_HOTKEY_PRESETS:
+            self.pick_hk_combo.addItem(label, key)
+        self.pick_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
+        pw_l.addWidget(self.pick_hk_combo)
+        sc.addWidget(
+            _make_setting_row(
+                "Пипетка цвета с лупой",
+                "Запускает пиксельную лупу 11×11 для копирования HEX/RGB.",
+                pick_wrap,
+            )
+        )
+
         root.addWidget(shots_card)
         self._section_cards["shots"] = shots_card
 
@@ -719,6 +741,9 @@ class SettingsPage(QWidget):
             fl_idx = self.full_hk_combo.findData(self.settings.shot_hotkey_full)
             if fl_idx >= 0:
                 self.full_hk_combo.setCurrentIndex(fl_idx)
+            pk_idx = self.pick_hk_combo.findData(self.settings.picker_hotkey)
+            if pk_idx >= 0:
+                self.pick_hk_combo.setCurrentIndex(pk_idx)
 
             # YouTube
             self.yt_storage_mode.set_value(
@@ -829,6 +854,7 @@ class SettingsPage(QWidget):
             return
         self.settings.shot_hotkey_area = str(self.area_hk_combo.currentData())
         self.settings.shot_hotkey_full = str(self.full_hk_combo.currentData())
+        self.settings.picker_hotkey = str(self.pick_hk_combo.currentData())
         save_settings(self.settings)
         self.hotkeys_changed.emit()
         self.settings_updated.emit()
@@ -991,16 +1017,24 @@ class SettingsPage(QWidget):
             open_in_explorer(folder)
 
     # ---------- Hotkeys Status ----------
-    def set_hotkey_status(self, area_ok: bool, area_text: str, full_ok: bool, full_text: str) -> None:
-        self.area_hk_status.setText(f"✓ {area_text}" if area_ok else f"⚠ {area_text}")
-        self.area_hk_status.setObjectName("TagOk" if area_ok else "MutedLabel")
-        self.area_hk_status.style().unpolish(self.area_hk_status)
-        self.area_hk_status.style().polish(self.area_hk_status)
-
-        self.full_hk_status.setText(f"✓ {full_text}" if full_ok else f"⚠ {full_text}")
-        self.full_hk_status.setObjectName("TagOk" if full_ok else "MutedLabel")
-        self.full_hk_status.style().unpolish(self.full_hk_status)
-        self.full_hk_status.style().polish(self.full_hk_status)
+    def set_hotkey_status(
+        self,
+        area_ok: bool,
+        area_text: str,
+        full_ok: bool,
+        full_text: str,
+        pick_ok: bool = True,
+        pick_text: str = "",
+    ) -> None:
+        for lbl, ok, txt in (
+            (self.area_hk_status, area_ok, area_text),
+            (self.full_hk_status, full_ok, full_text),
+            (self.pick_hk_status, pick_ok, pick_text),
+        ):
+            lbl.setText(f"✓ {txt}" if ok else f"⚠ {txt}")
+            lbl.setObjectName("TagOk" if ok else "MutedLabel")
+            lbl.style().unpolish(lbl)
+            lbl.style().polish(lbl)
 
     # ---------- yt-dlp Version & Updater ----------
     def yt_dlp_version(self) -> str:

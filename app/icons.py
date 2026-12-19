@@ -32,6 +32,8 @@ ASSET_ICONS = {
     "youtube",
     "mp3",
     "trim",
+    "dev",
+    "pipette",
     "settings",
     "folder",
     "tray",

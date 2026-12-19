@@ -7,12 +7,12 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
 
 APP_NAME = "WhiteKit"
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.7.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -292,6 +292,8 @@ class AppSettings:
     shot_delay_sec: int = 0
     shot_hotkey_area: str = "alt+shift+s"
     shot_hotkey_full: str = "alt+shift+f"
+    picker_hotkey: str = "alt+shift+c"
+    recent_colors: list[str] = field(default_factory=list)
     shot_tray_on_close: bool = True
 
     # ---------- Resolved Effective Tool Directories ----------
@@ -404,6 +406,9 @@ class AppSettings:
         if self.shot_delay_sec not in (0, 3, 5):
             self.shot_delay_sec = 0
         self.trim_volume = max(0, min(100, int(self.trim_volume)))
+        if not isinstance(self.recent_colors, list):
+            self.recent_colors = []
+        self.recent_colors = [str(c).lower() for c in self.recent_colors if isinstance(c, str) and c.startswith("#")][:12]
         return self
 
 

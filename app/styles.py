@@ -1036,7 +1036,7 @@ QTableCornerButton::section {{
     border: none;
 }}
 
-/* ---------- Tech Log ---------- */
+/* ---------- Tech Log & Dev Code Editors ---------- */
 QPlainTextEdit#TechLog {{
     background-color: {t["log_bg"]};
     color: {t["log_text"]};
@@ -1045,6 +1045,22 @@ QPlainTextEdit#TechLog {{
     font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 12px;
     padding: 8px;
+}}
+
+QPlainTextEdit#CodeEdit, QTextEdit#DiffView {{
+    background-color: {t["input_bg"]};
+    color: {t["text"]};
+    border: 1px solid {t["border"]};
+    border-radius: 9px;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 12.5px;
+    padding: 8px;
+    selection-background-color: {t["accent_soft"]};
+    selection-color: {t["accent"]};
+}}
+
+QPlainTextEdit#CodeEdit:focus, QTextEdit#DiffView:focus {{
+    border: 1.5px solid {t["accent"]};
 }}
 
 /* ---------- Scrollbars ---------- */
