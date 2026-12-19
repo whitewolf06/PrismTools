@@ -36,7 +36,7 @@ from .config import (
     save_settings,
 )
 from .icons import SkeuoIconLabel, bind_icon, get_icon
-from .styles import SegmentedControl, TechnicalLogSection, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card, make_divider
 from .workers import (
     MediaPreviewWorker,
     YouTubeDownloadWorker,
@@ -103,14 +103,12 @@ class YouTubeTab(QWidget):
         uc_layout.setContentsMargins(16, 14, 16, 14)
         uc_layout.setSpacing(9)
 
-        url_head = QHBoxLayout()
-        url_head.setSpacing(8)
+        url_head = FlowLayout(h_spacing=8, v_spacing=6)
         url_label = QLabel("Ссылка на видео, трек или плейлист")
         url_label.setObjectName("SectionTitle")
         url_head.addWidget(url_label)
-        url_head.addStretch()
 
-        self.service_pill = QLabel("YouTube · VK · Rutube · SoundCloud · Twitch · Bandcamp · TikTok")
+        self.service_pill = QLabel("YouTube · VK · Rutube · SoundCloud · Twitch · TikTok")
         self.service_pill.setObjectName("TagNeutral")
         url_head.addWidget(self.service_pill)
         uc_layout.addLayout(url_head)
@@ -177,60 +175,74 @@ class YouTubeTab(QWidget):
         oc_layout.setContentsMargins(16, 14, 16, 14)
         oc_layout.setSpacing(11)
 
-        mode_row = QHBoxLayout()
-        mode_row.setSpacing(10)
+        mode_row = FlowLayout(h_spacing=10, v_spacing=8)
+
+        fmt_grp = QWidget()
+        fg = QHBoxLayout(fmt_grp)
+        fg.setContentsMargins(0, 0, 0, 0)
+        fg.setSpacing(8)
         mode_label = QLabel("Формат:")
         mode_label.setObjectName("SectionTitle")
-        mode_row.addWidget(mode_label)
-
+        fg.addWidget(mode_label)
         self.mode_segmented = SegmentedControl(
             [("video", "Видео (MP4)"), ("audio", "Аудио (MP3)")]
         )
         self.mode_segmented.changed.connect(self._on_mode_changed)
-        mode_row.addWidget(self.mode_segmented)
+        fg.addWidget(self.mode_segmented)
+        mode_row.addWidget(fmt_grp)
 
+        self.quality_grp = QWidget()
+        qg = QHBoxLayout(self.quality_grp)
+        qg.setContentsMargins(0, 0, 0, 0)
+        qg.setSpacing(8)
         self.quality_label = QLabel("Качество:")
         self.quality_label.setObjectName("SectionTitle")
-        mode_row.addWidget(self.quality_label)
-
+        qg.addWidget(self.quality_label)
         self.quality_combo = QComboBox()
-        self.quality_combo.setMinimumWidth(132)
+        self.quality_combo.setMinimumWidth(124)
         for q in QUALITY_OPTIONS:
             self.quality_combo.addItem(q, q)
         self.quality_combo.currentIndexChanged.connect(self._save_current_settings)
-        mode_row.addWidget(self.quality_combo)
+        qg.addWidget(self.quality_combo)
+        mode_row.addWidget(self.quality_grp)
 
+        self.bitrate_grp = QWidget()
+        bg = QHBoxLayout(self.bitrate_grp)
+        bg.setContentsMargins(0, 0, 0, 0)
+        bg.setSpacing(8)
         self.bitrate_label = QLabel("Битрейт:")
         self.bitrate_label.setObjectName("SectionTitle")
-        mode_row.addWidget(self.bitrate_label)
-
+        bg.addWidget(self.bitrate_label)
         self.bitrate_combo = QComboBox()
-        self.bitrate_combo.setMinimumWidth(155)
+        self.bitrate_combo.setMinimumWidth(148)
         for br in BITRATE_OPTIONS:
             suffix = " (по умолч.)" if br == 192 else ""
             self.bitrate_combo.addItem(f"{br} кбит/с{suffix}", br)
         self.bitrate_combo.currentIndexChanged.connect(self._save_current_settings)
-        mode_row.addWidget(self.bitrate_combo)
+        bg.addWidget(self.bitrate_combo)
+        mode_row.addWidget(self.bitrate_grp)
 
         self.playlist_cb = QCheckBox("Весь плейлист")
         self.playlist_cb.setToolTip(
             "Если ссылка ведёт на плейлист/альбом — скачать все элементы в отдельную подпапку"
         )
         mode_row.addWidget(self.playlist_cb)
-
-        mode_row.addStretch()
         oc_layout.addLayout(mode_row)
 
         oc_layout.addWidget(make_divider())
 
-        # Compact Settings summary bar (Folder / Proxy / Cookies / Gear link)
-        chips_row = QHBoxLayout()
-        chips_row.setSpacing(8)
+        # Compact Settings summary bar (Folder / Proxy / Cookies / Gear link, wraps cleanly)
+        chips_row = FlowLayout(h_spacing=8, v_spacing=6)
 
-        chips_row.addWidget(SkeuoIconLabel("folder", 24))
+        dir_grp = QWidget()
+        dg = QHBoxLayout(dir_grp)
+        dg.setContentsMargins(0, 0, 0, 0)
+        dg.setSpacing(6)
+        dg.addWidget(SkeuoIconLabel("folder", 24))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
-        chips_row.addWidget(self.folder_pill)
+        dg.addWidget(self.folder_pill)
+        chips_row.addWidget(dir_grp)
 
         self.proxy_pill = QLabel("")
         self.proxy_pill.setObjectName("TagNeutral")
@@ -242,8 +254,6 @@ class YouTubeTab(QWidget):
         self.cookies_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cookies_btn.clicked.connect(self._open_cookies_menu)
         chips_row.addWidget(self.cookies_btn)
-
-        chips_row.addStretch()
 
         self.settings_btn = QPushButton(" Папка, прокси, cookies, yt-dlp")
         self.settings_btn.setObjectName("GhostButton")
@@ -306,9 +316,8 @@ class YouTubeTab(QWidget):
 
         root.addWidget(status_card)
 
-        # 4. Action buttons
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
+        # 4. Action buttons (wraps cleanly on narrow windows)
+        actions = FlowLayout(h_spacing=8, v_spacing=8)
 
         self.download_btn = QPushButton(" Скачать")
         self.download_btn.setObjectName("PrimaryButton")
@@ -322,8 +331,6 @@ class YouTubeTab(QWidget):
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.clicked.connect(self.cancel_work)
         actions.addWidget(self.cancel_btn)
-
-        actions.addStretch()
 
         self.compress_result_btn = QPushButton("Сжать видео…")
         self.compress_result_btn.setObjectName("SoftButton")
@@ -559,10 +566,8 @@ class YouTubeTab(QWidget):
 
     def _sync_mode_visibility(self) -> None:
         is_video = self.mode_segmented.value() == "video"
-        self.quality_label.setVisible(is_video)
-        self.quality_combo.setVisible(is_video)
-        self.bitrate_label.setVisible(not is_video)
-        self.bitrate_combo.setVisible(not is_video)
+        self.quality_grp.setVisible(is_video)
+        self.bitrate_grp.setVisible(not is_video)
 
     def apply_theme(self, _theme_name: str, _accent_name: Optional[str] = None) -> None:
         pass

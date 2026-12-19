@@ -58,12 +58,11 @@ def _make_setting_row(
     subtitle: str,
     control: QWidget,
 ) -> QWidget:
-    """Clean horizontal setting row: title + muted subtitle on the left, control on the right."""
+    """Clean horizontal setting row: wrapping title + subtitle on the left, control on the right."""
     row = QWidget()
-    row.setStyleSheet("background: transparent;")
     lay = QHBoxLayout(row)
     lay.setContentsMargins(0, 2, 0, 2)
-    lay.setSpacing(14)
+    lay.setSpacing(12)
 
     text_v = QVBoxLayout()
     text_v.setContentsMargins(0, 0, 0, 0)
@@ -71,12 +70,15 @@ def _make_setting_row(
 
     lbl = QLabel(title)
     lbl.setObjectName("SectionTitle")
+    lbl.setWordWrap(True)
+    lbl.setMinimumWidth(0)
     text_v.addWidget(lbl)
 
     if subtitle:
         sub = QLabel(subtitle)
         sub.setObjectName("MutedLabel")
         sub.setWordWrap(True)
+        sub.setMinimumWidth(0)
         text_v.addWidget(sub)
 
     lay.addLayout(text_v, stretch=1)
@@ -125,7 +127,7 @@ class SettingsPage(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
 
-        # Top category filter bar + Version badge
+        # Top category filter bar + Version badge (wraps cleanly on narrow windows)
         filter_row = QHBoxLayout()
         filter_row.setSpacing(10)
         self.category_filter = SegmentedControl(
@@ -137,15 +139,15 @@ class SettingsPage(QWidget):
                 ("video", "Видео и фото"),
                 ("yt", "Загрузчик"),
                 ("audio", "Аудио и MP3"),
-            ]
+            ],
+            wrap=True,
         )
         self.category_filter.changed.connect(self._on_category_changed)
-        filter_row.addWidget(self.category_filter)
-        filter_row.addStretch()
+        filter_row.addWidget(self.category_filter, stretch=1)
 
         ver_badge = QLabel(f"{APP_NAME} v{APP_VERSION}")
         ver_badge.setObjectName("ThemeBadge")
-        filter_row.addWidget(ver_badge)
+        filter_row.addWidget(ver_badge, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
         root.addLayout(filter_row)
 
         # ------------------------------------------------------------------
@@ -438,19 +440,18 @@ class SettingsPage(QWidget):
         sc.addLayout(hk_head_row)
 
         area_wrap = QWidget()
-        area_wrap.setStyleSheet("background: transparent;")
-        aw_l = QHBoxLayout(area_wrap)
+        aw_l = QVBoxLayout(area_wrap)
         aw_l.setContentsMargins(0, 0, 0, 0)
-        aw_l.setSpacing(8)
-        self.area_hk_status = QLabel("")
-        self.area_hk_status.setObjectName("MutedLabel")
-        aw_l.addWidget(self.area_hk_status)
+        aw_l.setSpacing(4)
         self.area_hk_combo = QComboBox()
-        self.area_hk_combo.setMinimumWidth(185)
+        self.area_hk_combo.setMinimumWidth(165)
         for key, label, _m, _v in AREA_HOTKEY_PRESETS:
             self.area_hk_combo.addItem(label, key)
         self.area_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
-        aw_l.addWidget(self.area_hk_combo)
+        aw_l.addWidget(self.area_hk_combo, alignment=Qt.AlignmentFlag.AlignRight)
+        self.area_hk_status = QLabel("")
+        self.area_hk_status.setObjectName("MutedLabel")
+        aw_l.addWidget(self.area_hk_status, alignment=Qt.AlignmentFlag.AlignRight)
         sc.addWidget(
             _make_setting_row(
                 "Скриншот выделенной области",
@@ -460,19 +461,18 @@ class SettingsPage(QWidget):
         )
 
         full_wrap = QWidget()
-        full_wrap.setStyleSheet("background: transparent;")
-        fw_l = QHBoxLayout(full_wrap)
+        fw_l = QVBoxLayout(full_wrap)
         fw_l.setContentsMargins(0, 0, 0, 0)
-        fw_l.setSpacing(8)
-        self.full_hk_status = QLabel("")
-        self.full_hk_status.setObjectName("MutedLabel")
-        fw_l.addWidget(self.full_hk_status)
+        fw_l.setSpacing(4)
         self.full_hk_combo = QComboBox()
-        self.full_hk_combo.setMinimumWidth(185)
+        self.full_hk_combo.setMinimumWidth(165)
         for key, label, _m, _v in FULL_HOTKEY_PRESETS:
             self.full_hk_combo.addItem(label, key)
         self.full_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
-        fw_l.addWidget(self.full_hk_combo)
+        fw_l.addWidget(self.full_hk_combo, alignment=Qt.AlignmentFlag.AlignRight)
+        self.full_hk_status = QLabel("")
+        self.full_hk_status.setObjectName("MutedLabel")
+        fw_l.addWidget(self.full_hk_status, alignment=Qt.AlignmentFlag.AlignRight)
         sc.addWidget(
             _make_setting_row(
                 "Скриншот всего экрана",
@@ -482,19 +482,18 @@ class SettingsPage(QWidget):
         )
 
         pick_wrap = QWidget()
-        pick_wrap.setStyleSheet("background: transparent;")
-        pw_l = QHBoxLayout(pick_wrap)
+        pw_l = QVBoxLayout(pick_wrap)
         pw_l.setContentsMargins(0, 0, 0, 0)
-        pw_l.setSpacing(8)
-        self.pick_hk_status = QLabel("")
-        self.pick_hk_status.setObjectName("MutedLabel")
-        pw_l.addWidget(self.pick_hk_status)
+        pw_l.setSpacing(4)
         self.pick_hk_combo = QComboBox()
-        self.pick_hk_combo.setMinimumWidth(185)
+        self.pick_hk_combo.setMinimumWidth(165)
         for key, label, _m, _v in PICKER_HOTKEY_PRESETS:
             self.pick_hk_combo.addItem(label, key)
         self.pick_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
-        pw_l.addWidget(self.pick_hk_combo)
+        pw_l.addWidget(self.pick_hk_combo, alignment=Qt.AlignmentFlag.AlignRight)
+        self.pick_hk_status = QLabel("")
+        self.pick_hk_status.setObjectName("MutedLabel")
+        pw_l.addWidget(self.pick_hk_status, alignment=Qt.AlignmentFlag.AlignRight)
         sc.addWidget(
             _make_setting_row(
                 "Пипетка цвета с лупой",
@@ -504,19 +503,18 @@ class SettingsPage(QWidget):
         )
 
         rec_hk_wrap = QWidget()
-        rec_hk_wrap.setStyleSheet("background: transparent;")
-        rw_l = QHBoxLayout(rec_hk_wrap)
+        rw_l = QVBoxLayout(rec_hk_wrap)
         rw_l.setContentsMargins(0, 0, 0, 0)
-        rw_l.setSpacing(8)
-        self.rec_hk_status = QLabel("")
-        self.rec_hk_status.setObjectName("MutedLabel")
-        rw_l.addWidget(self.rec_hk_status)
+        rw_l.setSpacing(4)
         self.rec_hk_combo = QComboBox()
-        self.rec_hk_combo.setMinimumWidth(185)
+        self.rec_hk_combo.setMinimumWidth(165)
         for key, label, _m, _v in REC_HOTKEY_PRESETS:
             self.rec_hk_combo.addItem(label, key)
         self.rec_hk_combo.currentIndexChanged.connect(self._on_hotkey_changed)
-        rw_l.addWidget(self.rec_hk_combo)
+        rw_l.addWidget(self.rec_hk_combo, alignment=Qt.AlignmentFlag.AlignRight)
+        self.rec_hk_status = QLabel("")
+        self.rec_hk_status.setObjectName("MutedLabel")
+        rw_l.addWidget(self.rec_hk_status, alignment=Qt.AlignmentFlag.AlignRight)
         sc.addWidget(
             _make_setting_row(
                 "Запись области экрана (старт / стоп)",
@@ -601,13 +599,12 @@ class SettingsPage(QWidget):
         )
 
         mic_wrap = QWidget()
-        mic_wrap.setStyleSheet("background: transparent;")
         mw_l = QHBoxLayout(mic_wrap)
         mw_l.setContentsMargins(0, 0, 0, 0)
         mw_l.setSpacing(6)
         self.rec_mic_combo = QComboBox()
-        self.rec_mic_combo.setMinimumWidth(260)
-        self.rec_mic_combo.setMaximumWidth(340)
+        self.rec_mic_combo.setMinimumWidth(185)
+        self.rec_mic_combo.setMaximumWidth(280)
         self.rec_mic_combo.currentIndexChanged.connect(self._save_general_settings)
         mw_l.addWidget(self.rec_mic_combo)
 
@@ -714,10 +711,10 @@ class SettingsPage(QWidget):
         yc_head = QHBoxLayout()
         yc_head.setSpacing(10)
         yc_head.addWidget(SkeuoIconLabel("youtube", 36))
-        yc_title = QLabel("Загрузчик (YouTube / VK / Rutube / SoundCloud): папка, прокси, cookies и yt-dlp")
+        yc_title = QLabel("Загрузчик: папка, прокси, cookies и yt-dlp")
         yc_title.setObjectName("DropTitle")
-        yc_head.addWidget(yc_title)
-        yc_head.addStretch()
+        yc_title.setWordWrap(True)
+        yc_head.addWidget(yc_title, stretch=1)
         yc.addLayout(yc_head)
 
         self.yt_storage_mode = SegmentedControl(

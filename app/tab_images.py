@@ -40,7 +40,7 @@ from .config import (
 )
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
-from .styles import CollapsibleSection, SegmentedControl, make_card, make_divider
+from .styles import CollapsibleSection, FlowLayout, SegmentedControl, make_card, make_divider
 
 RESIZE_OPTIONS: list[tuple[int, str]] = [
     (0, "Без изменения"),
@@ -438,12 +438,15 @@ class ImageConverterTab(QWidget):
         oc.setContentsMargins(16, 14, 16, 14)
         oc.setSpacing(11)
 
-        r1 = QHBoxLayout()
-        r1.setSpacing(10)
+        r1 = FlowLayout(h_spacing=10, v_spacing=8)
+
+        fmt_grp = QWidget()
+        fg = QHBoxLayout(fmt_grp)
+        fg.setContentsMargins(0, 0, 0, 0)
+        fg.setSpacing(8)
         fl = QLabel("Формат:")
         fl.setObjectName("SectionTitle")
-        r1.addWidget(fl)
-
+        fg.addWidget(fl)
         self.fmt_seg = SegmentedControl(
             [
                 ("webp", "WebP"),
@@ -453,41 +456,45 @@ class ImageConverterTab(QWidget):
             ]
         )
         self.fmt_seg.changed.connect(self._on_options_changed)
-        r1.addWidget(self.fmt_seg)
+        fg.addWidget(self.fmt_seg)
+        r1.addWidget(fmt_grp)
 
-        r1.addSpacing(8)
+        qual_grp = QWidget()
+        qg = QHBoxLayout(qual_grp)
+        qg.setContentsMargins(0, 0, 0, 0)
+        qg.setSpacing(8)
         self.qual_lbl = QLabel("Качество: 85%")
         self.qual_lbl.setObjectName("SectionTitle")
         self.qual_lbl.setMinimumWidth(104)
-        r1.addWidget(self.qual_lbl)
-
+        qg.addWidget(self.qual_lbl)
         self.qual_slider = QSlider(Qt.Orientation.Horizontal)
         self.qual_slider.setRange(40, 100)
         self.qual_slider.setValue(85)
         self.qual_slider.setFixedWidth(135)
         self.qual_slider.valueChanged.connect(self._on_quality_changed)
-        r1.addWidget(self.qual_slider)
-        r1.addStretch()
+        qg.addWidget(self.qual_slider)
+        r1.addWidget(qual_grp)
         oc.addLayout(r1)
 
-        r2 = QHBoxLayout()
-        r2.setSpacing(10)
+        r2 = FlowLayout(h_spacing=10, v_spacing=8)
+        sz_grp = QWidget()
+        sg = QHBoxLayout(sz_grp)
+        sg.setContentsMargins(0, 0, 0, 0)
+        sg.setSpacing(8)
         rl = QLabel("Размер:")
         rl.setObjectName("SectionTitle")
-        r2.addWidget(rl)
-
+        sg.addWidget(rl)
         self.resize_combo = QComboBox()
-        self.resize_combo.setMinimumWidth(205)
+        self.resize_combo.setMinimumWidth(195)
         for px, title in RESIZE_OPTIONS:
             self.resize_combo.addItem(title, px)
-        r2.addWidget(self.resize_combo)
+        sg.addWidget(self.resize_combo)
+        r2.addWidget(sz_grp)
 
         self.exif_cb = QCheckBox("Очистить EXIF-метаданные (камера, GPS)")
         self.exif_cb.setChecked(True)
         self.exif_cb.toggled.connect(self._on_options_changed)
         r2.addWidget(self.exif_cb)
-
-        r2.addStretch()
         oc.addLayout(r2)
 
         oc.addWidget(make_divider())

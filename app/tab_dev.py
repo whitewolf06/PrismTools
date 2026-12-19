@@ -41,7 +41,7 @@ from .color_picker import format_color_formats
 from .config import AppSettings, save_settings
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, bind_icon, get_icon
-from .styles import SegmentedControl, get_theme, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, get_theme, make_card, make_divider
 
 
 def _decode_jwt_part(part: str) -> dict:
@@ -109,7 +109,7 @@ class DevPocketTab(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
-        # Top sub-tool switcher bar
+        # Top sub-tool switcher bar (wraps smoothly on narrow windows)
         bar = QHBoxLayout()
         bar.setSpacing(8)
         self.sub_nav = SegmentedControl(
@@ -120,16 +120,16 @@ class DevPocketTab(QWidget):
                 ("gen", "Пароли и Хеши"),
                 ("time", "Время"),
                 ("colors", "Пипетка"),
-            ]
+            ],
+            wrap=True,
         )
         self.sub_nav.changed.connect(self._on_sub_changed)
-        bar.addWidget(self.sub_nav)
-        bar.addStretch()
+        bar.addWidget(self.sub_nav, stretch=1)
 
         offline_badge = QLabel("100% локально")
         offline_badge.setObjectName("TagOk")
         offline_badge.setToolTip("Все данные обрабатываются только на вашем ПК, ничего не отправляется в интернет")
-        bar.addWidget(offline_badge)
+        bar.addWidget(offline_badge, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
         root.addLayout(bar)
 
         # Stacked sub-tools
@@ -231,9 +231,8 @@ class DevPocketTab(QWidget):
 
         lay.addLayout(editors_row)
 
-        # Controls bar
-        ctrl = QHBoxLayout()
-        ctrl.setSpacing(8)
+        # Controls bar (wraps smoothly on narrow windows)
+        ctrl = FlowLayout(h_spacing=8, v_spacing=8)
         cmp_btn = QPushButton("Сравнить")
         cmp_btn.setObjectName("PrimaryButton")
         cmp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -255,8 +254,6 @@ class DevPocketTab(QWidget):
         self.diff_ignore_ws = QCheckBox("Игнорировать пробелы")
         self.diff_ignore_ws.stateChanged.connect(self._run_diff)
         ctrl.addWidget(self.diff_ignore_ws)
-
-        ctrl.addStretch()
 
         self.diff_stats_lbl = QLabel("Ожидание текста")
         self.diff_stats_lbl.setObjectName("TagNeutral")
@@ -404,8 +401,7 @@ class DevPocketTab(QWidget):
         cl.setContentsMargins(14, 12, 14, 12)
         cl.setSpacing(10)
 
-        top = QHBoxLayout()
-        top.setSpacing(6)
+        top = FlowLayout(h_spacing=6, v_spacing=6)
         fmt_btn = QPushButton("Форматировать")
         fmt_btn.setObjectName("PrimaryButton")
         fmt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -427,8 +423,6 @@ class DevPocketTab(QWidget):
 
         self.json_sort_chk = QCheckBox("Сорт. ключи")
         top.addWidget(self.json_sort_chk)
-
-        top.addStretch()
 
         paste_btn = QPushButton("Вставить")
         paste_btn.setObjectName("SmallButton")
@@ -778,8 +772,7 @@ class DevPocketTab(QWidget):
         pw_row.addWidget(pw_copy)
         l1.addLayout(pw_row)
 
-        opts = QHBoxLayout()
-        opts.setSpacing(12)
+        opts = FlowLayout(h_spacing=10, v_spacing=6)
         self.pw_len_lbl = QLabel("Длина: 20")
         self.pw_len_lbl.setObjectName("SectionTitle")
         self.pw_len_lbl.setFixedWidth(78)
@@ -811,7 +804,6 @@ class DevPocketTab(QWidget):
         self.pw_symbols.setChecked(True)
         self.pw_symbols.stateChanged.connect(self._generate_password)
         opts.addWidget(self.pw_symbols)
-        opts.addStretch()
         l1.addLayout(opts)
 
         l1.addWidget(make_divider())
@@ -858,8 +850,8 @@ class DevPocketTab(QWidget):
         h2 = QHBoxLayout()
         t2 = QLabel("Хеш-суммы текста и файлов (MD5 / SHA-1 / SHA-256 / SHA-512)")
         t2.setObjectName("DropTitle")
-        h2.addWidget(t2)
-        h2.addStretch()
+        t2.setWordWrap(True)
+        h2.addWidget(t2, stretch=1)
 
         file_hash_btn = QPushButton(" Выбрать файл…")
         file_hash_btn.setObjectName("SoftSmallButton")

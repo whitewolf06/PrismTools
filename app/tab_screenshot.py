@@ -33,7 +33,7 @@ from .screenshot_capture import (
     save_pixmap_to_folder,
 )
 from .screenshot_editor import ScreenshotEditorWindow
-from .styles import get_theme, make_card
+from .styles import FlowLayout, get_theme, make_card
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 MAX_DISK_CARDS = 24
@@ -158,8 +158,7 @@ class ScreenshotTab(QWidget):
         cc.setContentsMargins(15, 13, 15, 13)
         cc.setSpacing(10)
 
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        btn_row = FlowLayout(h_spacing=8, v_spacing=8)
 
         self.area_btn = QPushButton(" Выделить область")
         self.area_btn.setObjectName("PrimaryButton")
@@ -183,8 +182,6 @@ class ScreenshotTab(QWidget):
         self.all_screens_btn.setVisible(len(QGuiApplication.screens()) > 1)
         btn_row.addWidget(self.all_screens_btn)
 
-        btn_row.addStretch()
-
         self.open_dir_btn = QPushButton(" Папка")
         bind_icon(self.open_dir_btn, "folder", 22)
         self.open_dir_btn.setToolTip("Открыть папку хранения скриншотов в Проводнике")
@@ -202,22 +199,24 @@ class ScreenshotTab(QWidget):
         cc.addLayout(btn_row)
 
         # Compact status / rule pills row
-        meta_row = QHBoxLayout()
-        meta_row.setSpacing(8)
+        meta_row = FlowLayout(h_spacing=8, v_spacing=6)
         self.hk_pill = QLabel("")
         self.hk_pill.setObjectName("KbdPill")
         meta_row.addWidget(self.hk_pill)
 
-        meta_row.addWidget(SkeuoIconLabel("folder", 24))
+        dir_grp = QWidget()
+        dg = QHBoxLayout(dir_grp)
+        dg.setContentsMargins(0, 0, 0, 0)
+        dg.setSpacing(6)
+        dg.addWidget(SkeuoIconLabel("folder", 24))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
-        meta_row.addWidget(self.folder_pill)
+        dg.addWidget(self.folder_pill)
+        meta_row.addWidget(dir_grp)
 
         self.rule_pill = QLabel("")
         self.rule_pill.setObjectName("TagNeutral")
         meta_row.addWidget(self.rule_pill)
-
-        meta_row.addStretch()
         cc.addLayout(meta_row)
 
         self.status_banner = QLabel(

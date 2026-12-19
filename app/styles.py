@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -27,6 +27,8 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
@@ -475,6 +477,13 @@ QLabel {{
 
 QScrollArea, QScrollArea > QWidget > QWidget {{
     background-color: {t["bg_page"]};
+}}
+
+QFrame#Card .QWidget,
+QFrame#TactileCard .QWidget,
+QFrame#HeroBanner .QWidget,
+QWidget#SubRowWrap {{
+    background-color: transparent;
 }}
 
 /* ---------- Sidebar Shell (Clean Matte Rail) ---------- */
@@ -1493,20 +1502,149 @@ class SilkHeroBanner(QFrame):
         p.end()
 
 
+class FlowLayout(QLayout):
+    """Responsive CSS flex-wrap layout for Qt: keeps items on one row when wide, wraps cleanly when narrow."""
+
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        h_spacing: int = 8,
+        v_spacing: int = 8,
+    ) -> None:
+        super().__init__(parent)
+        self._items: list[QLayoutItem] = []
+        self._h_space = h_spacing
+        self._v_space = v_spacing
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def __del__(self) -> None:
+        while self._items:
+            self.takeAt(0)
+
+    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> QLayoutItem | None:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int) -> QLayoutItem | None:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        # Preferred single-row width so FlowLayout doesn't collapse unnecessarily when space exists
+        margins = self.contentsMargins()
+        w = 0
+        h = 0
+        visible = 0
+        for item in self._items:
+            wd = item.widget()
+            if wd is not None and wd.isHidden():
+                continue
+            sh = item.sizeHint()
+            if visible > 0:
+                w += self._h_space
+            w += sh.width()
+            h = max(h, sh.height())
+            visible += 1
+        return QSize(w + margins.left() + margins.right(), h + margins.top() + margins.bottom())
+
+    def minimumSize(self) -> QSize:  # noqa: N802
+        # Minimum width is only the widest single item (allows wrapping at any container width)
+        margins = self.contentsMargins()
+        max_w = 0
+        max_h = 0
+        for item in self._items:
+            wd = item.widget()
+            if wd is not None and wd.isHidden():
+                continue
+            ms = item.minimumSize()
+            max_w = max(max_w, ms.width())
+            max_h = max(max_h, ms.height())
+        return QSize(max_w + margins.left() + margins.right(), max_h + margins.top() + margins.bottom())
+
+    def _do_layout(self, rect: QRect, test_only: bool) -> int:
+        margins = self.contentsMargins()
+        eff = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
+        x = eff.x()
+        y = eff.y()
+        line_items: list[tuple[QLayoutItem, QSize]] = []
+        line_h = 0
+
+        def flush_line(cur_y: int, lh: int, entries: list[tuple[QLayoutItem, QSize]]) -> None:
+            if test_only or not entries:
+                return
+            cx = eff.x()
+            for it, sz in entries:
+                iy = cur_y + max(0, (lh - sz.height()) // 2)
+                it.setGeometry(QRect(QPoint(cx, iy), sz))
+                cx += sz.width() + self._h_space
+
+        for item in self._items:
+            wd = item.widget()
+            if wd is not None and wd.isHidden():
+                continue
+            sz = item.sizeHint()
+            if eff.width() > 0:
+                sz = QSize(min(sz.width(), eff.width()), sz.height())
+            next_x = x + sz.width()
+            if line_items and eff.width() > 0 and next_x > eff.right() + 1:
+                flush_line(y, line_h, line_items)
+                y += line_h + self._v_space
+                x = eff.x()
+                line_items = []
+                line_h = 0
+            line_items.append((item, sz))
+            x += sz.width() + self._h_space
+            line_h = max(line_h, sz.height())
+
+        flush_line(y, line_h, line_items)
+        return (y + line_h) - rect.y() + margins.bottom()
+
+
 class SegmentedControl(QFrame):
-    """Segmented pill switcher."""
+    """Segmented pill switcher (supports optional responsive wrapping via wrap=True)."""
 
     changed = Signal(str)
 
-    def __init__(self, options: list[tuple[str, str]], parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        options: list[tuple[str, str]],
+        parent: QWidget | None = None,
+        wrap: bool = False,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("WlSegmented")
         self._buttons: dict[str, QPushButton] = {}
         self._value: str = options[0][0] if options else ""
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(3, 3, 3, 3)
-        layout.setSpacing(2)
+        if wrap:
+            layout: QLayout = FlowLayout(self, h_spacing=2, v_spacing=3)
+            layout.setContentsMargins(3, 3, 3, 3)
+            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        else:
+            layout = QHBoxLayout(self)
+            layout.setContentsMargins(3, 3, 3, 3)
+            layout.setSpacing(2)
 
         for key, label in options:
             btn = QPushButton(label)

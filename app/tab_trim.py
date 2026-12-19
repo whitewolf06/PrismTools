@@ -51,6 +51,7 @@ from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import (
     CollapsibleSection,
+    FlowLayout,
     SegmentedControl,
     TechnicalLogSection,
     get_theme,
@@ -559,9 +560,8 @@ class AudioTrimTab(QWidget):
         time_row.addWidget(self.clip_duration_label)
         pc_layout.addLayout(time_row)
 
-        # Playback controls row
-        play_row = QHBoxLayout()
-        play_row.setSpacing(8)
+        # Playback controls row (wraps cleanly on narrow windows)
+        play_row = FlowLayout(h_spacing=8, v_spacing=8)
 
         self.play_btn = QPushButton("▶  Воспроизвести")
         self.play_btn.setObjectName("PrimaryButton")
@@ -591,85 +591,93 @@ class AudioTrimTab(QWidget):
         self.preview_clip_btn.clicked.connect(self._play_selected_fragment)
         play_row.addWidget(self.preview_clip_btn)
 
-        play_row.addStretch()
-
+        vol_grp = QWidget()
+        vg = QHBoxLayout(vol_grp)
+        vg.setContentsMargins(0, 0, 0, 0)
+        vg.setSpacing(6)
         vol_label = QLabel("Громкость:")
         vol_label.setObjectName("MutedLabel")
-        play_row.addWidget(vol_label)
+        vg.addWidget(vol_label)
 
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setFixedWidth(92)
         self.volume_slider.valueChanged.connect(self._on_volume_changed)
-        play_row.addWidget(self.volume_slider)
+        vg.addWidget(self.volume_slider)
+        play_row.addWidget(vol_grp)
         pc_layout.addLayout(play_row)
 
         # Divider line
         pc_layout.addWidget(make_divider())
 
-        # Start / End real-time marker controls
-        markers_row = QHBoxLayout()
-        markers_row.setSpacing(8)
+        # Start / End real-time marker controls (grouped so start/end stay intact when wrapping)
+        markers_row = FlowLayout(h_spacing=10, v_spacing=8)
 
+        start_grp = QWidget()
+        sg = QHBoxLayout(start_grp)
+        sg.setContentsMargins(0, 0, 0, 0)
+        sg.setSpacing(6)
         self.mark_start_btn = QPushButton("[ Начало здесь")
         self.mark_start_btn.setObjectName("SuccessButton")
         self.mark_start_btn.setToolTip("Поставить начало фрагмента на текущую позицию прослушивания")
         self.mark_start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.mark_start_btn.clicked.connect(self._mark_start_here)
-        markers_row.addWidget(self.mark_start_btn)
+        sg.addWidget(self.mark_start_btn)
 
         self.start_edit = QLineEdit("00:00.0")
         self.start_edit.setFixedWidth(82)
         self.start_edit.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.start_edit.setToolTip("Начало фрагмента (ММ:СС.д)")
         self.start_edit.editingFinished.connect(self._on_start_text_edited)
-        markers_row.addWidget(self.start_edit)
+        sg.addWidget(self.start_edit)
 
         self.start_minus_btn = QPushButton("−")
         self.start_minus_btn.setObjectName("SmallButton")
         self.start_minus_btn.setFixedWidth(26)
         self.start_minus_btn.setToolTip("Сдвинуть начало на −0.5 сек")
         self.start_minus_btn.clicked.connect(lambda: self._nudge_start(-500))
-        markers_row.addWidget(self.start_minus_btn)
+        sg.addWidget(self.start_minus_btn)
 
         self.start_plus_btn = QPushButton("+")
         self.start_plus_btn.setObjectName("SmallButton")
         self.start_plus_btn.setFixedWidth(26)
         self.start_plus_btn.setToolTip("Сдвинуть начало на +0.5 сек")
         self.start_plus_btn.clicked.connect(lambda: self._nudge_start(500))
-        markers_row.addWidget(self.start_plus_btn)
+        sg.addWidget(self.start_plus_btn)
+        markers_row.addWidget(start_grp)
 
-        markers_row.addSpacing(8)
-
+        end_grp = QWidget()
+        eg = QHBoxLayout(end_grp)
+        eg.setContentsMargins(0, 0, 0, 0)
+        eg.setSpacing(6)
         self.mark_end_btn = QPushButton("Конец здесь ]")
         self.mark_end_btn.setObjectName("DangerButton")
         self.mark_end_btn.setToolTip("Поставить конец фрагмента на текущую позицию прослушивания")
         self.mark_end_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.mark_end_btn.clicked.connect(self._mark_end_here)
-        markers_row.addWidget(self.mark_end_btn)
+        eg.addWidget(self.mark_end_btn)
 
         self.end_edit = QLineEdit("00:00.0")
         self.end_edit.setFixedWidth(82)
         self.end_edit.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.end_edit.setToolTip("Конец фрагмента (ММ:СС.д)")
         self.end_edit.editingFinished.connect(self._on_end_text_edited)
-        markers_row.addWidget(self.end_edit)
+        eg.addWidget(self.end_edit)
 
         self.end_minus_btn = QPushButton("−")
         self.end_minus_btn.setObjectName("SmallButton")
         self.end_minus_btn.setFixedWidth(26)
         self.end_minus_btn.setToolTip("Сдвинуть конец на −0.5 сек")
         self.end_minus_btn.clicked.connect(lambda: self._nudge_end(-500))
-        markers_row.addWidget(self.end_minus_btn)
+        eg.addWidget(self.end_minus_btn)
 
         self.end_plus_btn = QPushButton("+")
         self.end_plus_btn.setObjectName("SmallButton")
         self.end_plus_btn.setFixedWidth(26)
         self.end_plus_btn.setToolTip("Сдвинуть конец на +0.5 сек")
         self.end_plus_btn.clicked.connect(lambda: self._nudge_end(500))
-        markers_row.addWidget(self.end_plus_btn)
-
-        markers_row.addStretch()
+        eg.addWidget(self.end_plus_btn)
+        markers_row.addWidget(end_grp)
 
         self.reset_range_btn = QPushButton("Сбросить")
         self.reset_range_btn.setObjectName("SmallButton")

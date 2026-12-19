@@ -55,6 +55,7 @@ from .screen_recorder import (
 )
 from .styles import (
     CollapsibleSection,
+    FlowLayout,
     SegmentedControl,
     TechnicalLogSection,
     get_theme,
@@ -647,44 +648,53 @@ class VideoStudioTab(QWidget):
 
         hc.addWidget(make_divider())
 
-        # Quick recording params row
-        opts = QHBoxLayout()
-        opts.setSpacing(10)
+        # Quick recording params row (wraps gracefully on narrow windows)
+        opts = FlowLayout(h_spacing=10, v_spacing=8)
 
+        fmt_grp = QWidget()
+        fg = QHBoxLayout(fmt_grp)
+        fg.setContentsMargins(0, 0, 0, 0)
+        fg.setSpacing(8)
         fmt_lbl = QLabel("Формат:")
         fmt_lbl.setObjectName("SectionTitle")
-        opts.addWidget(fmt_lbl)
-
+        fg.addWidget(fmt_lbl)
         self.rec_fmt_seg = SegmentedControl([("mp4", "MP4"), ("gif", "GIF")])
         self.rec_fmt_seg.changed.connect(self._on_rec_options_changed)
-        opts.addWidget(self.rec_fmt_seg)
+        fg.addWidget(self.rec_fmt_seg)
+        opts.addWidget(fmt_grp)
 
+        fps_grp = QWidget()
+        fpg = QHBoxLayout(fps_grp)
+        fpg.setContentsMargins(0, 0, 0, 0)
+        fpg.setSpacing(8)
         fps_lbl = QLabel("FPS:")
         fps_lbl.setObjectName("SectionTitle")
-        opts.addWidget(fps_lbl)
-
+        fpg.addWidget(fps_lbl)
         self.rec_fps_combo = QComboBox()
-        self.rec_fps_combo.setMinimumWidth(98)
+        self.rec_fps_combo.setMinimumWidth(94)
         for fps in (15, 24, 30, 60):
             self.rec_fps_combo.addItem(f"{fps} fps", fps)
         self.rec_fps_combo.currentIndexChanged.connect(self._on_rec_options_changed)
-        opts.addWidget(self.rec_fps_combo)
+        fpg.addWidget(self.rec_fps_combo)
+        opts.addWidget(fps_grp)
 
         self.rec_mouse_cb = QCheckBox("Записывать курсор")
         self.rec_mouse_cb.toggled.connect(self._on_rec_options_changed)
         opts.addWidget(self.rec_mouse_cb)
 
-        opts.addStretch()
-
-        opts.addWidget(SkeuoIconLabel("folder", 24))
+        dir_grp = QWidget()
+        dg = QHBoxLayout(dir_grp)
+        dg.setContentsMargins(0, 0, 0, 0)
+        dg.setSpacing(6)
+        dg.addWidget(SkeuoIconLabel("folder", 24))
         self.rec_folder_pill = QLabel("")
         self.rec_folder_pill.setObjectName("TagNeutral")
-        opts.addWidget(self.rec_folder_pill)
+        dg.addWidget(self.rec_folder_pill)
+        opts.addWidget(dir_grp)
         hc.addLayout(opts)
 
-        # Quick audio row (System Audio + Microphone + Mic selector)
-        audio_row = QHBoxLayout()
-        audio_row.setSpacing(10)
+        # Quick audio row (System Audio + Microphone + Mic selector, wraps gracefully)
+        audio_row = FlowLayout(h_spacing=10, v_spacing=8)
 
         aud_lbl = QLabel("Звук (MP4):")
         aud_lbl.setObjectName("SectionTitle")
@@ -701,11 +711,11 @@ class VideoStudioTab(QWidget):
         audio_row.addWidget(self.rec_mic_cb)
 
         self.rec_mic_combo = QComboBox()
-        self.rec_mic_combo.setMinimumWidth(220)
-        self.rec_mic_combo.setMaximumWidth(330)
+        self.rec_mic_combo.setMinimumWidth(180)
+        self.rec_mic_combo.setMaximumWidth(280)
         self.rec_mic_combo.setToolTip("Выберите микрофон (по умолчанию — системный Windows)")
         self.rec_mic_combo.currentIndexChanged.connect(self._on_rec_options_changed)
-        audio_row.addWidget(self.rec_mic_combo, stretch=1)
+        audio_row.addWidget(self.rec_mic_combo)
         hc.addLayout(audio_row)
 
         self.rec_status_banner = QLabel(

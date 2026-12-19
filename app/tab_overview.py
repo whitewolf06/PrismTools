@@ -23,7 +23,7 @@ from .config import WORKSPACE_SUBDIRS, AppSettings
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaLibraryService
-from .styles import SilkHeroBanner, TactileCard, get_theme, make_card, make_divider
+from .styles import FlowLayout, SilkHeroBanner, TactileCard, get_theme, make_card, make_divider
 
 
 @dataclass
@@ -65,6 +65,8 @@ class _ModuleQuickCard(TactileCard):
         title_v.setSpacing(2)
         self.title_lbl = QLabel(title)
         self.title_lbl.setObjectName("DropTitle")
+        self.title_lbl.setWordWrap(True)
+        self.title_lbl.setMinimumWidth(0)
         title_v.addWidget(self.title_lbl)
 
         self.badge_lbl = QLabel("")
@@ -238,8 +240,7 @@ class OverviewPage(QWidget):
         hero_sub.setWordWrap(True)
         hl.addWidget(hero_sub)
 
-        cta_row = QHBoxLayout()
-        cta_row.setSpacing(8)
+        cta_row = FlowLayout(h_spacing=8, v_spacing=8)
 
         self.hero_area_btn = QPushButton(" Выделить область")
         self.hero_area_btn.setObjectName("PrimaryButton")
@@ -272,8 +273,6 @@ class OverviewPage(QWidget):
         dev_quick.setCursor(Qt.CursorShape.PointingHandCursor)
         dev_quick.clicked.connect(lambda: self.navigate_requested.emit("dev"))
         cta_row.addWidget(dev_quick)
-
-        cta_row.addStretch()
         hl.addLayout(cta_row)
         root.addWidget(self.hero)
 

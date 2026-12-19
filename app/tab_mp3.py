@@ -36,7 +36,7 @@ from .config import (
 )
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
-from .styles import CollapsibleSection, TechnicalLogSection, get_theme, make_card
+from .styles import CollapsibleSection, FlowLayout, TechnicalLogSection, get_theme, make_card
 from .workers import AudioExtractWorker
 
 
@@ -266,32 +266,37 @@ class VideoToMp3Tab(QWidget):
         self.file_table.setColumnWidth(2, 42)
         root.addWidget(self.file_table)
 
-        # 4. Compact Bitrate + Output folder summary strip
+        # 4. Compact Bitrate + Output folder summary strip (wraps cleanly on narrow windows)
         opts_card = make_card()
-        oc = QHBoxLayout(opts_card)
+        oc = FlowLayout(opts_card, h_spacing=10, v_spacing=8)
         oc.setContentsMargins(15, 11, 15, 11)
-        oc.setSpacing(10)
 
+        br_grp = QWidget()
+        bg = QHBoxLayout(br_grp)
+        bg.setContentsMargins(0, 0, 0, 0)
+        bg.setSpacing(8)
         br_label = QLabel("Битрейт MP3:")
         br_label.setObjectName("SectionTitle")
-        oc.addWidget(br_label)
+        bg.addWidget(br_label)
 
         self.bitrate_combo = QComboBox()
-        self.bitrate_combo.setMinimumWidth(175)
+        self.bitrate_combo.setMinimumWidth(165)
         for br in BITRATE_OPTIONS:
             suffix = " (по умолч.)" if br == 192 else ""
             self.bitrate_combo.addItem(f"{br} кбит/с{suffix}", br)
         self.bitrate_combo.currentIndexChanged.connect(self._on_bitrate_changed)
-        oc.addWidget(self.bitrate_combo)
+        bg.addWidget(self.bitrate_combo)
+        oc.addWidget(br_grp)
 
-        oc.addSpacing(6)
-
-        oc.addWidget(SkeuoIconLabel("folder", 24))
+        dir_grp = QWidget()
+        dg = QHBoxLayout(dir_grp)
+        dg.setContentsMargins(0, 0, 0, 0)
+        dg.setSpacing(6)
+        dg.addWidget(SkeuoIconLabel("folder", 24))
         self.folder_pill = QLabel("")
         self.folder_pill.setObjectName("TagNeutral")
-        oc.addWidget(self.folder_pill)
-
-        oc.addStretch()
+        dg.addWidget(self.folder_pill)
+        oc.addWidget(dir_grp)
 
         self.settings_btn = QPushButton(" Папка сохранения")
         self.settings_btn.setObjectName("GhostButton")

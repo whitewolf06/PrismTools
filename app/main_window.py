@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt, QTimer
@@ -30,6 +31,8 @@ from .config import (
     find_yt_dlp,
     get_assets_dir,
     load_settings,
+    open_in_explorer,
+    safe_is_dir,
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
@@ -446,7 +449,7 @@ class MainWindow(QMainWindow):
         self.tray_popover.open_settings_requested.connect(self._open_settings_from_tray)
         self.tray_popover.edit_last_requested.connect(self.screenshot_tab.edit_latest_screenshot)
         self.tray_popover.youtube_from_clipboard_requested.connect(self._youtube_from_tray_clipboard)
-        self.tray_popover.open_shots_folder_requested.connect(self.screenshot_tab.open_screenshots_folder)
+        self.tray_popover.open_folder_requested.connect(self._open_tray_folder)
         self.tray_popover.quit_requested.connect(self.quit_application)
 
     # ---------- Navigation ----------
@@ -668,6 +671,27 @@ class MainWindow(QMainWindow):
         self._restore_from_tray()
         self.navigate_to("yt")
         self.youtube_tab.paste_and_focus()
+
+    def _open_tray_folder(self, category: str) -> None:
+        if category == "shots":
+            self.screenshot_tab.open_screenshots_folder()
+            return
+        if category == "rec":
+            self.video_tab.open_recordings_folder()
+            return
+        if category == "yt":
+            target = Path(self.settings.get_youtube_dir())
+        elif category == "mp3":
+            target = Path(self.settings.get_mp3_dir())
+        else:
+            self.settings.ensure_workspace_folders()
+            target = Path(self.settings.workspace_root)
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        if safe_is_dir(target):
+            open_in_explorer(target)
 
     # ---------- Global Hotkeys & Color Picker ----------
     def _sync_global_hotkeys(self) -> None:

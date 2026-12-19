@@ -95,6 +95,7 @@ class TrayPopoverWidget(QWidget):
     edit_last_requested = Signal()
     youtube_from_clipboard_requested = Signal()
     open_shots_folder_requested = Signal()
+    open_folder_requested = Signal(str)  # "workspace" | "shots" | "rec" | "yt" | "mp3"
     quit_requested = Signal()
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
@@ -284,9 +285,34 @@ class TrayPopoverWidget(QWidget):
         self.yt_clip_row.clicked.connect(self._on_yt_clipboard)
         links_v.addWidget(self.yt_clip_row)
 
-        self.folder_row = _PopoverActionRow("folder", "Папка скриншотов", trailing="›")
-        self.folder_row.clicked.connect(self._on_open_folder)
+        self.folder_row = _PopoverActionRow("folder", f"Папка {APP_NAME}", trailing="›")
+        self.folder_row.setToolTip("Открыть общую рабочую папку приложения WhiteKit")
+        self.folder_row.clicked.connect(lambda: self._on_open_folder("workspace"))
         links_v.addWidget(self.folder_row)
+
+        # Quick-access category folder chips right under the main app folder
+        chips_wrap = QWidget()
+        chips_wrap.setObjectName("TraySubWrap")
+        cw = QHBoxLayout(chips_wrap)
+        cw.setContentsMargins(38, 2, 6, 4)
+        cw.setSpacing(5)
+
+        self._folder_chips: dict[str, QPushButton] = {}
+        for cat_key, cat_label, tip in (
+            ("shots", "Скриншоты", "Открыть папку скриншотов"),
+            ("rec", "Записи", "Открыть папку записей экрана"),
+            ("yt", "Загрузки", "Открыть папку загрузок"),
+            ("mp3", "MP3", "Открыть папку MP3"),
+        ):
+            btn = QPushButton(cat_label)
+            btn.setObjectName("TrayFolderChip")
+            btn.setToolTip(tip)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, k=cat_key: self._on_open_folder(k))
+            cw.addWidget(btn)
+            self._folder_chips[cat_key] = btn
+        cw.addStretch()
+        links_v.addWidget(chips_wrap)
 
         lay.addLayout(links_v)
 
@@ -459,6 +485,23 @@ class TrayPopoverWidget(QWidget):
                 font-size: 14px;
                 background: transparent;
             }}
+            QWidget#TraySubWrap {{
+                background: transparent;
+            }}
+            QPushButton#TrayFolderChip {{
+                background-color: {t["bg_soft"]};
+                color: {t["text_2"]};
+                border: 1px solid {t["border"]};
+                border-radius: 6px;
+                padding: 3px 8px;
+                font-size: 11px;
+                font-weight: 500;
+            }}
+            QPushButton#TrayFolderChip:hover {{
+                background-color: {t["accent_soft"]};
+                color: {t["accent"]};
+                border-color: {t["accent_border"]};
+            }}
             """
         )
 
@@ -486,7 +529,10 @@ class TrayPopoverWidget(QWidget):
 
         self.edit_last_row.setEnabled(has_last_shot)
         self.edit_last_row.set_meta("" if has_last_shot else "Нет")
-        self.folder_row.set_meta(f"{shots_count}" if shots_count > 0 else "")
+        self.folder_row.set_meta("Общая")
+        shots_chip = self._folder_chips.get("shots")
+        if shots_chip is not None:
+            shots_chip.setText(f"Скриншоты ({shots_count})" if shots_count > 0 else "Скриншоты")
 
     def show_near_tray(self) -> None:
         """Show popover anchored neatly above the bottom-right Windows taskbar."""
@@ -552,9 +598,11 @@ class TrayPopoverWidget(QWidget):
         self.hide()
         self.youtube_from_clipboard_requested.emit()
 
-    def _on_open_folder(self) -> None:
+    def _on_open_folder(self, category: str = "workspace") -> None:
         self.hide()
-        self.open_shots_folder_requested.emit()
+        if category == "shots":
+            self.open_shots_folder_requested.emit()
+        self.open_folder_requested.emit(category)
 
     def _on_quit(self) -> None:
         self.hide()
