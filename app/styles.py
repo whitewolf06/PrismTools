@@ -454,35 +454,12 @@ def _mix_hex(hex_a: str, hex_b: str, weight_b: float) -> str:
 
 
 def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> str:
-    """Build complete WhiteKit Dark-First QSS stylesheet with tactile skeuomorphic depth."""
+    """Build complete WhiteKit Dark-First QSS stylesheet (modern matte Linear/ShiftApp aesthetic)."""
     set_active_theme_state(theme_name, accent_name)
     t = get_theme(theme_name, accent_name)
     font = load_legato_fonts()
     chevron_url = _ensure_chevron_icon(t["name"]).as_posix()
     check_url = _ensure_check_icon(t["name"], t["accent_name"]).as_posix()
-
-    # Derived smooth glossy 4-stop gradient shades (uniform borders avoid Qt QSS corner miter bugs)
-    acc_hi = _mix_hex(t["accent"], "#ffffff", 0.28 if t["is_dark"] else 0.22)
-    acc_top = _mix_hex(t["accent"], "#ffffff", 0.14 if t["is_dark"] else 0.10)
-    acc_bot = _mix_hex(t["accent"], "#000000", 0.18 if t["is_dark"] else 0.15)
-    acc_rim = _mix_hex(t["accent"], "#ffffff", 0.18) if t["is_dark"] else _mix_hex(t["accent"], "#000000", 0.18)
-    acc_hov_hi = _mix_hex(t["accent_hover"], "#ffffff", 0.26)
-    acc_hov_bot = _mix_hex(t["accent_hover"], "#000000", 0.14)
-
-    soft_hi = _mix_hex(t["accent_soft"], "#ffffff", 0.16 if t["is_dark"] else 0.65)
-    soft_top = _mix_hex(t["accent_soft"], "#ffffff", 0.08 if t["is_dark"] else 0.35)
-    soft_bot = _mix_hex(t["accent_soft"], "#000000", 0.16 if t["is_dark"] else 0.05)
-    soft_hov_hi = _mix_hex(t["accent_soft_hover"], "#ffffff", 0.18 if t["is_dark"] else 0.55)
-    soft_hov_bot = _mix_hex(t["accent_soft_hover"], "#000000", 0.14 if t["is_dark"] else 0.06)
-
-    btn_hi = _mix_hex(t["btn_top"], "#ffffff", 0.10 if t["is_dark"] else 0.5)
-    btn_hov_hi = _mix_hex(t["btn_hover_top"], "#ffffff", 0.10 if t["is_dark"] else 0.5)
-    card_hi = _mix_hex(t["card_top"], "#ffffff", 0.06 if t["is_dark"] else 0.5)
-
-    succ_top = _mix_hex(t["success_soft"], "#ffffff", 0.10 if t["is_dark"] else 0.45)
-    succ_bot = _mix_hex(t["success_soft"], "#000000", 0.14 if t["is_dark"] else 0.04)
-    dang_top = _mix_hex(t["danger_soft"], "#ffffff", 0.10 if t["is_dark"] else 0.45)
-    dang_bot = _mix_hex(t["danger_soft"], "#000000", 0.14 if t["is_dark"] else 0.04)
 
     return f"""
 QMainWindow, QWidget {{
@@ -500,10 +477,9 @@ QScrollArea, QScrollArea > QWidget > QWidget {{
     background-color: {t["bg_page"]};
 }}
 
-/* ---------- Sidebar Shell ---------- */
+/* ---------- Sidebar Shell (Clean Matte Rail) ---------- */
 QFrame#Sidebar {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 {t["sidebar_top"]}, stop:0.96 {t["sidebar_bottom"]}, stop:1 {t["bevel_lo"]});
+    background-color: {t["sidebar_bg"]};
     border-right: 1px solid {t["border"]};
 }}
 
@@ -529,10 +505,10 @@ QLabel#NavGroupLabel {{
 }}
 
 QPushButton#NavItem {{
-    background: transparent;
+    background-color: transparent;
     color: {t["text_2"]};
     border: 1px solid transparent;
-    border-radius: 11px;
+    border-radius: 10px;
     padding: 6px 11px;
     font-size: 13.5px;
     font-weight: 500;
@@ -541,37 +517,32 @@ QPushButton#NavItem {{
 }}
 
 QPushButton#NavItem:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {card_hi}, stop:0.12 {t["card_top"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
     color: {t["text"]};
 }}
 
 QPushButton#NavItem[active="true"] {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hi}, stop:0.10 {soft_top}, stop:0.65 {t["accent_soft"]}, stop:1 {soft_bot});
+    background-color: {t["accent_soft"]};
     border: 1px solid {t["accent_border"]};
     color: {t["accent"]};
     font-weight: 600;
 }}
 
 QFrame#SidebarStatus {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {card_hi}, stop:0.14 {t["card_top"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
-    border-radius: 11px;
+    border-radius: 10px;
 }}
 
 QFrame#SidebarStatus:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["card_hover_top"]}, stop:1 {t["card_hover_bottom"]});
+    background-color: {t["bg_soft"]};
     border: 1px solid {t["accent_border"]};
 }}
 
 /* ---------- Top Workspace Header ---------- */
 QFrame#AppHeader {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["header_top"]}, stop:1 {t["header_bottom"]});
+    background-color: {t["bg_page"]};
     border-bottom: 1px solid {t["border"]};
 }}
 
@@ -586,8 +557,7 @@ QLabel#ThemeBadge {{
     font-size: 11.5px;
     font-weight: 600;
     color: {t["accent"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hi}, stop:0.15 {soft_top}, stop:1 {soft_bot});
+    background-color: {t["accent_soft"]};
     border: 1px solid {t["accent_border"]};
     border-radius: 7px;
     padding: 3px 9px;
@@ -597,8 +567,7 @@ QLabel#TagOk {{
     font-size: 11.5px;
     font-weight: 600;
     color: {t["ok_text"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {succ_top}, stop:1 {succ_bot});
+    background-color: {t["success_soft"]};
     border: 1px solid {t["success_border"]};
     border-radius: 7px;
     padding: 2px 8px;
@@ -608,26 +577,24 @@ QLabel#TagNeutral {{
     font-size: 11.5px;
     font-weight: 500;
     color: {t["text_2"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
+    background-color: {t["bg_soft"]};
     border: 1px solid {t["border"]};
     border-radius: 7px;
     padding: 2px 8px;
 }}
 
-/* ---------- Segmented Pill Control (Smooth Recessed Track + Pillowed Active Tab) ---------- */
+/* ---------- Segmented Pill Control (Clean Flat Recessed Track) ---------- */
 QFrame#WlSegmented {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:0.22 {t["input_bg"]}, stop:1 {t["input_bottom"]});
+    background-color: {t["input_bg"]};
     border: 1px solid {t["border"]};
-    border-radius: 11px;
+    border-radius: 10px;
 }}
 
 QPushButton#WlSegmentedItem {{
-    background: transparent;
+    background-color: transparent;
     color: {t["text_2"]};
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 7px;
     padding: 4px 12px;
     font-size: 12.5px;
     font-weight: 500;
@@ -639,8 +606,7 @@ QPushButton#WlSegmentedItem:hover {{
 }}
 
 QPushButton#WlSegmentedItem[active="true"] {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hi}, stop:0.12 {soft_top}, stop:0.70 {t["accent_soft"]}, stop:1 {soft_bot});
+    background-color: {t["accent_soft"]};
     color: {t["accent"]};
     border: 1px solid {t["accent_border"]};
     font-weight: 600;
@@ -650,45 +616,39 @@ QPushButton#WlSegmentedItem:disabled {{
     color: {t["text_3"]};
 }}
 
-/* ---------- Cards & Containers (Fallback QSS for raw QFrame#Card; TactileCard paints smooth QPainter bevels) ---------- */
+/* ---------- Cards & Containers ---------- */
 QFrame#Card {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {card_hi}, stop:0.08 {t["card_top"]}, stop:0.45 {t["bg_raised"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
-    border-radius: 13px;
+    border-radius: 12px;
 }}
 
 QFrame#InteractiveCard {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {card_hi}, stop:0.08 {t["card_top"]}, stop:0.45 {t["bg_raised"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
-    border-radius: 13px;
+    border-radius: 12px;
 }}
 
 QFrame#InteractiveCard:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["card_hover_top"]}, stop:1 {t["card_hover_bottom"]});
+    background-color: {t["bg_soft"]};
     border: 1px solid {t["accent_border"]};
 }}
 
 QFrame#WlAccordion {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {card_hi}, stop:0.12 {t["card_top"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     border: 1px solid {t["border"]};
     border-radius: 11px;
 }}
 
 QFrame#DropZone {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:0.20 {t["input_bg"]}, stop:1 {t["bg_raised"]});
+    background-color: {t["bg_raised"]};
     border: 1.5px dashed {t["border_2"]};
-    border-radius: 13px;
+    border-radius: 12px;
 }}
 
 QFrame#DropZone:hover {{
     border-color: {t["accent_border_hover"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_bot}, stop:1 {soft_top});
+    background-color: {t["accent_soft"]};
 }}
 
 QFrame#DropZone[dragActive="true"] {{
@@ -732,9 +692,8 @@ QLabel#PercentLabel {{
 }}
 
 QLabel#KbdPill {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hi}, stop:0.15 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
-    color: {t["text"]};
+    background-color: {t["input_bg"]};
+    color: {t["text_2"]};
     border: 1px solid {t["border_2"]};
     border-radius: 6px;
     padding: 2px 7px;
@@ -751,10 +710,9 @@ QLabel#BannerNormal {{
 
 QLabel#BannerSuccess {{
     color: {t["ok_text"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {succ_top}, stop:1 {succ_bot});
+    background-color: {t["success_soft"]};
     border: 1px solid {t["success_border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
@@ -762,10 +720,9 @@ QLabel#BannerSuccess {{
 
 QLabel#BannerError {{
     color: {t["err_text"]};
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {dang_top}, stop:1 {dang_bot});
+    background-color: {t["danger_soft"]};
     border: 1px solid {t["danger_border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
@@ -775,32 +732,18 @@ QLabel#BannerWarning {{
     color: {t["warn_text"]};
     background-color: {t["warn_soft"]};
     border: 1px solid {t["warn_border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 8px 12px;
     font-size: 13px;
     font-weight: 500;
 }}
 
-/* ---------- Inputs & Selects (Smooth Recessed Wells) ---------- */
-QLineEdit {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:0.20 {t["input_bg"]}, stop:1 {t["input_bottom"]});
+/* ---------- Inputs & Selects (Crisp Matte Wells) ---------- */
+QLineEdit, QComboBox {{
+    background-color: {t["input_bg"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 10px;
-    padding: 6px 12px;
-    min-height: 22px;
-    font-size: 13.5px;
-    selection-background-color: {t["accent_soft"]};
-    selection-color: {t["accent"]};
-}}
-
-QComboBox {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hi}, stop:0.12 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
-    color: {t["text"]};
-    border: 1px solid {t["border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 6px 12px;
     min-height: 22px;
     font-size: 13.5px;
@@ -817,7 +760,7 @@ QLineEdit:focus, QComboBox:focus {{
 }}
 
 QLineEdit:disabled, QComboBox:disabled {{
-    background: {t["disabled_bg"]};
+    background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border: 1px solid {t["border"]};
 }}
@@ -933,13 +876,12 @@ QCheckBox:disabled {{
     color: {t["text_3"]};
 }}
 
-/* ---------- Tactile Glossy Buttons (Uniform Smooth Borders + Multi-Stop Sheen) ---------- */
+/* ---------- Clean Modern Flat Buttons ---------- */
 QPushButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hi}, stop:0.12 {t["btn_top"]}, stop:0.65 {t["bg_soft"]}, stop:1 {t["btn_bottom"]});
+    background-color: {t["bg_soft"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 7px 14px;
     font-size: 13px;
     font-weight: 500;
@@ -947,86 +889,70 @@ QPushButton {{
 }}
 
 QPushButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hov_hi}, stop:0.14 {t["btn_hover_top"]}, stop:1 {t["btn_hover_bottom"]});
-    border: 1px solid {t["accent_border"]};
+    background-color: {t["bg_hover"]};
+    border: 1px solid {t["border_2"]};
 }}
 
 QPushButton:pressed {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["btn_press_top"]}, stop:1 {t["btn_press_bottom"]});
-    border: 1px solid {t["border"]};
-    padding-top: 8px;
-    padding-bottom: 6px;
+    background-color: {t["bg_raised"]};
 }}
 
 QPushButton:disabled {{
-    background: {t["disabled_bg"]};
+    background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border: 1px solid {t["border"]};
 }}
 
 QPushButton#PrimaryButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_hi}, stop:0.12 {acc_top}, stop:0.55 {t["accent"]}, stop:1 {acc_bot});
+    background-color: {t["accent"]};
     color: {t["on_accent"]};
-    border: 1px solid {acc_rim};
+    border: 1px solid {t["accent"]};
     font-weight: 600;
     padding: 8px 18px;
 }}
 
 QPushButton#PrimaryButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_hov_hi}, stop:0.14 {t["accent_hover"]}, stop:1 {acc_hov_bot});
-    border: 1px solid {acc_hi};
+    background-color: {t["accent_hover"]};
+    border: 1px solid {t["accent_hover"]};
     color: {t["on_accent"]};
 }}
 
 QPushButton#PrimaryButton:pressed {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_bot}, stop:1 {t["accent_active"]});
-    border: 1px solid {acc_bot};
-    padding-top: 9px;
-    padding-bottom: 7px;
+    background-color: {t["accent_active"]};
+    border: 1px solid {t["accent_active"]};
     color: {t["on_accent"]};
 }}
 
 QPushButton#PrimaryButton:disabled {{
-    background: {t["accent_disabled_bg"]};
+    background-color: {t["accent_disabled_bg"]};
     border: 1px solid {t["accent_disabled_bg"]};
     color: {t["accent_disabled_text"]};
 }}
 
 QPushButton#SoftButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hi}, stop:0.12 {soft_top}, stop:0.65 {t["accent_soft"]}, stop:1 {soft_bot});
+    background-color: {t["accent_soft"]};
     color: {t["accent"]};
     border: 1px solid {t["accent_border"]};
     font-weight: 600;
 }}
 
 QPushButton#SoftButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hov_hi}, stop:0.14 {t["accent_soft_hover"]}, stop:1 {soft_hov_bot});
+    background-color: {t["accent_soft_hover"]};
     border: 1px solid {t["accent_border_hover"]};
 }}
 
 QPushButton#SoftButton:pressed {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_bot}, stop:1 {t["accent_soft"]});
-    border: 1px solid {t["accent_border"]};
-    padding-top: 8px;
-    padding-bottom: 6px;
+    background-color: {t["accent_soft"]};
 }}
 
 QPushButton#SoftButton:disabled {{
-    background: {t["disabled_bg"]};
+    background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border: 1px solid {t["border"]};
 }}
 
 QPushButton#GhostButton {{
-    background: transparent;
+    background-color: transparent;
     color: {t["accent"]};
     border: 1px solid transparent;
     font-weight: 500;
@@ -1034,32 +960,28 @@ QPushButton#GhostButton {{
 }}
 
 QPushButton#GhostButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_top}, stop:1 {soft_bot});
-    border: 1px solid {t["accent_border"]};
+    background-color: {t["accent_soft"]};
+    border: 1px solid transparent;
 }}
 
 QPushButton#IconButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hi}, stop:0.14 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
+    background-color: {t["bg_raised"]};
     color: {t["text_2"]};
     border: 1px solid {t["border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 0px;
     min-height: 0px;
     font-size: 15px;
 }}
 
 QPushButton#IconButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hov_hi}, stop:0.14 {t["btn_hover_top"]}, stop:1 {t["btn_hover_bottom"]});
-    border: 1px solid {t["accent_border"]};
+    background-color: {t["bg_soft"]};
+    border: 1px solid {t["border_2"]};
     color: {t["text"]};
 }}
 
 QPushButton#SuccessButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {succ_top}, stop:1 {succ_bot});
+    background-color: {t["success_soft"]};
     color: {t["ok_text"]};
     border: 1px solid {t["success_border"]};
     font-weight: 600;
@@ -1071,14 +993,13 @@ QPushButton#SuccessButton:hover {{
 }}
 
 QPushButton#SuccessButton:disabled {{
-    background: {t["disabled_bg"]};
+    background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border: 1px solid {t["border"]};
 }}
 
 QPushButton#DangerButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {dang_top}, stop:1 {dang_bot});
+    background-color: {t["danger_soft"]};
     color: {t["err_text"]};
     border: 1px solid {t["danger_border"]};
     font-weight: 600;
@@ -1091,13 +1012,13 @@ QPushButton#DangerButton:hover {{
 }}
 
 QPushButton#DangerButton:disabled {{
-    background: {t["disabled_bg"]};
+    background-color: {t["disabled_bg"]};
     color: {t["text_3"]};
     border: 1px solid {t["border"]};
 }}
 
 QPushButton#ToggleButton {{
-    background: transparent;
+    background-color: transparent;
     border: none;
     border-radius: 7px;
     color: {t["text"]};
@@ -1120,8 +1041,7 @@ QPushButton#SmallButton {{
 }}
 
 QPushButton#SoftSmallButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hi}, stop:0.12 {soft_top}, stop:0.68 {t["accent_soft"]}, stop:1 {soft_bot});
+    background-color: {t["accent_soft"]};
     color: {t["accent"]};
     border: 1px solid {t["accent_border"]};
     font-weight: 600;
@@ -1132,24 +1052,21 @@ QPushButton#SoftSmallButton {{
 }}
 
 QPushButton#SoftSmallButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {soft_hov_hi}, stop:0.14 {t["accent_soft_hover"]}, stop:1 {soft_hov_bot});
+    background-color: {t["accent_soft_hover"]};
     border: 1px solid {t["accent_border_hover"]};
 }}
 
-/* ---------- Progress Bar (Smooth Recessed 8px Track + Glossy Accent Fill) ---------- */
+/* ---------- Progress Bar (Sleek 6px Flat) ---------- */
 QProgressBar {{
-    border: 1px solid {t["border"]};
-    border-radius: 4px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:1 {t["input_bottom"]});
-    min-height: 8px;
-    max-height: 8px;
+    border: none;
+    border-radius: 3px;
+    background-color: {t["bg_hover"]};
+    min-height: 6px;
+    max-height: 6px;
 }}
 
 QProgressBar::chunk {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_hi}, stop:0.4 {t["accent"]}, stop:1 {acc_bot});
+    background-color: {t["accent"]};
     border-radius: 3px;
 }}
 
@@ -1158,7 +1075,7 @@ QTableWidget {{
     background-color: {t["bg_raised"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 11px;
+    border-radius: 10px;
     gridline-color: {t["bg_soft"]};
     selection-background-color: {t["accent_soft"]};
     selection-color: {t["text"]};
@@ -1170,8 +1087,7 @@ QTableWidget::item {{
 }}
 
 QHeaderView::section {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["card_top"]}, stop:1 {t["card_bottom"]});
+    background-color: {t["bg_raised"]};
     color: {t["text_3"]};
     border: none;
     border-bottom: 1px solid {t["border"]};
@@ -1190,18 +1106,17 @@ QPlainTextEdit#TechLog {{
     background-color: {t["log_bg"]};
     color: {t["log_text"]};
     border: 1px solid {t["log_border"]};
-    border-radius: 9px;
+    border-radius: 8px;
     font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 12px;
     padding: 8px;
 }}
 
 QPlainTextEdit#CodeEdit, QTextEdit#DiffView {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:0.10 {t["input_bg"]}, stop:1 {t["input_bottom"]});
+    background-color: {t["input_bg"]};
     color: {t["text"]};
     border: 1px solid {t["border"]};
-    border-radius: 10px;
+    border-radius: 9px;
     font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 12.5px;
     padding: 8px;
@@ -1256,34 +1171,30 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
     width: 0px;
 }}
 
-/* ---------- Tactile 3D Slider ---------- */
+/* ---------- Slider ---------- */
 QSlider::groove:horizontal {{
-    border: 1px solid {t["border"]};
-    height: 7px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {t["input_top"]}, stop:1 {t["input_bottom"]});
-    border-radius: 4px;
+    border: none;
+    height: 6px;
+    background: {t["bg_hover"]};
+    border-radius: 3px;
 }}
 
 QSlider::sub-page:horizontal {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_hi}, stop:1 {acc_bot});
-    border-radius: 4px;
+    background: {t["accent"]};
+    border-radius: 3px;
 }}
 
 QSlider::handle:horizontal {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {btn_hov_hi}, stop:1 {t["btn_bottom"]});
+    background: {t["bg_raised"]};
     border: 2px solid {t["accent"]};
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     margin: -6px 0;
     border-radius: 9px;
 }}
 
 QSlider::handle:horizontal:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {acc_hi}, stop:1 {t["accent"]});
+    background: {t["accent_soft"]};
 }}
 
 /* ---------- Dividers ---------- */
@@ -1303,13 +1214,13 @@ QMenu {{
     background-color: {t["sidebar_bg"]};
     color: {t["text"]};
     border: 1px solid {t["border_2"]};
-    border-radius: 11px;
+    border-radius: 10px;
     padding: 5px;
 }}
 
 QMenu::item {{
     padding: 7px 14px;
-    border-radius: 7px;
+    border-radius: 6px;
 }}
 
 QMenu::item:selected {{
@@ -1326,9 +1237,9 @@ QMenu::separator {{
 
 
 class TactileCard(QFrame):
-    """True QPainter-antialiased 3D beveled card with soft elevation shadow and smooth curved glass rim."""
+    """Modern Linear/ShiftApp flat-matte card with subtle ambient elevation and whisper-thin glass top edge."""
 
-    def __init__(self, interactive: bool = False, radius: float = 13.0, parent: QWidget | None = None) -> None:
+    def __init__(self, interactive: bool = False, radius: float = 12.0, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._interactive = interactive
         self._radius = radius
@@ -1361,64 +1272,45 @@ class TactileCard(QFrame):
             p.end()
             return
 
-        # Leave 2.5px at bottom for genuine soft elevation shadow
-        body = QRectF(0.75, 0.75, w - 1.5, h - 3.0)
+        # Leave 2px at bottom for whisper-soft architectural elevation shadow
+        body = QRectF(0.5, 0.5, w - 1.0, h - 2.5)
         r = min(self._radius, body.height() * 0.45, body.width() * 0.45)
 
-        # 1. Soft layered ambient drop shadow underneath the card
-        for dy, alpha in ((2.0, 72 if is_dark else 26), (1.0, 95 if is_dark else 34)):
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, alpha))
-            p.drawRoundedRect(body.translated(0.0, dy), r, r)
+        # 1. Delicate modern ambient shadow (no heavy bevel, just quiet floating separation)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(0, 0, 0, 48 if is_dark else 14))
+        p.drawRoundedRect(body.translated(0.0, 1.8), r, r)
+        p.setBrush(QColor(0, 0, 0, 56 if is_dark else 18))
+        p.drawRoundedRect(body.translated(0.0, 0.9), r, r)
 
-        # 2. Clipped sculpted surface gradient
-        clip = QPainterPath()
-        clip.addRoundedRect(body, r, r)
-        p.save()
-        p.setClipPath(clip)
+        # 2. Clean flat matte surface (Linear / ShiftApp / Raycast)
+        fill_col = QColor(t["bg_soft"] if (self._hovered and self._interactive) else t["bg_raised"])
+        p.setBrush(fill_col)
+        p.drawRoundedRect(body, r, r)
 
-        surf = QLinearGradient(0.0, body.top(), 0.0, body.bottom())
-        if self._hovered and self._interactive:
-            surf.setColorAt(0.0, QColor(t["card_hover_top"]))
-            surf.setColorAt(1.0, QColor(t["card_hover_bottom"]))
-        else:
-            surf.setColorAt(0.0, QColor(t["card_top"]))
-            surf.setColorAt(0.28, QColor(t["bg_raised"]))
-            surf.setColorAt(1.0, QColor(t["card_bottom"]))
-        p.fillRect(body, surf)
+        # 3. Whisper-thin top-edge inner catch-light (subtle architectural depth, zero 2010 gloss)
+        if is_dark:
+            clip = QPainterPath()
+            clip.addRoundedRect(body, r, r)
+            p.save()
+            p.setClipPath(clip)
+            inner = body.adjusted(0.8, 0.8, -0.8, -0.8)
+            edge_grad = QLinearGradient(0.0, inner.top(), 0.0, inner.top() + 18.0)
+            if self._hovered and self._interactive:
+                acc = QColor(t["accent"])
+                acc.setAlpha(55)
+                edge_grad.setColorAt(0.0, acc)
+            else:
+                edge_grad.setColorAt(0.0, QColor(255, 255, 255, 18))
+            edge_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setPen(QPen(QBrush(edge_grad), 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(inner, max(1.0, r - 0.8), max(1.0, r - 0.8))
+            p.restore()
 
-        # 3. Silky curved inner top glass sheen (fades seamlessly around rounded corners)
-        sheen = QLinearGradient(0.0, body.top(), 0.0, body.top() + min(42.0, body.height() * 0.42))
-        sheen.setColorAt(0.0, QColor(255, 255, 255, 16 if is_dark else 160))
-        sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        p.fillRect(body, sheen)
-
-        # Crisp 1px curved top inner-rim specular arc (smooth gradient stroke, zero miter seams!)
-        inner_rect = body.adjusted(0.8, 0.8, -0.8, -0.8)
-        inner_grad = QLinearGradient(0.0, inner_rect.top(), 0.0, inner_rect.top() + min(34.0, inner_rect.height() * 0.5))
-        if self._hovered and self._interactive:
-            acc = QColor(t["accent"])
-            acc.setAlpha(115 if is_dark else 90)
-            inner_grad.setColorAt(0.0, acc)
-        else:
-            inner_grad.setColorAt(0.0, QColor(255, 255, 255, 42 if is_dark else 235))
-        inner_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
-        p.setPen(QPen(QBrush(inner_grad), 1.0))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(inner_rect, max(1.0, r - 0.8), max(1.0, r - 0.8))
-        p.restore()
-
-        # 4. Continuous gradient outer metallic bevel rim (smoothly curved on all 4 corners!)
-        rim_grad = QLinearGradient(0.0, body.top(), 0.0, body.bottom())
-        if self._hovered and self._interactive:
-            rim_grad.setColorAt(0.0, QColor(t["accent_border_hover"]))
-            rim_grad.setColorAt(0.65, QColor(t["accent_border"]))
-            rim_grad.setColorAt(1.0, QColor(t["bevel_lo"]))
-        else:
-            rim_grad.setColorAt(0.0, QColor(t["bevel_hi"]))
-            rim_grad.setColorAt(0.35, QColor(t["border"]))
-            rim_grad.setColorAt(1.0, QColor(t["bevel_lo"]))
-        p.setPen(QPen(QBrush(rim_grad), 1.05))
+        # 4. Crisp hairline border
+        border_col = QColor(t["accent_border"] if (self._hovered and self._interactive) else t["border"])
+        p.setPen(QPen(border_col, 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(body, r, r)
         p.end()
@@ -1496,38 +1388,28 @@ class ToggleSwitch(QAbstractButton):
         rect = QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0)
         radius = rect.height() / 2.0
 
-        track_grad = QLinearGradient(0, 0, 0, self.height())
         if self.isChecked():
-            track_grad.setColorAt(0.0, QColor(_mix_hex(t["accent"], "#000000", 0.16)))
-            track_grad.setColorAt(1.0, QColor(_mix_hex(t["accent"], "#ffffff", 0.12)))
-            border_col = QColor(_mix_hex(t["accent"], "#000000", 0.22))
-            knob_x = self.width() - self.height() + 2.5
+            track_col = QColor(t["accent"])
+            border_col = QColor(t["accent"])
+            knob_col = QColor(t["on_accent"])
+            knob_x = self.width() - self.height() + 3.0
         else:
-            track_grad.setColorAt(0.0, QColor(t["input_top"]))
-            track_grad.setColorAt(1.0, QColor(t["bg_hover"]))
+            track_col = QColor(t["bg_hover"])
             border_col = QColor(t["border_2"])
-            knob_x = 2.5
+            knob_col = QColor(t["text_2"])
+            knob_x = 3.0
 
         p.setOpacity(0.5 if not self.isEnabled() else 1.0)
         p.setPen(QPen(border_col, 1.0))
-        p.setBrush(QBrush(track_grad))
+        p.setBrush(track_col)
         p.drawRoundedRect(rect, radius, radius)
 
-        # Tactile 3D raised thumb knob with contact shadow + top highlight
-        knob_d = self.height() - 5.0
-        knob_rect = QRectF(knob_x, 2.5, knob_d, knob_d)
+        knob_d = self.height() - 6.0
+        knob_rect = QRectF(knob_x, 3.0, knob_d, knob_d)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(0, 0, 0, 75))
-        p.drawEllipse(knob_rect.translated(0, 1.0))
-
-        knob_grad = QLinearGradient(knob_rect.topLeft(), knob_rect.bottomLeft())
-        if self.isChecked():
-            knob_grad.setColorAt(0.0, QColor("#ffffff"))
-            knob_grad.setColorAt(1.0, QColor("#cbd5e1") if t["is_dark"] else QColor("#e2e8f0"))
-        else:
-            knob_grad.setColorAt(0.0, QColor("#cbd5e1") if t["is_dark"] else QColor("#ffffff"))
-            knob_grad.setColorAt(1.0, QColor("#64748b") if t["is_dark"] else QColor("#cbd5e1"))
-        p.setBrush(QBrush(knob_grad))
+        p.setBrush(QColor(0, 0, 0, 35))
+        p.drawEllipse(knob_rect.translated(0.0, 0.7))
+        p.setBrush(knob_col)
         p.drawEllipse(knob_rect)
         p.end()
 
@@ -1603,19 +1485,9 @@ class SilkHeroBanner(QFrame):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPath(path)
 
-        # Subtle tactile top gloss sheen inside hero banner
-        sheen = QLinearGradient(0, 0, 0, h * 0.34)
-        sheen.setColorAt(0.0, QColor(255, 255, 255, 22 if t["is_dark"] else 90))
-        sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        p.fillRect(rect, sheen)
-
-        # Crisp beveled 3D border outline (bright top rim -> deep bottom shadow)
+        # Clean hairline border outline
         p.setClipping(False)
-        rim = QLinearGradient(0, 0, 0, h)
-        rim.setColorAt(0.0, QColor(t["bevel_hi"]))
-        rim.setColorAt(0.5, QColor(t["border"]))
-        rim.setColorAt(1.0, QColor(t["bevel_lo"]))
-        p.setPen(QPen(QBrush(rim), 1.3))
+        p.setPen(QPen(QColor(t["border"]), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(rect, 14.0, 14.0)
         p.end()

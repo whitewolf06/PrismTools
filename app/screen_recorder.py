@@ -532,14 +532,12 @@ class FloatingRecorderBar(QWidget):
             f"""
             QWidget {{ font-family: "{font}", "Segoe UI", Arial, sans-serif; }}
             QFrame#RecHudCard {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["card_top"]}, stop:1 {t["card_bottom"]});
+                background-color: {t["sidebar_bg"]};
                 border: 1px solid {t["border_2"]};
-                border-radius: 13px;
+                border-radius: 12px;
             }}
             QPushButton#RecStopBtn {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 #fda4af, stop:0.14 #fb7185, stop:1 #e11d48);
+                background-color: #e11d48;
                 color: #ffffff;
                 border: 1px solid #f43f5e;
                 border-radius: 8px;

@@ -323,10 +323,9 @@ class TrayPopoverWidget(QWidget):
                 font-family: "{font}", "Segoe UI", Arial, sans-serif;
             }}
             QFrame#TrayCard {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["card_top"]}, stop:0.15 {t["sidebar_bg"]}, stop:1 {t["sidebar_bottom"]});
+                background-color: {t["sidebar_bg"]};
                 border: 1px solid {t["border_2"]};
-                border-radius: 15px;
+                border-radius: 14px;
             }}
             QLabel#TrayBrand {{
                 color: {t["text"]};
@@ -349,16 +348,14 @@ class TrayPopoverWidget(QWidget):
                 color: {t["text"]};
             }}
             QFrame#TrayModeBox {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["input_top"]}, stop:0.22 {t["input_bg"]}, stop:1 {t["input_bottom"]});
+                background-color: {t["input_bg"]};
                 border: 1px solid {t["border"]};
-                border-radius: 11px;
+                border-radius: 10px;
             }}
             QPushButton#TrayModePrimary {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["accent_soft_hover"]}, stop:0.65 {t["accent_soft"]}, stop:1 {t["input_bg"]});
+                background-color: {t["accent_soft"]};
                 border: 1px solid {t["accent_border"]};
-                border-radius: 8px;
+                border-radius: 7px;
                 color: {t["accent"]};
                 font-size: 13px;
                 font-weight: 600;
@@ -372,7 +369,7 @@ class TrayPopoverWidget(QWidget):
             QPushButton#TrayModeSecondary {{
                 background-color: transparent;
                 border: 1px solid transparent;
-                border-radius: 8px;
+                border-radius: 7px;
                 color: {t["text_2"]};
                 font-size: 13px;
                 font-weight: 500;
@@ -380,8 +377,7 @@ class TrayPopoverWidget(QWidget):
                 min-height: 22px;
             }}
             QPushButton#TrayModeSecondary:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
+                background-color: {t["bg_soft"]};
                 border: 1px solid {t["border"]};
                 color: {t["text"]};
             }}
@@ -396,10 +392,9 @@ class TrayPopoverWidget(QWidget):
                 background: transparent;
             }}
             QFrame#TrayHotkeyBox {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["input_top"]}, stop:0.25 {t["input_bg"]}, stop:1 {t["bg_raised"]});
+                background-color: {t["bg_raised"]};
                 border: 1px solid {t["border"]};
-                border-radius: 10px;
+                border-radius: 9px;
             }}
             QLabel#TraySubHeader {{
                 color: {t["text_3"]};
@@ -413,11 +408,10 @@ class TrayPopoverWidget(QWidget):
                 background: transparent;
             }}
             QLabel#TrayKbd {{
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 {t["btn_top"]}, stop:1 {t["btn_bottom"]});
+                background-color: {t["input_bg"]};
                 color: {t["text"]};
                 border: 1px solid {t["border_2"]};
-                border-radius: 6px;
+                border-radius: 5px;
                 padding: 2px 7px;
                 font-family: "Cascadia Mono", Consolas, monospace;
                 font-size: 11px;
