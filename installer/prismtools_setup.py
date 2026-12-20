@@ -50,6 +50,7 @@ from app.styles import (
     apply_windows_titlebar_theme,
     build_app_palette,
     get_app_stylesheet,
+    load_legato_fonts,
     make_card,
     make_divider,
 )
@@ -613,6 +614,7 @@ class PrismInstallerWindow(QWidget):
 def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    load_legato_fonts()
     app.setPalette(build_app_palette("dark", "mint"))
     app.setStyleSheet(get_app_stylesheet("dark", "mint"))
     set_icon_theme("dark", "mint")

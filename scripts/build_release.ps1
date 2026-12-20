@@ -35,20 +35,18 @@ Write-Host "==> Step 1/3: Building PrismTools.exe..." -ForegroundColor Cyan
     --onedir `
     --name "PrismTools" `
     --icon "assets\icon.ico" `
-    --add-data "assets;assets" `
-    --add-data "bin;bin" `
     main.py
 
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of PrismTools failed." }
 
-# Ensure bin/ and assets/ live directly beside PrismTools.exe (for portable binary lookup)
+# Place bin/ and assets/ directly beside PrismTools.exe (avoids duplicating ffmpeg inside _internal/)
 $AppDist = Join-Path $Root "dist\PrismTools"
-if (-not (Test-Path (Join-Path $AppDist "bin\ffmpeg.exe"))) {
-    Copy-Item -Recurse -Force "bin" (Join-Path $AppDist "bin")
-}
-if (-not (Test-Path (Join-Path $AppDist "assets\icon.ico"))) {
-    Copy-Item -Recurse -Force "assets" (Join-Path $AppDist "assets")
-}
+if (Test-Path (Join-Path $AppDist "bin")) { Remove-Item -Recurse -Force (Join-Path $AppDist "bin") }
+if (Test-Path (Join-Path $AppDist "assets")) { Remove-Item -Recurse -Force (Join-Path $AppDist "assets") }
+Copy-Item -Recurse -Force "bin" (Join-Path $AppDist "bin")
+Copy-Item -Recurse -Force "assets" (Join-Path $AppDist "assets")
+Get-ChildItem -Path (Join-Path $AppDist "assets") -Filter "check_wk_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem -Path (Join-Path $AppDist "assets") -Filter "chevron_wk_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force
 
 # 2. Pack dist/PrismTools into build/payload.zip
 Write-Host "==> Step 2/3: Packaging payload.zip..." -ForegroundColor Cyan
@@ -64,6 +62,7 @@ Write-Host "==> Step 3/3: Building $SetupName.exe..." -ForegroundColor Cyan
     --noconfirm `
     --windowed `
     --onefile `
+    --paths "." `
     --name $SetupName `
     --icon "assets\icon.ico" `
     --add-data "build\payload.zip;." `
@@ -71,6 +70,9 @@ Write-Host "==> Step 3/3: Building $SetupName.exe..." -ForegroundColor Cyan
     installer\prismtools_setup.py
 
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of Setup failed." }
+
+# Clean generated .spec files from repo root
+Get-ChildItem -Path $Root -Filter "*.spec" -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $SetupExe = Join-Path $Root "dist\$SetupName.exe"
 Write-Host ""

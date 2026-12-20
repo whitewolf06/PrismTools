@@ -990,7 +990,7 @@ class SettingsPage(QWidget):
 
         self.upd_repo_edit = QLineEdit()
         self.upd_repo_edit.setMinimumWidth(0)
-        self.upd_repo_edit.setPlaceholderText("Например: whitewolf/PrismTools или https://github.com/user/PrismTools")
+        self.upd_repo_edit.setPlaceholderText("Например: whitewolf06/PrismTools или https://github.com/whitewolf06/PrismTools")
         self.upd_repo_edit.setClearButtonEnabled(True)
         self.upd_repo_edit.editingFinished.connect(self._save_general_settings)
         uc.addWidget(self.upd_repo_edit)

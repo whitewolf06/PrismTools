@@ -2,6 +2,13 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.12.1] — 2026-12-20
+- **Настройка автообновлений по умолчанию на `whitewolf06/PrismTools`** (`app/config.py`, `app/tab_settings.py`, `README.md`):
+  - Задан репозиторий обновлений по умолчанию `DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"` (подхватывается и для существующих `settings.json`, если поле было пустым).
+- **Улучшения сборки EXE и автономного установщика** (`app/config.py`, `installer/prismtools_setup.py`, `scripts/build_release.ps1`, `.gitignore`):
+  - В `get_assets_dir()` добавлен fallback на `sys._MEIPASS/assets`, чтобы `--onefile` установщик `PrismTools-Setup.exe` гарантированно загружал 3D-иконку призмы и шрифты `Gavia`.
+  - В `scripts/build_release.ps1` убрано дублирование `bin/` и `assets/` внутри `_internal/` (экономит ~130+ МБ в установщике), добавлена очистка `.spec`-файлов и добавлены `build/`, `dist/`, `*.spec` в `.gitignore`.
+
 ## [0.12.0] — 2026-12-20
 - **Ребрендинг в PrismTools и новая 3D-иконка оптической призмы**:
   - Приложение переименовано в **PrismTools** (заголовки окон, сайдбар, мини-трей, диалоги, уведомления, Single Instance key, `Запуск.vbs`, документация) с полной обратной совместимостью существующего `settings.json` и рабочей папки пользователя.

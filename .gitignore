@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 bin/*.exe
 bin/*.zip
+build/
+dist/
+*.spec
 settings.json
 assets/check_wk_*.png
 assets/chevron_wk_*.png

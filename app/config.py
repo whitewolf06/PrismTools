@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.12.0"
+APP_VERSION = "0.12.1"
+DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -110,7 +111,15 @@ def get_bin_dir() -> Path:
 
 
 def get_assets_dir() -> Path:
-    return get_app_dir() / "assets"
+    beside = get_app_dir() / "assets"
+    if beside.is_dir():
+        return beside
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "assets"
+        if bundled.is_dir():
+            return bundled
+    return beside
 
 
 def get_settings_path() -> Path:
@@ -398,7 +407,7 @@ class AppSettings:
     img_strip_exif: bool = True
 
     # Auto-updater (GitHub Releases "owner/repo")
-    update_repo: str = ""
+    update_repo: str = DEFAULT_UPDATE_REPO
     update_auto_check: bool = True
 
     # ---------- Resolved Effective Tool Directories ----------
@@ -577,6 +586,8 @@ def load_settings() -> AppSettings:
                         known["yt_use_custom_dir"] = True
                     if "shot_use_custom_dir" not in data and data.get("shot_output_dir"):
                         known["shot_use_custom_dir"] = True
+                if not known.get("update_repo"):
+                    known["update_repo"] = DEFAULT_UPDATE_REPO
                 return AppSettings(**known).normalized()
         except Exception:
             pass
