@@ -357,7 +357,7 @@ class ImageConverterTab(QWidget):
         root.addWidget(self.drop_zone)
 
         # 2. Cross-tool Screenshots library picker
-        self.lib_section = CollapsibleSection("Скриншоты из библиотеки WhiteKit (0)", expanded=False)
+        self.lib_section = CollapsibleSection("Скриншоты из библиотеки PrismTools (0)", expanded=False)
         lib_top = QHBoxLayout()
         lib_top.setSpacing(8)
         hint = QLabel("Добавляйте сохранённые скриншоты в очередь оптимизации в один клик:")
@@ -616,7 +616,7 @@ class ImageConverterTab(QWidget):
     def refresh_library_suggestions(self) -> None:
         self._lib_items = self.media_library.list_images_for_converter(limit=20) if self.media_library else []
         n = len(self._lib_items)
-        self.lib_section._title = f"Скриншоты из библиотеки WhiteKit ({n})"
+        self.lib_section._title = f"Скриншоты из библиотеки PrismTools ({n})"
         self.lib_section.set_expanded(self.lib_section.is_expanded())
         if n > 0 and not self._auto_expanded_lib:
             self._auto_expanded_lib = True

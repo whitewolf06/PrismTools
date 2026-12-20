@@ -195,7 +195,7 @@ class VideoToMp3Tab(QWidget):
         root.addWidget(self.drop_zone)
 
         # 2. Adaptive YouTube / WhiteKit Library Video Picker
-        self.lib_section = CollapsibleSection("Видео из YouTube / библиотеки WhiteKit (0)", expanded=False)
+        self.lib_section = CollapsibleSection("Видео из YouTube / библиотеки PrismTools (0)", expanded=False)
         lib_top = QHBoxLayout()
         lib_top.setSpacing(8)
         lib_hint = QLabel("Нажмите «+ В очередь», чтобы извлечь звук без поиска файла в Проводнике")
@@ -377,7 +377,7 @@ class VideoToMp3Tab(QWidget):
             self._library_videos = self.media_library.list_videos_for_mp3(limit=16)
 
         n = len(self._library_videos)
-        self.lib_section._title = f"Видео из YouTube / библиотеки WhiteKit ({n})"
+        self.lib_section._title = f"Видео из YouTube / библиотеки PrismTools ({n})"
         self.lib_section.set_expanded(self.lib_section.is_expanded())
 
         if n > 0 and not self._auto_expanded_lib:

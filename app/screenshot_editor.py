@@ -673,7 +673,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self._titlebar_synced = False
         self._fitted_once = False
 
-        self.setWindowTitle("Редактор скриншота — WhiteKit")
+        self.setWindowTitle("Редактор скриншота — PrismTools")
         icon_path = get_assets_dir() / "icon.ico"
         if icon_path.is_file():
             self.setWindowIcon(QIcon(str(icon_path)))

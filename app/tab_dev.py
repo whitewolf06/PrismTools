@@ -453,7 +453,7 @@ class DevPocketTab(QWidget):
 
         self.json_edit = QPlainTextEdit()
         self.json_edit.setObjectName("CodeEdit")
-        self.json_edit.setPlaceholderText('{\n  "service": "WhiteKit",\n  "offline": true\n}')
+        self.json_edit.setPlaceholderText('{\n  "service": "PrismTools",\n  "offline": true\n}')
         self.json_edit.setMinimumHeight(400)
         cl.addWidget(self.json_edit, stretch=1)
 

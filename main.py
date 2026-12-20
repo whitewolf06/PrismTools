@@ -1,4 +1,4 @@
-"""WhiteKit desktop multitool entry point with single-instance guard."""
+"""PrismTools desktop multitool entry point with single-instance guard."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.config import APP_NAME, get_assets_dir, load_settings
 from app.main_window import MainWindow
 from app.styles import build_app_palette, get_app_stylesheet, load_legato_fonts
 
-_INSTANCE_KEY = "WhiteWolf_WhiteKit_SingleInstance_v1"
+_INSTANCE_KEY = "WhiteWolf_PrismTools_SingleInstance_v1"
 
 
 def _set_windows_app_id() -> None:

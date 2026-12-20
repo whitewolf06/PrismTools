@@ -11,8 +11,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
 
-APP_NAME = "WhiteKit"
-APP_VERSION = "0.11.0"
+APP_NAME = "PrismTools"
+APP_VERSION = "0.12.0"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
     "shots": "Screenshots",
@@ -138,14 +138,14 @@ def safe_is_file(path: str | Path) -> bool:
 
 
 def get_default_workspace_root() -> str:
-    """Suggested default unified WhiteKit workspace directory."""
+    """Suggested default unified PrismTools workspace directory."""
     docs = Path.home() / "Documents"
     if safe_is_dir(docs):
-        return str(docs / "WhiteKit")
+        return str(docs / "PrismTools")
     downloads = Path.home() / "Downloads"
     if safe_is_dir(downloads):
-        return str(downloads / "WhiteKit")
-    return str(Path.home() / "WhiteKit")
+        return str(downloads / "PrismTools")
+    return str(Path.home() / "PrismTools")
 
 
 def get_default_downloads_dir() -> str:
@@ -366,6 +366,7 @@ class AppSettings:
     shot_output_dir: str = ""  # custom override path when shot_use_custom_dir=True
     shot_format: str = "png"  # "png" | "jpg"
     shot_naming: str = "screenshot_ymd"
+    shot_view_mode: str = "grid"  # "list" | "grid" | "large"
     shot_after_capture: str = "toast"  # "toast" or "editor"
     shot_auto_save: bool = False
     shot_hide_window: bool = True
@@ -395,6 +396,10 @@ class AppSettings:
     img_output_mode: str = "workspace"  # "workspace" | "source" | "custom"
     img_custom_dir: str = ""
     img_strip_exif: bool = True
+
+    # Auto-updater (GitHub Releases "owner/repo")
+    update_repo: str = ""
+    update_auto_check: bool = True
 
     # ---------- Resolved Effective Tool Directories ----------
     def get_workspace_subdir(self, category: str) -> str:

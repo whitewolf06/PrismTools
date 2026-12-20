@@ -536,7 +536,7 @@ class YouTubeTab(QWidget):
             self.cookies_btn.setText(f"Cookies: {bname} ▾")
             self.cookies_btn.setObjectName("SoftSmallButton")
             self.cookies_btn.setToolTip(
-                f"Активны cookies {bname}. Если браузер открыт и блокирует файл, WhiteKit автоматически скачает без них. Нажмите, чтобы переключить."
+                f"Активны cookies {bname}. Если браузер открыт и блокирует файл, PrismTools автоматически скачает без них. Нажмите, чтобы переключить."
             )
         else:
             self.cookies_btn.setText("Cookies: выкл ▾")

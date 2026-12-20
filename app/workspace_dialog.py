@@ -81,7 +81,7 @@ class WorkspaceSetupDialog(QDialog):
         root.addLayout(head)
 
         desc = QLabel(
-            "Выберите базовую директорию для файлов WhiteKit. Внутри автоматически зарезервируются "
+            "Выберите базовую директорию для файлов PrismTools. Внутри автоматически зарезервируются "
             "подпапки по категориям, чтобы инструменты видели скачанные видео и аудио друг друга. "
             "Для любого инструмента вы всегда сможете указать отдельную папку в «Настройках»."
         )
@@ -93,7 +93,7 @@ class WorkspaceSetupDialog(QDialog):
         dir_row = QHBoxLayout()
         dir_row.setSpacing(8)
         self.root_edit = QLineEdit(self.settings.workspace_root or get_default_workspace_root())
-        self.root_edit.setPlaceholderText("Укажите базовую папку WhiteKit...")
+        self.root_edit.setPlaceholderText("Укажите базовую папку PrismTools...")
         self.root_edit.textChanged.connect(self._refresh_preview)
         dir_row.addWidget(self.root_edit, stretch=1)
 
@@ -192,7 +192,7 @@ class WorkspaceSetupDialog(QDialog):
 
     def _choose_dir(self) -> None:
         start = self.root_edit.text().strip() or get_default_workspace_root()
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите общую рабочую папку WhiteKit", start)
+        chosen = QFileDialog.getExistingDirectory(self, "Выберите общую рабочую папку PrismTools", start)
         if chosen:
             self.root_edit.setText(chosen)
 

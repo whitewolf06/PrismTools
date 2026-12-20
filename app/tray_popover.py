@@ -149,7 +149,7 @@ class TrayPopoverWidget(QWidget):
         self.settings_btn.setObjectName("TrayIconBtn")
         self.settings_btn.setFixedSize(32, 32)
         bind_icon(self.settings_btn, "settings", 24)
-        self.settings_btn.setToolTip("Настройки WhiteKit")
+        self.settings_btn.setToolTip(f"Настройки {APP_NAME}")
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings_btn.clicked.connect(self._on_open_settings)
         head.addWidget(self.settings_btn)
@@ -286,7 +286,7 @@ class TrayPopoverWidget(QWidget):
         links_v.addWidget(self.yt_clip_row)
 
         self.folder_row = _PopoverActionRow("folder", f"Папка {APP_NAME}", trailing="›")
-        self.folder_row.setToolTip("Открыть общую рабочую папку приложения WhiteKit")
+        self.folder_row.setToolTip(f"Открыть общую рабочую папку приложения {APP_NAME}")
         self.folder_row.clicked.connect(lambda: self._on_open_folder("workspace"))
         links_v.addWidget(self.folder_row)
 

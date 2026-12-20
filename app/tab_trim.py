@@ -499,7 +499,7 @@ class AudioTrimTab(QWidget):
         root.addWidget(self.file_card)
 
         # 1b. Adaptive Cross-Tool Media Library Picker (YouTube / MP3 / Clips)
-        self.lib_section = CollapsibleSection("Выбрать из библиотеки WhiteKit (0)", expanded=False)
+        self.lib_section = CollapsibleSection("Выбрать из библиотеки PrismTools (0)", expanded=False)
         lib_bar = QHBoxLayout()
         lib_bar.setSpacing(8)
         self.lib_filter_ctrl = SegmentedControl(
@@ -514,7 +514,7 @@ class AudioTrimTab(QWidget):
         self.lib_refresh_btn.setFixedSize(34, 30)
         self.lib_refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
         self.lib_refresh_btn.setIconSize(QSize(20, 20))
-        self.lib_refresh_btn.setToolTip("Обновить список файлов из библиотеки WhiteKit")
+        self.lib_refresh_btn.setToolTip("Обновить список файлов из библиотеки PrismTools")
         self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
         lib_bar.addWidget(self.lib_refresh_btn)
@@ -853,7 +853,7 @@ class AudioTrimTab(QWidget):
             )
 
         total = len(self._lib_items)
-        self.lib_section._title = f"Выбрать из библиотеки WhiteKit ({total})"
+        self.lib_section._title = f"Выбрать из библиотеки PrismTools ({total})"
         self.lib_section.set_expanded(self.lib_section.is_expanded())
 
         if total > 0 and not self._file_path and not self._auto_expanded_lib:

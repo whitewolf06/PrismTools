@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QThread, Signal
+from PySide6.QtCore import QSize, Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -41,8 +43,14 @@ from .hotkeys import (
 )
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
-from .styles import SegmentedControl, ToggleSwitch, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider
 from .toast import show_toast
+from .updater import (
+    UpdateCheckWorker,
+    UpdateDownloadWorker,
+    launch_downloaded_installer,
+    normalize_github_repo,
+)
 from .wasapi_capture import list_microphones
 from .workers import YtDlpUpdateWorker, get_yt_dlp_version
 
@@ -96,6 +104,7 @@ class SettingsPage(QWidget):
     screenshots_dir_changed = Signal()
     storage_paths_changed = Signal()
     yt_dlp_version_changed = Signal(str)
+    quit_for_update_requested = Signal()
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -103,6 +112,9 @@ class SettingsPage(QWidget):
         self._loading = False
         self._version_worker: Optional[_VersionCheckWorker] = None
         self._update_worker: Optional[YtDlpUpdateWorker] = None
+        self._app_update_check_worker: Optional[UpdateCheckWorker] = None
+        self._app_update_dl_worker: Optional[UpdateDownloadWorker] = None
+        self._latest_release_info: dict = {}
         self._yt_dlp_version: str = ""
 
         self._section_cards: dict[str, QFrame] = {}
@@ -140,6 +152,7 @@ class SettingsPage(QWidget):
                 ("video", "Видео и фото"),
                 ("yt", "Загрузчик"),
                 ("audio", "Аудио и MP3"),
+                ("updates", "Обновления"),
             ],
             wrap=True,
         )
@@ -162,7 +175,7 @@ class SettingsPage(QWidget):
         ws_head = QHBoxLayout()
         ws_head.setSpacing(10)
         ws_head.addWidget(SkeuoIconLabel("folder", 36))
-        ws_title = QLabel("Общая рабочая папка WhiteKit")
+        ws_title = QLabel(f"Общая рабочая папка {APP_NAME}")
         ws_title.setObjectName("DropTitle")
         ws_head.addWidget(ws_title)
         ws_head.addStretch()
@@ -399,7 +412,7 @@ class SettingsPage(QWidget):
         self.shot_hide_window_switch.toggled.connect(self._save_general_settings)
         sc.addWidget(
             _make_setting_row(
-                "Скрывать окно WhiteKit при съёмке кнопкой",
+                f"Скрывать окно {APP_NAME} при съёмке кнопкой",
                 "Временно прячет главное окно перед захватом, если вы запускаете скриншот из интерфейса.",
                 self.shot_hide_window_switch,
             )
@@ -771,7 +784,7 @@ class SettingsPage(QWidget):
         yc.addWidget(
             _make_setting_row(
                 "Cookies для авторизации",
-                "Если открытый Chrome/Edge блокирует файл cookies, WhiteKit автоматически скачает без них. Для закрытых видео надёжнее всего «Файл cookies.txt» или Firefox.",
+                f"Если открытый Chrome/Edge блокирует файл cookies, {APP_NAME} автоматически скачает без них. Для закрытых видео надёжнее всего «Файл cookies.txt» или Firefox.",
                 self.yt_cookies_combo,
             )
         )
@@ -874,7 +887,7 @@ class SettingsPage(QWidget):
         auc.addWidget(
             _make_setting_row(
                 "Сохранение «Видео → MP3»",
-                "Общая категория WhiteKit, папка исходного видео или произвольная директория.",
+                f"Общая категория {APP_NAME}, папка исходного видео или произвольная директория.",
                 self.mp3_folder_mode,
             )
         )
@@ -936,6 +949,89 @@ class SettingsPage(QWidget):
 
         root.addWidget(audio_card)
         self._section_cards["audio"] = audio_card
+
+        # ------------------------------------------------------------------
+        # Section 5: About & GitHub Releases Auto-Updater
+        # ------------------------------------------------------------------
+        upd_card = make_card()
+        uc = QVBoxLayout(upd_card)
+        uc.setContentsMargins(16, 14, 16, 14)
+        uc.setSpacing(12)
+
+        upd_head = QHBoxLayout()
+        upd_head.setSpacing(10)
+        upd_head.addWidget(SkeuoIconLabel("brand", 36))
+        upd_title_v = QVBoxLayout()
+        upd_title_v.setContentsMargins(0, 0, 0, 0)
+        upd_title_v.setSpacing(1)
+        upd_title = QLabel(f"О программе и обновления {APP_NAME}")
+        upd_title.setObjectName("DropTitle")
+        upd_title.setWordWrap(True)
+        upd_title_v.addWidget(upd_title)
+        upd_sub = QLabel(f"Текущая версия: v{APP_VERSION} · Автообновление через GitHub Releases")
+        upd_sub.setObjectName("MutedLabel")
+        upd_title_v.addWidget(upd_sub)
+        upd_head.addLayout(upd_title_v, stretch=1)
+        uc.addLayout(upd_head)
+
+        self.upd_auto_switch = ToggleSwitch()
+        self.upd_auto_switch.toggled.connect(self._save_general_settings)
+        uc.addWidget(
+            _make_setting_row(
+                "Проверять обновления при запуске",
+                "Один тихий запрос в фоне после старта — без нагрузки в простое.",
+                self.upd_auto_switch,
+            )
+        )
+
+        repo_lbl = QLabel("Репозиторий GitHub для обновлений (owner/repo)")
+        repo_lbl.setObjectName("SectionTitle")
+        uc.addWidget(repo_lbl)
+
+        self.upd_repo_edit = QLineEdit()
+        self.upd_repo_edit.setMinimumWidth(0)
+        self.upd_repo_edit.setPlaceholderText("Например: whitewolf/PrismTools или https://github.com/user/PrismTools")
+        self.upd_repo_edit.setClearButtonEnabled(True)
+        self.upd_repo_edit.editingFinished.connect(self._save_general_settings)
+        uc.addWidget(self.upd_repo_edit)
+
+        upd_btn_row = FlowLayout(h_spacing=8, v_spacing=8)
+        self.check_app_upd_btn = QPushButton("Проверить обновления")
+        self.check_app_upd_btn.setObjectName("SoftButton")
+        self.check_app_upd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.check_app_upd_btn.clicked.connect(lambda: self.check_app_updates(silent=False))
+        upd_btn_row.addWidget(self.check_app_upd_btn)
+
+        self.install_app_upd_btn = QPushButton("Скачать и установить")
+        self.install_app_upd_btn.setObjectName("PrimaryButton")
+        self.install_app_upd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.install_app_upd_btn.clicked.connect(self._download_and_install_update)
+        self.install_app_upd_btn.setVisible(False)
+        upd_btn_row.addWidget(self.install_app_upd_btn)
+
+        self.open_release_btn = QPushButton("Открыть релиз на GitHub")
+        self.open_release_btn.setObjectName("GhostButton")
+        self.open_release_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.open_release_btn.clicked.connect(self._open_latest_release_page)
+        self.open_release_btn.setVisible(False)
+        upd_btn_row.addWidget(self.open_release_btn)
+        uc.addLayout(upd_btn_row)
+
+        self.app_upd_progress = QProgressBar()
+        self.app_upd_progress.setRange(0, 100)
+        self.app_upd_progress.setValue(0)
+        self.app_upd_progress.setTextVisible(False)
+        self.app_upd_progress.setVisible(False)
+        uc.addWidget(self.app_upd_progress)
+
+        self.app_upd_banner = QLabel("")
+        self.app_upd_banner.setObjectName("BannerNormal")
+        self.app_upd_banner.setWordWrap(True)
+        self.app_upd_banner.setVisible(False)
+        uc.addWidget(self.app_upd_banner)
+
+        root.addWidget(upd_card)
+        self._section_cards["updates"] = upd_card
         root.addStretch(1)
 
     # ---------- Load / Sync ----------
@@ -1005,6 +1101,10 @@ class SettingsPage(QWidget):
                 self.mp3_bitrate_combo.setCurrentIndex(br_idx)
             self.mp3_folder_mode.set_value(self.settings.mp3_output_mode, emit=False)
             self.trim_folder_mode.set_value(self.settings.trim_output_mode, emit=False)
+
+            # Updates
+            self.upd_auto_switch.setChecked(self.settings.update_auto_check)
+            self.upd_repo_edit.setText(self.settings.update_repo)
         finally:
             self._loading = False
 
@@ -1025,7 +1125,7 @@ class SettingsPage(QWidget):
     def focus_section(self, key: str = "all") -> None:
         if key == "images":
             key = "video"
-        if key not in ("all", "storage", "appearance", "shots", "video", "yt", "audio"):
+        if key not in ("all", "storage", "appearance", "shots", "video", "yt", "audio", "updates"):
             key = "all"
         self.category_filter.set_value(key, emit=False)
         self._on_category_changed(key)
@@ -1167,6 +1267,9 @@ class SettingsPage(QWidget):
         self.settings.yt_proxy = self.yt_proxy_edit.text().strip()
         self.settings.yt_cookies_browser = str(self.yt_cookies_combo.currentData() or "none")
         self.settings.yt_cookies_file = self.yt_cookies_file_edit.text().strip()
+        self.settings.update_auto_check = self.upd_auto_switch.isChecked()
+        raw_repo = self.upd_repo_edit.text().strip()
+        self.settings.update_repo = normalize_github_repo(raw_repo) or raw_repo
         save_settings(self.settings)
         self.settings_updated.emit()
 
@@ -1201,7 +1304,7 @@ class SettingsPage(QWidget):
     # ---------- Folder Pickers ----------
     def _choose_workspace_root(self) -> None:
         start = self.settings.workspace_root
-        chosen = QFileDialog.getExistingDirectory(self, "Выберите общую рабочую папку WhiteKit", start)
+        chosen = QFileDialog.getExistingDirectory(self, f"Выберите общую рабочую папку {APP_NAME}", start)
         if chosen:
             prev_shots = self.settings.get_shots_dir()
             self.settings.apply_workspace_root(chosen, reset_overrides=False)
@@ -1455,13 +1558,153 @@ class SettingsPage(QWidget):
         self.update_ytdlp_btn.setText("Обновить yt-dlp")
 
     def is_busy(self) -> bool:
-        return self._update_worker is not None and self._update_worker.isRunning()
+        return (
+            (self._update_worker is not None and self._update_worker.isRunning())
+            or (self._app_update_dl_worker is not None and self._app_update_dl_worker.isRunning())
+        )
 
     def wait_for_stop(self) -> None:
         if self._update_worker is not None and self._update_worker.isRunning():
             self._update_worker.wait(5000)
         if self._version_worker is not None and self._version_worker.isRunning():
             self._version_worker.wait(2000)
+        if self._app_update_check_worker is not None and self._app_update_check_worker.isRunning():
+            self._app_update_check_worker.wait(2000)
+        if self._app_update_dl_worker is not None and self._app_update_dl_worker.isRunning():
+            self._app_update_dl_worker.cancel()
+            self._app_update_dl_worker.wait(3000)
+
+    # ---------- PrismTools GitHub Releases Auto-Updater ----------
+    def _set_app_upd_banner(self, text: str, kind: str = "normal") -> None:
+        names = {
+            "normal": "BannerNormal",
+            "success": "BannerSuccess",
+            "error": "BannerError",
+            "warning": "BannerWarning",
+        }
+        self.app_upd_banner.setText(text)
+        self.app_upd_banner.setObjectName(names.get(kind, "BannerNormal"))
+        self.app_upd_banner.style().unpolish(self.app_upd_banner)
+        self.app_upd_banner.style().polish(self.app_upd_banner)
+        self.app_upd_banner.setVisible(bool(text))
+
+    def check_app_updates(self, silent: bool = False, on_available=None) -> None:
+        if self._app_update_check_worker is not None and self._app_update_check_worker.isRunning():
+            return
+        repo = normalize_github_repo(self.upd_repo_edit.text() or self.settings.update_repo)
+        if not repo:
+            if not silent:
+                self._set_app_upd_banner(
+                    "Сначала укажите репозиторий GitHub (например: whitewolf/PrismTools).",
+                    "warning",
+                )
+            return
+
+        if not silent:
+            self.check_app_upd_btn.setEnabled(False)
+            self.check_app_upd_btn.setText("Проверка…")
+            self._set_app_upd_banner(f"Проверяем релизы в {repo}…", "normal")
+
+        w = UpdateCheckWorker(repo=repo, proxy=self.settings.yt_proxy, parent=self)
+        w.check_finished.connect(
+            lambda ok, info, err, s=silent, cb=on_available: self._on_app_update_checked(ok, info, err, s, cb)
+        )
+        w.finished.connect(self._on_app_update_check_done)
+        self._app_update_check_worker = w
+        w.start()
+
+    def _on_app_update_checked(
+        self,
+        ok: bool,
+        info: dict,
+        err: str,
+        silent: bool,
+        on_available=None,
+    ) -> None:
+        if not ok:
+            if not silent:
+                self._set_app_upd_banner(err, "error")
+                show_toast("Ошибка проверки обновлений", err, kind="error")
+            return
+
+        self._latest_release_info = info
+        latest_ver = info.get("latest_version", "")
+        has_upd = bool(info.get("has_update"))
+        self.open_release_btn.setVisible(bool(info.get("html_url")))
+
+        if has_upd:
+            has_asset = bool(info.get("asset_url"))
+            self.install_app_upd_btn.setVisible(has_asset)
+            self.install_app_upd_btn.setText(f"Скачать и установить v{latest_ver}")
+            summary = f"Доступна новая версия {APP_NAME} v{latest_ver} (установлена v{APP_VERSION})."
+            self._set_app_upd_banner(summary, "success")
+            if on_available is not None:
+                on_available(latest_ver)
+            elif not silent:
+                show_toast(
+                    f"Доступно обновление v{latest_ver}",
+                    "Нажмите «Скачать и установить» в разделе Обновления.",
+                    kind="info",
+                )
+        else:
+            self.install_app_upd_btn.setVisible(False)
+            if not silent:
+                msg = f"Установлена актуальная версия {APP_NAME} v{APP_VERSION}."
+                self._set_app_upd_banner(msg, "success")
+                show_toast("Обновлений нет", msg, kind="success", duration_ms=2600)
+
+    def _on_app_update_check_done(self) -> None:
+        self._app_update_check_worker = None
+        self.check_app_upd_btn.setEnabled(True)
+        self.check_app_upd_btn.setText("Проверить обновления")
+
+    def _download_and_install_update(self) -> None:
+        if self._app_update_dl_worker is not None and self._app_update_dl_worker.isRunning():
+            return
+        asset_url = str(self._latest_release_info.get("asset_url") or "")
+        asset_name = str(self._latest_release_info.get("asset_name") or "")
+        if not asset_url:
+            self._open_latest_release_page()
+            return
+
+        self.install_app_upd_btn.setEnabled(False)
+        self.check_app_upd_btn.setEnabled(False)
+        self.app_upd_progress.setValue(0)
+        self.app_upd_progress.setVisible(True)
+        self._set_app_upd_banner(f"Скачиваем {asset_name}…", "normal")
+
+        w = UpdateDownloadWorker(asset_url=asset_url, asset_name=asset_name, proxy=self.settings.yt_proxy, parent=self)
+        w.progress_changed.connect(self._on_app_update_dl_progress)
+        w.download_finished.connect(self._on_app_update_downloaded)
+        w.finished.connect(self._on_app_update_dl_done)
+        self._app_update_dl_worker = w
+        w.start()
+
+    def _on_app_update_dl_progress(self, pct: int, status: str) -> None:
+        self.app_upd_progress.setValue(pct)
+        self._set_app_upd_banner(status, "normal")
+
+    def _on_app_update_downloaded(self, ok: bool, local_path: str, err: str) -> None:
+        if not ok or not local_path:
+            self._set_app_upd_banner(err or "Не удалось скачать обновление.", "error")
+            show_toast("Ошибка загрузки обновления", err or "Повторите позже.", kind="error")
+            return
+        self.app_upd_progress.setValue(100)
+        self._set_app_upd_banner("Обновление скачано — запускаем установщик…", "success")
+        if launch_downloaded_installer(local_path):
+            self.quit_for_update_requested.emit()
+        else:
+            self._set_app_upd_banner(f"Файл скачан: {local_path}", "warning")
+
+    def _on_app_update_dl_done(self) -> None:
+        self._app_update_dl_worker = None
+        self.install_app_upd_btn.setEnabled(True)
+        self.check_app_upd_btn.setEnabled(True)
+
+    def _open_latest_release_page(self) -> None:
+        url = str(self._latest_release_info.get("html_url") or "")
+        if url:
+            QDesktopServices.openUrl(QUrl(url))
 
     def _populate_microphones(self, select_id: Optional[str] = None) -> None:
         target = select_id if select_id is not None else self.settings.rec_mic_device
@@ -1487,3 +1730,4 @@ class SettingsPage(QWidget):
         self.shot_hide_window_switch.update()
         self.rec_sys_audio_switch.update()
         self.rec_mic_switch.update()
+        self.upd_auto_switch.update()

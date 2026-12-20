@@ -216,6 +216,23 @@ class MainWindow(QMainWindow):
         # Initial library badge & tray info sync
         self._on_shots_library_changed(self.screenshot_tab.get_latest_shot_summary()[2])
 
+        # Optional one-shot silent GitHub Releases check (0% idle CPU after firing)
+        if self.settings.update_auto_check and self.settings.update_repo.strip():
+            QTimer.singleShot(4500, self._check_updates_silently)
+
+    def _check_updates_silently(self) -> None:
+        def _notify(ver: str) -> None:
+            self.toasts.show_toast(
+                f"Доступно обновление {APP_NAME} v{ver}",
+                "Откройте «Настройки → Обновления», чтобы скачать и установить.",
+                kind="info",
+                duration_ms=7500,
+                action_label="Обновить",
+                on_action=lambda: (self.navigate_to("settings"), self.settings_page.focus_section("updates")),
+            )
+
+        self.settings_page.check_app_updates(silent=True, on_available=_notify)
+
     def _build_shell(self) -> None:
         central = QWidget()
         shell_h = QHBoxLayout(central)
@@ -436,6 +453,7 @@ class MainWindow(QMainWindow):
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
         self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
         self.settings_page.yt_dlp_version_changed.connect(self.overview_page.set_yt_dlp_version)
+        self.settings_page.quit_for_update_requested.connect(self.quit_application)
 
     def _connect_tray_popover(self) -> None:
         self.tray_popover.capture_requested.connect(
@@ -885,9 +903,9 @@ class MainWindow(QMainWindow):
                 self._tray_hint_shown = True
                 area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
                 hint = (
-                    f"WhiteKit свёрнут в трей. Скриншот области: {area_hk}. Нажмите на иконку в трее для мини-панели."
+                    f"{APP_NAME} свёрнут в трей. Скриншот области: {area_hk}. Нажмите на иконку в трее для мини-панели."
                     if area_hk
-                    else "WhiteKit свёрнут в трей. Нажмите на иконку в трее для быстрого доступа."
+                    else f"{APP_NAME} свёрнут в трей. Нажмите на иконку в трее для быстрого доступа."
                 )
                 self._tray.showMessage(APP_NAME, hint, self._app_icon, 2500)
             return
@@ -902,7 +920,7 @@ class MainWindow(QMainWindow):
         ):
             reply = QMessageBox.question(
                 self,
-                "Закрыть WhiteKit?",
+                f"Закрыть {APP_NAME}?",
                 "Сейчас выполняется конвертация, загрузка, нарезка или обновление yt-dlp.\n"
                 "Остановить операцию и закрыть приложение?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
