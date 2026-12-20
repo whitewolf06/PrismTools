@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.12.1"
+APP_VERSION = "0.12.2"
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {

@@ -2,6 +2,10 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.12.2] — 2026-12-20
+- **Скрипт сборки релиза (`scripts/build_release.ps1`)**:
+  - Заменена медленная и несовместимая с headless-терминалами команда `Compress-Archive` на упаковку через Python `zipfile` (`ZIP_DEFLATED`) с `$ProgressPreference = "SilentlyContinue"`, а также добавлен флаг `-SkipAppBuild` для быстрой пересборки одного установщика.
+
 ## [0.12.1] — 2026-12-20
 - **Настройка автообновлений по умолчанию на `whitewolf06/PrismTools`** (`app/config.py`, `app/tab_settings.py`, `README.md`):
   - Задан репозиторий обновлений по умолчанию `DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"` (подхватывается и для существующих `settings.json`, если поле было пустым).
