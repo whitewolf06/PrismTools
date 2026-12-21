@@ -1,10 +1,31 @@
-/* PrismTools Landing JS: live GitHub Releases metadata + permanent Setup.exe + portable ZIP link */
+/* PrismTools Landing JS: Legato UI theme switcher + live GitHub Releases resolver + copy helper */
 (function () {
   var REPO = "whitewolf06/PrismTools";
   var PERMANENT_SETUP_URL = "https://github.com/" + REPO + "/releases/latest/download/PrismTools-Setup.exe";
   var FALLBACK_RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
 
-  // Persist explicit user clicks on RU / EN links so browser auto-redirect respects choice
+  // 1. Live Legato Dark / Legato Light theme toggle (Dark-First default)
+  var root = document.documentElement;
+  try {
+    var savedTheme = localStorage.getItem("prism_theme");
+    if (savedTheme === "legato" || savedTheme === "legato-dark") {
+      root.setAttribute("data-wl-theme", savedTheme);
+    }
+  } catch (e) {}
+
+  var themeBtn = document.querySelector("[data-theme-toggle]");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      var cur = root.getAttribute("data-wl-theme") === "legato" ? "legato" : "legato-dark";
+      var next = cur === "legato-dark" ? "legato" : "legato-dark";
+      root.setAttribute("data-wl-theme", next);
+      try {
+        localStorage.setItem("prism_theme", next);
+      } catch (e) {}
+    });
+  }
+
+  // 2. Persist explicit RU / EN selection
   document.querySelectorAll("[data-set-lang]").forEach(function (el) {
     el.addEventListener("click", function () {
       try {
@@ -13,7 +34,23 @@
     });
   });
 
-  // Live GitHub Releases API fetch (non-blocking)
+  // 3. Copy-command helper in the quick-start band
+  document.querySelectorAll("[data-copy-text]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = btn.getAttribute("data-copy-text") || "";
+      if (!text || !navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(function () {
+        var orig = btn.textContent;
+        var isEn = (root.lang || "").toLowerCase().indexOf("en") === 0;
+        btn.textContent = isEn ? "Copied ✓" : "Скопировано ✓";
+        setTimeout(function () {
+          btn.textContent = orig;
+        }, 1800);
+      });
+    });
+  });
+
+  // 4. Live GitHub Releases API fetch (non-blocking)
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
     headers: { Accept: "application/vnd.github+json" }
   })
@@ -47,7 +84,7 @@
           : rel.html_url || FALLBACK_RELEASES_URL;
 
       var sizeMb = anySetup && anySetup.size ? (anySetup.size / (1024 * 1024)).toFixed(0) : "";
-      var isEn = (document.documentElement.lang || "").toLowerCase().indexOf("en") === 0;
+      var isEn = (root.lang || "").toLowerCase().indexOf("en") === 0;
       var isWebSetup = Boolean(exactSetup);
 
       document.querySelectorAll("[data-download-btn]").forEach(function (btn) {
@@ -74,7 +111,9 @@
         var zipMb = portableZip.size ? " (" + (portableZip.size / (1024 * 1024)).toFixed(0) + (isEn ? " MB)" : " МБ)") : "";
         document.querySelectorAll("[data-portable-link]").forEach(function (el) {
           el.setAttribute("href", portableZip.browser_download_url);
-          el.textContent = (isEn ? "Portable ZIP" : "Портативный ZIP") + zipMb;
+          if (el.hasAttribute("data-portable-short")) {
+            el.textContent = (isEn ? "Portable ZIP" : "Портативный ZIP") + zipMb;
+          }
         });
       }
     })

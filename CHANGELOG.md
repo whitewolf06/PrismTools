@@ -2,6 +2,11 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.14.1] — 2026-12-22
+- **Редизайн двуязычного SEO-лендинга (`docs/`) на официальных стилях Legato UI (`legato-ui.ru`)**:
+  - Подтянуты официальные CSS-слои `Legato UI` (`reset.css`, `base.css` + 5 компонентных файлов, `primitives.css`, темы `legato.css` и `legato-dark.css`) и локальные шрифты `Legato Sans` (`Gavia-*.ttf`) в `docs/assets/vendor/legato-ui/` и `docs/assets/fonts/` — чистый статический CSS без Vue-рантайма и с сохранением 100% SEO-индексации.
+  - Переверстаны `docs/index.html` (RU) и `docs/en/index.html` (EN) на нативных компонентах Legato UI (`.wl-btn`, `.wl-card`, `.wl-tag`, `.wl-segmented`, `.wl-acc`) с Dark-First темой (`data-wl-theme="legato-dark"`), живым переключателем `Legato Dark / Light` без мерцания, блоком быстрой установки с PowerShell-командой и кнопкой копирования, ссылками на `gorbach-dev.ru` и `legato-ui.ru`.
+
 ## [0.14.0] — 2026-12-22
 - **Лёгкий независимый от версии онлайн-установщик `PrismTools-Setup.exe` + портативный архив `PrismTools-vX.Y.Z-win64.zip`**:
   - Переработан графический установщик ([`installer/prismtools_setup.py`](installer/prismtools_setup.py)) в гибридный Web Bootstrap Installer: при запуске сам определяет последний релиз на GitHub (с автоматическим обходом лимитов GitHub API через редирект `/releases/latest`), скачивает свежий `PrismTools-vX.Y.Z-win64.zip` с прогресс-баром, скоростью и кнопкой отмены, распаковывает с сохранением `settings.json` и регистрирует приложение с фактической установленной версией.
