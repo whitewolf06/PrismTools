@@ -2,6 +2,9 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.13.3] — 2026-12-22
+- **Исправлен деплой GitHub Pages (`.github/workflows/pages.yml`)**: разделены `build` и `deploy` job и обновлён `actions/upload-pages-artifact@v4` для стабильной передачи артефакта `github-pages` в `actions/deploy-pages@v4`.
+
 ## [0.13.2] — 2026-12-22
 - **SEO-полировка лендинга (`docs/index.html`, `docs/en/index.html`)**: добавлены `<meta name="robots" content="index, follow">` и `apple-touch-icon`, запущен автодеплой на `prismtools.gorbach-dev.ru`.
 
