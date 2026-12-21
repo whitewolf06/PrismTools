@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -1336,7 +1337,7 @@ class SettingsPage(QWidget):
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для хранения скриншотов", start)
         if chosen:
             self.settings.shot_use_custom_dir = True
-            self.settings.shot_output_dir = chosen
+            self.settings.shot_output_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1357,7 +1358,7 @@ class SettingsPage(QWidget):
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для записей экрана", start)
         if chosen:
             self.settings.rec_use_custom_dir = True
-            self.settings.rec_output_dir = chosen
+            self.settings.rec_output_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1377,7 +1378,7 @@ class SettingsPage(QWidget):
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для обработанных видео", start)
         if chosen:
             self.settings.video_output_mode = "custom"
-            self.settings.video_custom_dir = chosen
+            self.settings.video_custom_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1397,7 +1398,7 @@ class SettingsPage(QWidget):
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для конвертированных изображений", start)
         if chosen:
             self.settings.img_output_mode = "custom"
-            self.settings.img_custom_dir = chosen
+            self.settings.img_custom_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1417,7 +1418,7 @@ class SettingsPage(QWidget):
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для загрузок с YouTube", start)
         if chosen:
             self.settings.yt_use_custom_dir = True
-            self.settings.yt_output_dir = chosen
+            self.settings.yt_output_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1438,7 +1439,7 @@ class SettingsPage(QWidget):
         if chosen:
             self.settings.mp3_output_mode = "custom"
             self.settings.mp3_use_source_dir = False
-            self.settings.mp3_custom_dir = chosen
+            self.settings.mp3_custom_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()
@@ -1459,7 +1460,7 @@ class SettingsPage(QWidget):
         if chosen:
             self.settings.trim_output_mode = "custom"
             self.settings.trim_use_source_dir = False
-            self.settings.trim_custom_dir = chosen
+            self.settings.trim_custom_dir = os.path.normpath(chosen)
             save_settings(self.settings)
             self._load_from_settings()
             self.settings_updated.emit()

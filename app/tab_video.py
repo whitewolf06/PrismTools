@@ -32,6 +32,7 @@ from .config import (
     VIDEO_EXTENSIONS,
     WORKSPACE_SUBDIRS,
     AppSettings,
+    ensure_and_open_dir,
     find_ffmpeg,
     find_ffprobe,
     get_subprocess_flags,
@@ -1680,7 +1681,7 @@ class VideoStudioTab(QWidget):
         if self._last_output_path and safe_is_file(self._last_output_path):
             open_in_explorer(self._last_output_path, select_file=True)
             return
-        self.open_recordings_folder()
+        ensure_and_open_dir(self.settings.get_video_out_dir())
 
     @staticmethod
     def _open_file_native(file_path: str) -> None:

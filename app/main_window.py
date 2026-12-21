@@ -26,6 +26,7 @@ from .color_picker import ColorPickedToast, MultiScreenColorPicker, format_color
 from .config import (
     APP_NAME,
     APP_VERSION,
+    ensure_and_open_dir,
     find_ffmpeg,
     find_ffprobe,
     find_yt_dlp,
@@ -693,25 +694,10 @@ class MainWindow(QMainWindow):
         self.youtube_tab.paste_and_focus()
 
     def _open_tray_folder(self, category: str) -> None:
-        if category == "shots":
-            self.screenshot_tab.open_screenshots_folder()
-            return
-        if category == "rec":
-            self.video_tab.open_recordings_folder()
-            return
-        if category == "yt":
-            target = Path(self.settings.get_youtube_dir())
-        elif category == "mp3":
-            target = Path(self.settings.get_mp3_dir())
-        else:
+        if category == "workspace":
             self.settings.ensure_workspace_folders()
-            target = Path(self.settings.workspace_root)
-        try:
-            target.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            pass
-        if safe_is_dir(target):
-            open_in_explorer(target)
+        target = self.settings.get_category_dir(category)
+        ensure_and_open_dir(target)
 
     # ---------- Global Hotkeys & Color Picker ----------
     def _sync_global_hotkeys(self) -> None:

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.12.2"
+APP_VERSION = "0.12.3"
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
@@ -316,7 +316,7 @@ def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> b
     """Open a folder in Windows Explorer, optionally selecting a specific file reliably."""
     if not folder_or_file:
         return False
-    target = Path(folder_or_file)
+    target = Path(os.path.normpath(os.path.expanduser(str(folder_or_file).strip())))
     if sys.platform == "win32":
         try:
             if select_file and safe_is_file(target):
@@ -330,10 +330,31 @@ def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> b
             folder = target if safe_is_dir(target) else target.parent
             if safe_is_dir(folder):
                 norm_dir = os.path.normpath(str(folder.resolve()))
-                os.startfile(norm_dir)  # type: ignore[attr-defined]
-                return True
+                try:
+                    os.startfile(norm_dir)  # type: ignore[attr-defined]
+                    return True
+                except OSError:
+                    subprocess.Popen(["explorer.exe", norm_dir])
+                    return True
         except Exception:
             return False
+    return False
+
+
+def ensure_and_open_dir(folder_path: str | Path) -> bool:
+    """Normalize, ensure directory exists, and open it in Windows Explorer."""
+    if not folder_path:
+        return False
+    raw = str(folder_path).strip()
+    if not raw:
+        return False
+    target = Path(os.path.normpath(os.path.expanduser(raw)))
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    if safe_is_dir(target):
+        return open_in_explorer(target)
     return False
 
 
@@ -411,66 +432,91 @@ class AppSettings:
     update_auto_check: bool = True
 
     # ---------- Resolved Effective Tool Directories ----------
+    @staticmethod
+    def _clean_dir(path_str: str) -> str:
+        raw = (path_str or "").strip()
+        if not raw:
+            return ""
+        return os.path.normpath(os.path.expanduser(raw))
+
+    def get_workspace_root(self) -> str:
+        return self._clean_dir(self.workspace_root) or self._clean_dir(get_default_workspace_root())
+
     def get_workspace_subdir(self, category: str) -> str:
-        root = Path(self.workspace_root or get_default_workspace_root())
+        root = Path(self.get_workspace_root())
         sub = WORKSPACE_SUBDIRS.get(category, category)
-        return str(root / sub)
+        return os.path.normpath(str(root / sub))
 
     def get_shots_dir(self) -> str:
         if self.shot_use_custom_dir and self.shot_output_dir.strip():
-            return self.shot_output_dir.strip()
+            return self._clean_dir(self.shot_output_dir)
         return self.get_workspace_subdir("shots")
 
     def get_recordings_dir(self) -> str:
         if self.rec_use_custom_dir and self.rec_output_dir.strip():
-            return self.rec_output_dir.strip()
+            return self._clean_dir(self.rec_output_dir)
         return self.get_workspace_subdir("rec")
 
     def get_video_out_dir(self) -> str:
         """Return effective target folder for Video Compress/Trim when mode != 'source'."""
         if self.video_output_mode == "custom" and self.video_custom_dir.strip():
-            return self.video_custom_dir.strip()
+            return self._clean_dir(self.video_custom_dir)
         return self.get_recordings_dir()
 
     def get_images_dir(self) -> str:
         """Return effective target folder for Image Converter when mode != 'source'."""
         if self.img_output_mode == "custom" and self.img_custom_dir.strip():
-            return self.img_custom_dir.strip()
+            return self._clean_dir(self.img_custom_dir)
         return self.get_workspace_subdir("img")
 
     def get_youtube_dir(self) -> str:
         if self.yt_use_custom_dir and self.yt_output_dir.strip():
-            return self.yt_output_dir.strip()
+            return self._clean_dir(self.yt_output_dir)
         return self.get_workspace_subdir("yt")
 
     def get_mp3_dir(self) -> str:
         """Return effective target folder for MP3 when mode != 'source'."""
         if self.mp3_output_mode == "custom" and self.mp3_custom_dir.strip():
-            return self.mp3_custom_dir.strip()
+            return self._clean_dir(self.mp3_custom_dir)
         return self.get_workspace_subdir("mp3")
 
     def get_trim_dir(self) -> str:
         """Return effective target folder for Audio Trim when mode != 'source'."""
         if self.trim_output_mode == "custom" and self.trim_custom_dir.strip():
-            return self.trim_custom_dir.strip()
+            return self._clean_dir(self.trim_custom_dir)
         return self.get_workspace_subdir("trim")
+
+    def get_category_dir(self, category: str) -> str:
+        """Canonical directory resolver for any tool category or 'workspace'."""
+        mapping = {
+            "workspace": self.get_workspace_root,
+            "shots": self.get_shots_dir,
+            "rec": self.get_recordings_dir,
+            "video": self.get_video_out_dir,
+            "img": self.get_images_dir,
+            "yt": self.get_youtube_dir,
+            "mp3": self.get_mp3_dir,
+            "trim": self.get_trim_dir,
+        }
+        fn = mapping.get(category, self.get_workspace_root)
+        return fn()
 
     def ensure_workspace_folders(self) -> list[str]:
         """Create workspace root and all reserved tool category folders (best-effort)."""
         created: list[str] = []
-        root = Path(self.workspace_root or get_default_workspace_root())
+        root = Path(self.get_workspace_root())
         for sub in WORKSPACE_SUBDIRS.values():
             target = root / sub
             try:
                 target.mkdir(parents=True, exist_ok=True)
-                created.append(str(target))
+                created.append(os.path.normpath(str(target)))
             except OSError:
                 pass
         return created
 
     def apply_workspace_root(self, new_root: str, reset_overrides: bool = False) -> None:
         """Set workspace root, optionally switch all tools to use it, and create category folders."""
-        cleaned = new_root.strip() or get_default_workspace_root()
+        cleaned = self._clean_dir(new_root) or self._clean_dir(get_default_workspace_root())
         self.workspace_root = cleaned
         self.workspace_configured = True
         if reset_overrides:
@@ -483,6 +529,24 @@ class AppSettings:
             self.trim_use_source_dir = False
             self.video_output_mode = "workspace"
             self.img_output_mode = "workspace"
+
+        # Keep non-custom cached paths aligned with the new workspace root
+        # so stale default paths (e.g. Documents\PrismTools) never linger.
+        if not self.shot_use_custom_dir:
+            self.shot_output_dir = self.get_workspace_subdir("shots")
+        if not self.rec_use_custom_dir:
+            self.rec_output_dir = self.get_workspace_subdir("rec")
+        if self.video_output_mode != "custom":
+            self.video_custom_dir = self.get_workspace_subdir("rec")
+        if self.img_output_mode != "custom":
+            self.img_custom_dir = self.get_workspace_subdir("img")
+        if not self.yt_use_custom_dir:
+            self.yt_output_dir = self.get_workspace_subdir("yt")
+        if self.mp3_output_mode != "custom":
+            self.mp3_custom_dir = self.get_workspace_subdir("mp3")
+        if self.trim_output_mode != "custom":
+            self.trim_custom_dir = self.get_workspace_subdir("trim")
+
         self.ensure_workspace_folders()
 
     def normalized(self) -> "AppSettings":
@@ -495,8 +559,7 @@ class AppSettings:
         if self.ui_accent not in valid_accents:
             self.ui_accent = "mint"
 
-        if not self.workspace_root.strip():
-            self.workspace_root = get_default_workspace_root()
+        self.workspace_root = self._clean_dir(self.workspace_root) or self._clean_dir(get_default_workspace_root())
 
         if self.mp3_bitrate not in BITRATE_OPTIONS:
             self.mp3_bitrate = 192
@@ -521,18 +584,12 @@ class AppSettings:
         if self.yt_cookies_browser not in valid_browsers:
             self.yt_cookies_browser = "none"
 
-        if not self.yt_output_dir:
-            self.yt_output_dir = self.get_workspace_subdir("yt")
-        if not self.mp3_custom_dir:
-            self.mp3_custom_dir = self.get_workspace_subdir("mp3")
-        if not self.trim_custom_dir:
-            self.trim_custom_dir = self.get_workspace_subdir("trim")
-        if not self.shot_output_dir:
-            self.shot_output_dir = self.get_workspace_subdir("shots")
-        if not self.rec_output_dir:
-            self.rec_output_dir = self.get_workspace_subdir("rec")
-        if not self.video_custom_dir:
-            self.video_custom_dir = self.get_workspace_subdir("rec")
+        self.yt_output_dir = self._clean_dir(self.yt_output_dir) or self.get_workspace_subdir("yt")
+        self.mp3_custom_dir = self._clean_dir(self.mp3_custom_dir) or self.get_workspace_subdir("mp3")
+        self.trim_custom_dir = self._clean_dir(self.trim_custom_dir) or self.get_workspace_subdir("trim")
+        self.shot_output_dir = self._clean_dir(self.shot_output_dir) or self.get_workspace_subdir("shots")
+        self.rec_output_dir = self._clean_dir(self.rec_output_dir) or self.get_workspace_subdir("rec")
+        self.video_custom_dir = self._clean_dir(self.video_custom_dir) or self.get_workspace_subdir("rec")
         if self.rec_format not in ("mp4", "gif"):
             self.rec_format = "mp4"
         if self.rec_fps not in (15, 24, 30, 60):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
@@ -71,6 +72,55 @@ class _PopoverActionRow(QFrame):
         self.setProperty("disabledState", not enabled)
         self.style().unpolish(self)
         self.style().polish(self)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if (
+            self.isEnabled()
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(event.position().toPoint())
+        ):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class _OpenAppHeroButton(QFrame):
+    """Prominent accented CTA card in the mini tray that clearly opens the full PrismTools window."""
+
+    clicked = Signal()
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("TrayOpenAppBtn")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(f"Развернуть главное окно {APP_NAME} со всеми инструментами")
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(11, 9, 11, 9)
+        lay.setSpacing(10)
+
+        self.icon_lbl = SkeuoIconLabel("brand", 30)
+        lay.addWidget(self.icon_lbl)
+
+        txt_v = QVBoxLayout()
+        txt_v.setContentsMargins(0, 0, 0, 0)
+        txt_v.setSpacing(1)
+
+        self.title_lbl = QLabel(f"Открыть {APP_NAME}")
+        self.title_lbl.setObjectName("TrayOpenAppTitle")
+        txt_v.addWidget(self.title_lbl)
+
+        self.sub_lbl = QLabel("Все инструменты, библиотека и настройки")
+        self.sub_lbl.setObjectName("TrayOpenAppSub")
+        txt_v.addWidget(self.sub_lbl)
+        lay.addLayout(txt_v, stretch=1)
+
+        self.arrow_badge = QLabel("↗")
+        self.arrow_badge.setObjectName("TrayOpenAppArrow")
+        self.arrow_badge.setFixedSize(26, 26)
+        self.arrow_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.arrow_badge)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if (
@@ -256,18 +306,24 @@ class TrayPopoverWidget(QWidget):
 
         lay.addWidget(hk_box)
 
-        # 5. Divider + quick links
+        # 5. Prominent Open-App Hero CTA (clearly separated BEFORE the quick tools list)
+        self.open_app_btn = _OpenAppHeroButton()
+        self.open_app_btn.clicked.connect(self._on_open_main)
+        lay.addWidget(self.open_app_btn)
+
+        # 6. Divider + Quick Tools section
         div1 = QFrame()
         div1.setObjectName("TrayDivider")
         div1.setFixedHeight(1)
         lay.addWidget(div1)
 
+        tools_hdr = QLabel("БЫСТРЫЕ ИНСТРУМЕНТЫ")
+        tools_hdr.setObjectName("TraySubHeader")
+        tools_hdr.setContentsMargins(4, 0, 0, 0)
+        lay.addWidget(tools_hdr)
+
         links_v = QVBoxLayout()
         links_v.setSpacing(2)
-
-        self.open_row = _PopoverActionRow("open_app", f"Открыть {APP_NAME}", trailing="↗")
-        self.open_row.clicked.connect(self._on_open_main)
-        links_v.addWidget(self.open_row)
 
         self.rec_row = _PopoverActionRow("record", "Записать область (MP4 / GIF)", trailing="›")
         self.rec_row.clicked.connect(self._on_record_area)
@@ -286,7 +342,6 @@ class TrayPopoverWidget(QWidget):
         links_v.addWidget(self.yt_clip_row)
 
         self.folder_row = _PopoverActionRow("folder", f"Папка {APP_NAME}", trailing="›")
-        self.folder_row.setToolTip(f"Открыть общую рабочую папку приложения {APP_NAME}")
         self.folder_row.clicked.connect(lambda: self._on_open_folder("workspace"))
         links_v.addWidget(self.folder_row)
 
@@ -298,15 +353,14 @@ class TrayPopoverWidget(QWidget):
         cw.setSpacing(5)
 
         self._folder_chips: dict[str, QPushButton] = {}
-        for cat_key, cat_label, tip in (
-            ("shots", "Скриншоты", "Открыть папку скриншотов"),
-            ("rec", "Записи", "Открыть папку записей экрана"),
-            ("yt", "Загрузки", "Открыть папку загрузок"),
-            ("mp3", "MP3", "Открыть папку MP3"),
+        for cat_key, cat_label in (
+            ("shots", "Скриншоты"),
+            ("rec", "Записи"),
+            ("yt", "Загрузки"),
+            ("mp3", "MP3"),
         ):
             btn = QPushButton(cat_label)
             btn.setObjectName("TrayFolderChip")
-            btn.setToolTip(tip)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=cat_key: self._on_open_folder(k))
             cw.addWidget(btn)
@@ -332,10 +386,15 @@ class TrayPopoverWidget(QWidget):
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self._theme_name = theme_name
         self._accent_name = accent_name
+        self.brand_mark.refresh(theme_name, accent_name)
+        self.open_app_btn.icon_lbl.refresh(theme_name, accent_name)
         self.area_btn.setIcon(get_icon("area", 24, theme_name, accent_name))
         self.full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
-        self.open_row.icon_lbl.refresh(theme_name, accent_name)
+        self.rec_row.icon_lbl.refresh(theme_name, accent_name)
+        self.picker_row.icon_lbl.refresh(theme_name, accent_name)
         self.edit_last_row.icon_lbl.refresh(theme_name, accent_name)
+        self.yt_clip_row.icon_lbl.refresh(theme_name, accent_name)
+        self.folder_row.icon_lbl.refresh(theme_name, accent_name)
         self.quit_row.icon_lbl.refresh(theme_name, accent_name)
         t = get_theme(theme_name, accent_name)
         font = load_legato_fonts()
@@ -443,6 +502,34 @@ class TrayPopoverWidget(QWidget):
                 background-color: {t["border"]};
                 border: none;
             }}
+            QFrame#TrayOpenAppBtn {{
+                background-color: {t["accent_soft"]};
+                border: 1px solid {t["accent_border"]};
+                border-radius: 10px;
+            }}
+            QFrame#TrayOpenAppBtn:hover {{
+                background-color: {t["accent_soft_hover"]};
+                border: 1px solid {t["accent_border_hover"]};
+            }}
+            QLabel#TrayOpenAppTitle {{
+                color: {t["text"]};
+                font-size: 13.5px;
+                font-weight: 700;
+                background: transparent;
+            }}
+            QLabel#TrayOpenAppSub {{
+                color: {t["text_2"]};
+                font-size: 11px;
+                font-weight: 500;
+                background: transparent;
+            }}
+            QLabel#TrayOpenAppArrow {{
+                background-color: {t["accent"]};
+                color: {t["on_accent"]};
+                border-radius: 7px;
+                font-size: 14px;
+                font-weight: 700;
+            }}
             QFrame#TrayRow, QFrame#TrayRowDanger {{
                 background-color: transparent;
                 border-radius: 8px;
@@ -529,7 +616,23 @@ class TrayPopoverWidget(QWidget):
 
         self.edit_last_row.setEnabled(has_last_shot)
         self.edit_last_row.set_meta("" if has_last_shot else "Нет")
-        self.folder_row.set_meta("Общая")
+
+        ws_root = self.settings.get_workspace_root()
+        ws_name = Path(ws_root).name or ws_root
+        if len(ws_name) > 18:
+            ws_name = ws_name[:16] + "…"
+        self.folder_row.set_meta(ws_name)
+        self.folder_row.setToolTip(f"Общая рабочая папка: {ws_root}")
+
+        chip_titles = {
+            "shots": "Скриншоты",
+            "rec": "Записи",
+            "yt": "Загрузки",
+            "mp3": "MP3",
+        }
+        for cat_key, btn in self._folder_chips.items():
+            resolved = self.settings.get_category_dir(cat_key)
+            btn.setToolTip(f"{chip_titles.get(cat_key, cat_key)}: {resolved}")
         shots_chip = self._folder_chips.get("shots")
         if shots_chip is not None:
             shots_chip.setText(f"Скриншоты ({shots_count})" if shots_count > 0 else "Скриншоты")
