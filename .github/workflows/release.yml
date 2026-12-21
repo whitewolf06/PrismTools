@@ -1,0 +1,80 @@
+name: Build & Release Windows Installer
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (leave empty to use v<APP_VERSION> from app/config.py)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Create venv and install dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
+
+      - name: Fetch portable FFmpeg & yt-dlp engines
+        shell: pwsh
+        run: .\scripts\fetch_engines.ps1
+
+      - name: Syntax check
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path app -Filter *.py | ForEach-Object { $_.FullName }
+          .\.venv\Scripts\python.exe -m py_compile main.py installer\prismtools_setup.py @files
+
+      - name: Build PrismTools.exe & PrismTools-Setup installer
+        shell: pwsh
+        run: .\scripts\build_release.ps1
+
+      - name: Extract release metadata & changelog notes
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = (.\.venv\Scripts\python.exe -c "from app.config import APP_VERSION; print(APP_VERSION)").Trim()
+          $tag = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } elseif ("${{ inputs.tag }}") { "${{ inputs.tag }}" } else { "v$ver" }
+          $setup = "dist\PrismTools-Setup-v$ver.exe"
+          if (-not (Test-Path $setup)) { throw "Expected installer not found: $setup" }
+
+          .\.venv\Scripts\python.exe .\scripts\extract_release_notes.py $ver build\release_notes.md
+
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "setup_path=$setup" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $setup = "${{ steps.meta.outputs.setup_path }}"
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $setup --clobber
+            gh release edit $tag --title "PrismTools v$ver" --notes-file build/release_notes.md
+          } else {
+            gh release create $tag $setup --title "PrismTools v$ver" --notes-file build/release_notes.md
+          }

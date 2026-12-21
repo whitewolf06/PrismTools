@@ -2,6 +2,12 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.12.4] — 2026-12-21
+- **Автоматическая сборка релизов и деплой сайта в GitHub Actions**:
+  - Добавлен скрипт [`scripts/fetch_engines.ps1`](scripts/fetch_engines.ps1) для автоматической загрузки портативных `ffmpeg.exe`, `ffprobe.exe` и `yt-dlp.exe` в `bin/`.
+  - Добавлен workflow [`.github/workflows/release.yml`](.github/workflows/release.yml): при пуше тега `v*.*.*` (или ручном запуске) облачный Windows-раннер собирает `PrismTools-Setup-v<VERSION>.exe`, извлекает описание из `CHANGELOG.md` и автоматически публикует GitHub Release.
+  - Добавлен workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) для автоматического деплоя SEO-лендинга из папки `docs/` на GitHub Pages.
+
 ## [0.12.3] — 2026-12-21
 - **Единое каноничное разрешение и открытие папок (`app/config.py`, `app/main_window.py`, `app/tab_video.py`, `app/tab_settings.py`)**:
   - Добавлены единые методы `AppSettings.get_workspace_root()`, `AppSettings.get_category_dir(category)` и `ensure_and_open_dir()` с нормализацией путей (`os.path.normpath` + `expanduser`) и резервным запуском `explorer.exe`.
