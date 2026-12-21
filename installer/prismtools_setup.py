@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.config import APP_NAME, APP_VERSION, get_default_workspace_root
+from app.i18n import get_language, install_qt_i18n_hooks, set_language, tr
 from app.icons import SkeuoIconLabel, set_icon_theme
 from app.styles import (
     SilkHeroBanner,
@@ -203,7 +204,7 @@ class _InstallWorker(QThread):
                         desktop / f"{APP_NAME}.lnk",
                         exe_path,
                         icon_path,
-                        f"{APP_NAME} — быстрый настольный мультитул",
+                        f"{APP_NAME} — быстрый настольный мультитул" if get_language() == "ru" else f"{APP_NAME} — fast desktop multitool",
                     )
 
             if self.create_start_menu:
@@ -615,6 +616,8 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     load_legato_fonts()
+    install_qt_i18n_hooks()
+    set_language("auto")
     app.setPalette(build_app_palette("dark", "mint"))
     app.setStyleSheet(get_app_stylesheet("dark", "mint"))
     set_icon_theme("dark", "mint")

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.12.4"
+APP_VERSION = "0.13.0"
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
@@ -360,9 +360,10 @@ def ensure_and_open_dir(folder_path: str | Path) -> bool:
 
 @dataclass
 class AppSettings:
-    # UI Theme ("dark" primary or "light") and accent ("mint" | "cyan" | "blue" | "indigo")
+    # UI Theme ("dark" primary or "light"), accent ("mint" | "cyan" | "blue" | "indigo"), language ("auto" | "ru" | "en")
     ui_theme: str = "dark"
     ui_accent: str = "mint"
+    ui_language: str = "auto"
 
     # Unified WhiteKit workspace root + onboarding flag
     workspace_root: str = ""
@@ -558,6 +559,8 @@ class AppSettings:
         valid_accents = {code for code, _ in ACCENT_OPTIONS}
         if self.ui_accent not in valid_accents:
             self.ui_accent = "mint"
+        if self.ui_language not in ("auto", "ru", "en"):
+            self.ui_language = "auto"
 
         self.workspace_root = self._clean_dir(self.workspace_root) or self._clean_dir(get_default_workspace_root())
 

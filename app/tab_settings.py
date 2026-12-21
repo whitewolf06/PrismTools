@@ -42,6 +42,7 @@ from .hotkeys import (
     PICKER_HOTKEY_PRESETS,
     REC_HOTKEY_PRESETS,
 )
+from .i18n import LANGUAGE_OPTIONS
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
 from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider
@@ -100,6 +101,7 @@ class SettingsPage(QWidget):
     """Unified Settings page with base workspace directory + independent per-tool overrides."""
 
     theme_changed = Signal(str, str)  # theme_name, accent_name
+    language_changed = Signal(str)  # "auto" | "ru" | "en"
     hotkeys_changed = Signal()
     settings_updated = Signal()
     screenshots_dir_changed = Signal()
@@ -258,6 +260,18 @@ class SettingsPage(QWidget):
         ac_head.addWidget(ac_title)
         ac_head.addStretch()
         ac.addLayout(ac_head)
+
+        self.lang_segmented = SegmentedControl(LANGUAGE_OPTIONS)
+        self.lang_segmented.changed.connect(self._on_language_changed)
+        ac.addWidget(
+            _make_setting_row(
+                "Язык интерфейса",
+                "По умолчанию определяется по языку Windows (русский для RU, английский для остальных). Переключается мгновенно.",
+                self.lang_segmented,
+            )
+        )
+
+        ac.addWidget(make_divider())
 
         self.theme_segmented = SegmentedControl([("dark", "Тёмная"), ("light", "Светлая")])
         self.theme_segmented.changed.connect(self._on_appearance_changed)
@@ -1041,6 +1055,7 @@ class SettingsPage(QWidget):
         try:
             self.ws_root_edit.setText(self.settings.workspace_root)
 
+            self.lang_segmented.set_value(self.settings.ui_language, emit=False)
             self.theme_segmented.set_value(self.settings.ui_theme, emit=False)
             self.accent_segmented.set_value(self.settings.ui_accent, emit=False)
             self.tray_on_close_switch.setChecked(self.settings.shot_tray_on_close)
@@ -1190,6 +1205,15 @@ class SettingsPage(QWidget):
                 b.setToolTip(resolved)
             b.style().unpolish(b)
             b.style().polish(b)
+
+    def _on_language_changed(self, lang: str) -> None:
+        if self._loading:
+            return
+        if lang not in ("auto", "ru", "en"):
+            lang = "auto"
+        self.settings.ui_language = lang
+        save_settings(self.settings)
+        self.language_changed.emit(lang)
 
     def _on_appearance_changed(self, _val: str) -> None:
         if self._loading:

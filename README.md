@@ -1,4 +1,4 @@
-# PrismTools v0.12.4 — быстрый настольный мультитул для Windows
+# PrismTools v0.13.0 — быстрый настольный мультитул для Windows / Fast Desktop Multitool for Windows
 
 Компактное нативное приложение на **Python + PySide6** с тёмным дизайном в стиле экосистемы WhiteWolf (ShiftApp / WhiteVPN / Fono), светлой темой и встроенными портативными движками `FFmpeg` и `yt-dlp`.
 

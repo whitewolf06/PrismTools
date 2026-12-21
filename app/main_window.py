@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QMouseEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -37,6 +37,7 @@ from .config import (
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
+from .i18n import install_qt_i18n_hooks, set_language
 from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
 from .media_library import MediaLibraryService
 from .styles import (
@@ -121,14 +122,19 @@ PAGE_TITLES: dict[str, str] = {
 class MainWindow(QMainWindow):
     """Main WhiteKit desktop window with left sidebar, dark-first theming, global hotkeys, and mini tray."""
 
+    language_reload_requested = Signal()
+
     def __init__(self, enable_tray: bool = True, prompt_workspace: bool = True) -> None:
         super().__init__()
+        install_qt_i18n_hooks()
         self.settings = load_settings()
+        set_language(self.settings.ui_language)
         set_icon_theme(self.settings.ui_theme, self.settings.ui_accent)
         self._titlebar_synced = False
         self._prompt_workspace = prompt_workspace
         self._workspace_prompted = False
         self._force_quit = False
+        self._reloading = False
         self._tray_hint_shown = False
         self._tray: Optional[QSystemTrayIcon] = None
         self._current_page: str = "overview"
@@ -449,6 +455,7 @@ class MainWindow(QMainWindow):
 
         # Settings live propagation
         self.settings_page.theme_changed.connect(self.set_theme)
+        self.settings_page.language_changed.connect(self._on_language_changed)
         self.settings_page.hotkeys_changed.connect(self._sync_global_hotkeys)
         self.settings_page.settings_updated.connect(self._on_settings_updated)
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
@@ -876,7 +883,25 @@ class MainWindow(QMainWindow):
         if app is not None:
             app.quit()
 
+    def _on_language_changed(self, _lang: str) -> None:
+        self.language_reload_requested.emit()
+
+    def prepare_for_reload(self) -> None:
+        """Release tray icon, hotkeys, and auxiliary popovers before rebuilding window in a new language."""
+        self._reloading = True
+        self._force_quit = True
+        self.hotkeys.unregister_all()
+        self.tray_popover.hide()
+        self.tray_popover.close()
+        if self._tray is not None:
+            self._tray.hide()
+            self._tray.deleteLater()
+            self._tray = None
+
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self._reloading:
+            event.accept()
+            return
         if (
             not self._force_quit
             and self.settings.shot_tray_on_close

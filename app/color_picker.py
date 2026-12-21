@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .i18n import tr
 from .styles import get_theme, load_legato_fonts
 
 
@@ -144,7 +145,7 @@ class _SingleScreenColorOverlay(QWidget):
 
         # Top hint pill on screen currently containing cursor
         if self.geometry().contains(QCursor.pos()):
-            hint = "ЛКМ — копировать HEX  •  Shift + ЛКМ — RGB  •  ПКМ / Esc — отмена"
+            hint = tr("ЛКМ — копировать HEX  •  Shift + ЛКМ — RGB  •  ПКМ / Esc — отмена")
             font = QFont(load_legato_fonts(), 10, QFont.Weight.Medium)
             p.setFont(font)
             fm = p.fontMetrics()

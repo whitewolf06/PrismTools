@@ -48,6 +48,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
+from .i18n import tr
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import (
@@ -263,7 +264,7 @@ class AudioTimelineWidget(QWidget):
             p.drawText(
                 outer,
                 Qt.AlignmentFlag.AlignCenter,
-                "Откройте или перетащите аудио- / видеофайл, чтобы увидеть звуковую волну и выбрать фрагмент",
+                tr("Откройте или перетащите аудио- / видеофайл, чтобы увидеть звуковую волну и выбрать фрагмент"),
             )
             p.end()
             return
@@ -320,7 +321,7 @@ class AudioTimelineWidget(QWidget):
         elif self._loading_waveform:
             p.setPen(QColor(t["text_2"]))
             p.setFont(QFont(font_family, 9))
-            p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Построение звуковой волны…")
+            p.drawText(rect, Qt.AlignmentFlag.AlignCenter, tr("Построение звуковой волны…"))
 
         # Selection top/bottom accent edges
         p.setPen(QPen(QColor(t["accent"]), 2.0))

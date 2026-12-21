@@ -44,6 +44,7 @@ from .config import (
     make_unique_path,
 )
 from .errors import translate_ffmpeg_error
+from .i18n import tr
 from .styles import get_theme, load_legato_fonts
 from .wasapi_capture import WasapiStreamRecorder, get_microphone_label
 
@@ -308,7 +309,7 @@ class _RecordRegionOverlay(QWidget):
             p.drawText(QRectF(bx, by, bw, bh), Qt.AlignmentFlag.AlignCenter, badge)
         else:
             p.fillRect(0, 0, w, h, veil)
-            hint = (
+            hint = tr(
                 f"Выделите область для записи ({self._fmt}, {self._fps} fps)  ·  "
                 "Двойной клик — весь экран  ·  Старт после подтверждения  ·  Esc / ПКМ — отмена"
             )

@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 from .color_picker import format_color_formats
 from .config import AppSettings, save_settings
 from .hotkeys import get_hotkey_label
+from .i18n import tr
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .styles import FlowLayout, SegmentedControl, get_theme, make_card, make_divider
 from .toast import show_toast
@@ -344,7 +345,7 @@ class DevPocketTab(QWidget):
             cmp_a, cmp_b = lines_a, lines_b
 
         diff_lines = list(
-            difflib.unified_diff(cmp_a, cmp_b, fromfile="Было (A)", tofile="Стало (B)", lineterm="", n=3)
+            difflib.unified_diff(cmp_a, cmp_b, fromfile=tr("Было (A)"), tofile=tr("Стало (B)"), lineterm="", n=3)
         )
         self._last_unified_diff = "\n".join(diff_lines)
 
@@ -354,9 +355,10 @@ class DevPocketTab(QWidget):
             self.diff_stats_lbl.setObjectName("TagOk")
             self.diff_stats_lbl.style().unpolish(self.diff_stats_lbl)
             self.diff_stats_lbl.style().polish(self.diff_stats_lbl)
+            same_msg = tr("✓ Различий не найдено — оба блока полностью совпадают.")
             self.diff_view.setHtml(
                 f"<div style='color:{t['ok_text']}; font-family:Cascadia Mono,Consolas,monospace;'>"
-                "✓ Различий не найдено — оба блока полностью совпадают.</div>"
+                f"{same_msg}</div>"
             )
             return
 

@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from .config import make_unique_path, open_in_explorer
+from .i18n import tr
 from .styles import get_theme, load_legato_fonts
 
 
@@ -292,7 +293,7 @@ class _SingleScreenOverlay(QWidget):
 
             # Instruction pill on the monitor currently holding the cursor
             if self.geometry().contains(QCursor.pos()):
-                hint = "Выделите область мышью  •  Двойной клик — весь экран  •  Esc — отмена"
+                hint = tr("Выделите область мышью  •  Двойной клик — весь экран  •  Esc — отмена")
                 font = QFont(load_legato_fonts(), 10, QFont.Weight.Medium)
                 p.setFont(font)
                 fm = p.fontMetrics()

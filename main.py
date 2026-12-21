@@ -10,6 +10,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
 from app.config import APP_NAME, get_assets_dir, load_settings
+from app.i18n import install_qt_i18n_hooks, set_language
 from app.main_window import MainWindow
 from app.styles import build_app_palette, get_app_stylesheet, load_legato_fonts
 
@@ -71,7 +72,9 @@ def main() -> int:
         return 0
 
     load_legato_fonts()
+    install_qt_i18n_hooks()
     settings = load_settings()
+    set_language(settings.ui_language)
     app.setPalette(build_app_palette(settings.ui_theme, settings.ui_accent))
     app.setStyleSheet(get_app_stylesheet(settings.ui_theme, settings.ui_accent))
 
@@ -79,9 +82,52 @@ def main() -> int:
     if icon_path.is_file():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    window = MainWindow()
-    _start_instance_server(window)
-    window.show()
+    holder: dict[str, object] = {"win": None, "server": None}
+
+    def _spawn_window(prompt_workspace: bool = True, restore_geom=None, open_appearance: bool = False) -> MainWindow:
+        w = MainWindow(prompt_workspace=prompt_workspace)
+        if restore_geom is not None:
+            w.setGeometry(restore_geom)
+        if open_appearance:
+            w.navigate_to("settings")
+            w.settings_page.focus_section("appearance")
+        w.language_reload_requested.connect(_reload_for_language)
+        holder["win"] = w
+        w.show()
+        if open_appearance:
+            w.toasts.show_toast("Язык интерфейса изменён", kind="success", duration_ms=2600)
+        return w
+
+    def _reload_for_language() -> None:
+        old_win = holder.get("win")
+        geom = old_win.geometry() if isinstance(old_win, MainWindow) else None
+        if isinstance(old_win, MainWindow):
+            old_win.prepare_for_reload()
+            old_win.close()
+            old_win.deleteLater()
+        fresh = load_settings()
+        set_language(fresh.ui_language)
+        _spawn_window(prompt_workspace=False, restore_geom=geom, open_appearance=True)
+
+    window = _spawn_window(prompt_workspace=True)
+    server = QLocalServer()
+    QLocalServer.removeServer(_INSTANCE_KEY)
+
+    def _on_new_connection() -> None:
+        while server.hasPendingConnections():
+            client = server.nextPendingConnection()
+            if client is not None:
+                client.waitForReadyRead(150)
+                client.readAll()
+                client.close()
+                client.deleteLater()
+                cur = holder.get("win")
+                if isinstance(cur, MainWindow):
+                    cur._restore_from_tray()
+
+    server.newConnection.connect(_on_new_connection)
+    server.listen(_INSTANCE_KEY)
+    holder["server"] = server
     return app.exec()
 
 
