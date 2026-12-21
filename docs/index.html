@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrismTools — быстрый настольный мультитул для Windows: скриншоты, запись экрана, загрузчик, MP3 и Dev-карман</title>
+  <meta name="description" content="Бесплатный лёгкий настольный мультитул для Windows без WebView, рекламы и подписок: мгновенные скриншоты с редактором, запись экрана со звуком ПК и микрофона, мультисервисный загрузчик (YouTube, VK, Rutube, TikTok), конвертер изображений, MP3, нарезка аудио, пипетка цвета и офлайн Dev-карман.">
+  <meta name="keywords" content="PrismTools, скриншоты Windows, запись экрана со звуком, скачать видео YouTube VK Rutube, видео в MP3, нарезка аудио, конвертер изображений WebP ICO, пипетка цвета, офлайн Dev утилиты, JSON Diff JWT">
+  <meta name="author" content="Gorbach Dev">
+  <meta name="theme-color" content="#090d12">
+
+  <link rel="canonical" href="https://prismtools.gorbach-dev.ru/">
+  <link rel="alternate" hreflang="ru" href="https://prismtools.gorbach-dev.ru/">
+  <link rel="alternate" hreflang="en" href="https://prismtools.gorbach-dev.ru/en/">
+  <link rel="alternate" hreflang="x-default" href="https://prismtools.gorbach-dev.ru/">
+  <link rel="icon" href="./assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="./assets/brand.png">
+
+  <!-- Open Graph / Telegram / VK / Discord -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PrismTools">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://prismtools.gorbach-dev.ru/">
+  <meta property="og:title" content="PrismTools — быстрый настольный мультитул для Windows">
+  <meta property="og:description" content="Скриншоты с редактором, запись экрана со звуком, загрузчик видео и музыки, конвертер картинок, MP3, нарезка аудио, пипетка и офлайн Dev-карман. 0% CPU в простое.">
+  <meta property="og:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PrismTools — быстрый настольный мультитул для Windows">
+  <meta name="twitter:description" content="8 повседневных утилит в одном нативном приложении с 0% CPU в простое, FFmpeg и yt-dlp из коробки.">
+  <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
+
+  <!-- SEO-safe browser language auto-detection (skips search crawlers & respects explicit RU/EN choice) -->
+  <script>
+    (function () {
+      try {
+        var ua = navigator.userAgent || "";
+        if (/bot|crawl|spider|slurp|yandex|google|bing|duckduck|telegram|vkshare|facebook|twitter/i.test(ua)) return;
+        var saved = localStorage.getItem("prism_lang");
+        if (saved === "ru") return;
+        if (saved === "en") {
+          window.location.replace("./en/");
+          return;
+        }
+        var lang = (navigator.language || (navigator.languages && navigator.languages[0]) || "ru").toLowerCase();
+        if (lang && lang.indexOf("ru") !== 0) {
+          window.location.replace("./en/");
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="stylesheet" href="./assets/style.css">
+
+  <!-- Structured Data (JSON-LD SoftwareApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PrismTools",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "0.13.0",
+    "url": "https://prismtools.gorbach-dev.ru/",
+    "downloadUrl": "https://github.com/whitewolf06/PrismTools/releases/latest",
+    "image": "https://prismtools.gorbach-dev.ru/assets/og-cover.png",
+    "description": "Быстрый нативный настольный мультитул для Windows: скриншоты с редактором, запись экрана со звуком WASAPI, загрузчик видео и музыки, конвертер изображений, видео в MP3, нарезка аудио, пипетка цвета и офлайн Dev-карман.",
+    "inLanguage": ["ru", "en"],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "RUB"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Gorbach Dev",
+      "url": "https://gorbach-dev.ru"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="./">
+        <span class="brand-tile"><img src="./assets/brand.png" alt="PrismTools" width="26" height="26"></span>
+        <span>PrismTools</span>
+      </a>
+      <nav class="nav-links" aria-label="Навигация">
+        <a href="#tools">Инструменты</a>
+        <a href="#tray">Мини-трей</a>
+        <a href="#faq">Вопросы</a>
+        <a href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <div class="lang-switch" aria-label="Выбор языка">
+          <a href="./" class="active" data-set-lang="ru">RU</a>
+          <a href="./en/" data-set-lang="en">EN</a>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-download-btn>Скачать</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-badge">
+          <span class="hero-dot"></span>
+          <span>Windows 10 / 11 · Бесплатно и Open Source · <strong data-release-version>v0.13.0</strong></span>
+        </div>
+        <h1>Все повседневные утилиты <span class="gradient-text">в одном быстром окне</span></h1>
+        <p class="hero-lead">
+          Мгновенные скриншоты с редактором, запись экрана со звуком ПК и микрофона, загрузчик с YouTube и VK,
+          конвертер картинок, MP3, нарезка аудио, пипетка цвета и офлайн Dev-карман. Без WebView, рекламы и тормозов.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-download-btn>
+            <span>⬇ Скачать для Windows</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">
+            Исходный код на GitHub ↗
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span data-release-size>Установщик EXE</span> · Установка без прав администратора ·
+          Встроены <code>FFmpeg</code> и <code>yt-dlp</code> · Интерфейс <code>RU / EN</code>
+        </div>
+
+        <div class="preview-frame">
+          <img src="./assets/screen-overview-ru.png" alt="Интерфейс PrismTools — обзор всех инструментов" width="1120" height="720" loading="eager">
+        </div>
+      </div>
+    </section>
+
+    <!-- Metrics -->
+    <section class="metrics" aria-label="Ключевые преимущества">
+      <div class="container metrics-grid">
+        <div class="metric-card">
+          <div class="metric-val"><span>0%</span> CPU</div>
+          <div class="metric-lbl">В простое в трее — никаких фоновых таймеров и тяжёлого WebView</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val"><span>8</span> модулей</div>
+          <div class="metric-lbl">Заменяет десяток разрозненных программ, расширений и онлайн-сайтов</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val"><span>100%</span> офлайн</div>
+          <div class="metric-lbl">Скриншоты, видео, JSON, JWT, Diff и пароли не покидают ваш компьютер</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val"><span>1</span> клик</div>
+          <div class="metric-lbl">Сквозная библиотека между инструментами и встроенные автообновления</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Modules Grid -->
+    <section class="block" id="tools">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Инструменты</span>
+          <h2>Всё, что нужно каждый день — под рукой</h2>
+          <p>Каждый инструмент работает в фоне без зависаний интерфейса и делится готовыми файлами с остальными разделами.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/shots.png" alt="Скриншоты" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Скриншоты и быстрый редактор</h3>
+              <p>Мгновенный захват области на нескольких мониторах с копированием в буфер (Ctrl+V), компактным тостом вместо тормозящих уведомлений Windows, стрелками, мозаикой-размытием, обрезкой и библиотекой в 3 режимах (Список / Плитка / Крупно).</p>
+              <div class="feat-tags">
+                <span class="tag tag-accent">Alt + Shift + S</span>
+                <span class="tag">PNG / JPG</span>
+                <span class="tag">Размытие</span>
+                <span class="tag">Обрезка</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/record.png" alt="Запись экрана и видео" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Запись экрана со звуком и сжатие видео</h3>
+              <p>Запись любой области в MP4 со звуком ПК (WASAPI Loopback) и микрофоном либо в оптимизированный GIF с подтверждением параметров перед стартом. Плюс сжатие видео под лимит Telegram &lt; 20 МБ, 720p, обрезка и удаление звука.</p>
+              <div class="feat-tags">
+                <span class="tag tag-accent">Alt + Shift + R</span>
+                <span class="tag">WASAPI Audio</span>
+                <span class="tag">Telegram &lt; 20 МБ</span>
+                <span class="tag">MP4 / GIF</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/youtube.png" alt="Мультисервисный загрузчик" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Мультисервисный загрузчик</h3>
+              <p>Единая строка для YouTube, YT Music, VK Видео, Rutube, SoundCloud, Twitch, Bandcamp и TikTok. Превью до скачивания, плейлисты, MP4 до 4K или MP3, прокси, cookies и обновление yt-dlp в один клик.</p>
+              <div class="feat-tags">
+                <span class="tag">YouTube / VK / Rutube</span>
+                <span class="tag">MP4 / MP3</span>
+                <span class="tag">Плейлисты</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/images.png" alt="Конвертер изображений" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Конвертер и оптимизатор изображений</h3>
+              <p>Пакетное пережатие и конвертация в WebP, JPG, PNG и многоразмерный ICO (16..256 px), изменение разрешения под веб или аватарки, удаление EXIF/GPS-метаданных и мгновенный подхват ваших скриншотов.</p>
+              <div class="feat-tags">
+                <span class="tag">WebP / JPG / PNG / ICO</span>
+                <span class="tag">Очистка EXIF</span>
+                <span class="tag">Пакетно</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/mp3.png" alt="Видео в MP3" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Видео → MP3</h3>
+              <p>Пакетное извлечение звука из MP4, MKV, MOV, AVI, WebM и других форматов перетаскиванием. Выбор битрейта (128–320 кбит/с), прогресс по каждому файлу и автоматический список роликов из «Загрузчика» и «Записей».</p>
+              <div class="feat-tags">
+                <span class="tag">128–320 кбит/с</span>
+                <span class="tag">Drag &amp; Drop</span>
+                <span class="tag">FFmpeg</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/trim.png" alt="Нарезка аудио" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Нарезка аудио с волной</h3>
+              <p>Прослушивание в реальном времени, интерактивная звуковая волна, расстановка границ «Начало здесь / Конец здесь» прямо на лету и точный экспорт фрагментов в MP3.</p>
+              <div class="feat-tags">
+                <span class="tag">Звуковая волна</span>
+                <span class="tag">Live-плеер</span>
+                <span class="tag">Точность 0.1 с</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/pipette.png" alt="Пипетка цвета" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Мультимониторная пипетка цвета</h3>
+              <p>Пиксельная лупа 11×11 поверх любых окон: клик копирует HEX, Shift + клик — RGB, а история последних цветов и конвертация HEX / RGB / HSL всегда под рукой.</p>
+              <div class="feat-tags">
+                <span class="tag tag-accent">Alt + Shift + C</span>
+                <span class="tag">Лупа 11×11</span>
+                <span class="tag">HEX / RGB / HSL</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-icon"><img src="./assets/icons/dev.png" alt="Dev-карман" width="38" height="38" loading="lazy"></div>
+            <div class="feat-body">
+              <h3>Офлайн Dev-карман</h3>
+              <p>Локальные утилиты разработчика без отправки токенов и конфигов на сторонние сайты: Diff-сравнение с подсветкой, JSON-форматтер и валидатор, Base64 / URL / JWT-декодер, генератор паролей и UUID, MD5/SHA-хеши и Timestamp.</p>
+              <div class="feat-tags">
+                <span class="tag">Diff</span>
+                <span class="tag">JSON</span>
+                <span class="tag">JWT / Base64</span>
+                <span class="tag">SHA-256</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mini Tray Spotlight -->
+    <section class="block" id="tray">
+      <div class="container">
+        <div class="spotlight">
+          <div>
+            <span class="section-eyebrow">Быстрый доступ</span>
+            <h2>Живёт в трее, открывается мгновенно</h2>
+            <p>
+              PrismTools тихо ждёт в системном трее с нулевой нагрузкой на процессор. Один клик по иконке — и перед вами
+              компактный мини-трей с быстрым захватом, подсказками горячих клавиш, кнопкой открытия главного окна и доступом ко всем папкам.
+            </p>
+            <ul class="check-list">
+              <li>Глобальные горячие клавиши Windows (настраиваются в Настройках)</li>
+              <li>Единая рабочая папка с категориями + переопределение любого инструмента</li>
+              <li>Тёмная и светлая темы + 4 цветовых акцента (Mint, Cyan, Blue, Indigo)</li>
+              <li>Автоопределение языка ОС (Русский / English) и живое переключение</li>
+              <li>Автообновление через GitHub Releases с сохранением всех настроек</li>
+            </ul>
+          </div>
+          <div class="spotlight-media">
+            <img src="./assets/screen-tray-ru.png" alt="Мини-трей PrismTools — быстрые действия и горячие клавиши" width="340" loading="lazy">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="block" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Частые вопросы</span>
+          <h2>FAQ</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Нужны ли права администратора или ручная установка FFmpeg / Python?</summary>
+            <div class="faq-body">
+              Нет. Установщик <code>PrismTools-Setup.exe</code> полностью автономен — он уже включает Python, PySide6, FFmpeg, FFprobe и yt-dlp, и ставит программу в пользовательскую папку <code>%LOCALAPPDATA%\Programs\PrismTools</code> без UAC.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>Почему Windows SmartScreen может показать предупреждение при первом запуске?</summary>
+            <div class="faq-body">
+              PrismTools — бесплатный open-source проект без платного коммерческого EV-сертификата подписи кода, поэтому SmartScreen может предупредить о неизвестном издателе. Нажмите «Подробнее» → «Выполнить в любом случае». Весь исходный код и процесс сборки открыты на GitHub.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>Как работают обновления? Пропадут ли мои настройки и скриншоты?</summary>
+            <div class="faq-body">
+              При выходе новой версии PrismTools сам покажет ненавязчивое уведомление (или нажмите «Настройки → Обновления → Проверить обновления»). При установке поверх ваш <code>settings.json</code> и рабочая папка с файлами полностью сохраняются.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>Сколько памяти и процессора занимает приложение в фоне?</summary>
+            <div class="faq-body">
+              Интерфейс написан на нативном Qt (PySide6) без Chromium/WebView. В режиме ожидания в трее нагрузка на CPU составляет 0% — глобальные горячие клавиши работают через системные события Win32, без таймеров-поллингов.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="block">
+      <div class="container">
+        <div class="cta-box">
+          <h2>Попробуйте PrismTools прямо сейчас</h2>
+          <p>Бесплатный установщик для Windows 10 и 11. Всё работает из коробки за 30 секунд.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-download-btn>
+              <span>⬇ Скачать PrismTools (<span data-release-version>v0.13.0</span>)</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/whitewolf06/PrismTools/releases" target="_blank" rel="noopener">
+              Все релизы и изменения
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 <strong>PrismTools</strong> · Разработано <a href="https://gorbach-dev.ru" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">gorbach-dev.ru</a></div>
+      <div class="footer-links">
+        <a href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a>
+        <a href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/whitewolf06/PrismTools/releases" target="_blank" rel="noopener">Релизы</a>
+        <a href="./en/" data-set-lang="en">English version</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./assets/app.js" defer></script>
+</body>
+</html>

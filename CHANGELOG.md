@@ -2,6 +2,11 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.13.1] — 2026-12-21
+- **SEO-лендинг для GitHub Pages (`docs/`) под домен `prismtools.gorbach-dev.ru`**:
+  - Создан двуязычный статический сайт в тёмном фирменном стиле PrismTools: русская основная версия (`docs/index.html`) + английская версия (`docs/en/index.html`) с SEO-безопасным автоопределением языка браузера, двусторонними тегами `hreflang`, `canonical`, Open Graph / Twitter Cards, `JSON-LD SoftwareApplication`, `sitemap.xml`, `robots.txt` и `CNAME` (`prismtools.gorbach-dev.ru`).
+  - Добавлены живые скриншоты интерфейса и мини-трея на RU и EN, 3D-иконки модулей, фирменная OG-обложка `1200×630` (`docs/assets/og-cover.png`), динамическая кнопка скачивания последнего `PrismTools-Setup-*.exe` через GitHub Releases API и ссылки на [`gorbach-dev.ru`](https://gorbach-dev.ru).
+
 ## [0.13.0] — 2026-12-21
 - **Полная мультиязычность интерфейса (Русский + English) с автоопределением языка ОС (`app/i18n.py`, `app/i18n_en.py`)**:
   - При первом запуске язык автоматически определяется по системной локали Windows (`ru` → Русский, все остальные локали → English; настройка `ui_language = "auto"` в `settings.json`).
