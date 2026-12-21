@@ -1038,6 +1038,16 @@ EN_EXACT: dict[str, str] = {
     "Обнаружена существующая установка — ваши настройки settings.json будут сохранены.": (
         "Existing installation detected — your settings.json will be preserved."
     ),
+    "Проверяем последнюю версию на GitHub…": "Checking latest release on GitHub…",
+    "Онлайн-установщик · скачает последнюю версию с GitHub при запуске": (
+        "Online installer · downloads the latest release from GitHub on install"
+    ),
+    "Проверьте подключение к интернету и права доступа к папке.": (
+        "Check your internet connection and folder write permissions."
+    ),
+    "Установка отменена пользователем.": "Installation cancelled by user.",
+    "Не удалось получить ссылку на загрузку архива.": "Could not obtain archive download URL.",
+    "Не удалось определить последний релиз на GitHub.": "Could not determine the latest GitHub release.",
 }
 
 
@@ -1325,6 +1335,18 @@ EN_PATTERNS: list[tuple[re.Pattern[str], object]] = [
 
     # Installer dynamic strings
     (re.compile(r"^Установка (.+) v(.+)$"), r"Install \1 v\2"),
+    (re.compile(r"^Установка (.+)$"), r"Install \1"),
+    (re.compile(r"^Последняя версия: v(.+) · (\d+) МБ \(GitHub Releases\)$"),
+     r"Latest version: v\1 · \2 MB (GitHub Releases)"),
+    (re.compile(r"^Последняя версия: v(.+) \(GitHub Releases\)$"),
+     r"Latest version: v\1 (GitHub Releases)"),
+    (re.compile(r"^Подключаемся к GitHub \(v(.+)\)…$"), r"Connecting to GitHub (v\1)…"),
+    (re.compile(r"^Скачивание v(.+): (.+) / (.+) МБ \((.+) МБ/с\)$"),
+     r"Downloading v\1: \2 / \3 MB (\4 MB/s)"),
+    (re.compile(r"^Скачивание v(.+): (.+) МБ \((.+) МБ/с\)$"),
+     r"Downloading v\1: \2 MB (\3 MB/s)"),
+    (re.compile(r"^В релизе (.+) не найден архив приложения \(\.zip\)\.$"),
+     r"Application archive (.zip) not found in release \1."),
     (re.compile(r"^Удаление (.+)$"), r"Uninstall \1"),
     (re.compile(r"^Удалить (.+) с этого компьютера\?$"), r"Uninstall \1 from this computer?"),
     (re.compile(r"^Запускать (.+) вместе с Windows \(в системном трее\)$"), r"Launch \1 with Windows (in system tray)"),

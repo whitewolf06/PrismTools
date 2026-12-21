@@ -1,4 +1,4 @@
-# PrismTools v0.13.3 — быстрый настольный мультитул для Windows / Fast Desktop Multitool for Windows
+# PrismTools v0.14.0 — быстрый настольный мультитул для Windows / Fast Desktop Multitool for Windows
 
 🌐 **Сайт / Website:** https://prismtools.gorbach-dev.ru · **Автор / Author:** https://gorbach-dev.ru
 
@@ -37,7 +37,7 @@
 
 ## Сборка установщика Windows (EXE) и автообновления
 
-Собрать портативный `PrismTools.exe` и фирменный графический установщик `dist\PrismTools-Setup-v<VERSION>.exe`:
+Собрать портативный архив `dist\PrismTools-v<VERSION>-win64.zip` и лёгкий онлайн-установщик `dist\PrismTools-Setup.exe`:
 
 ```powershell
 .\scripts\build_release.ps1

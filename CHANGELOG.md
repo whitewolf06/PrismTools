@@ -2,6 +2,12 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.14.0] — 2026-12-22
+- **Лёгкий независимый от версии онлайн-установщик `PrismTools-Setup.exe` + портативный архив `PrismTools-vX.Y.Z-win64.zip`**:
+  - Переработан графический установщик ([`installer/prismtools_setup.py`](installer/prismtools_setup.py)) в гибридный Web Bootstrap Installer: при запуске сам определяет последний релиз на GitHub (с автоматическим обходом лимитов GitHub API через редирект `/releases/latest`), скачивает свежий `PrismTools-vX.Y.Z-win64.zip` с прогресс-баром, скоростью и кнопкой отмены, распаковывает с сохранением `settings.json` и регистрирует приложение с фактической установленной версией.
+  - Обновлены [`scripts/build_release.ps1`](scripts/build_release.ps1), [`.github/workflows/release.yml`](.github/workflows/release.yml) и [`scripts/extract_release_notes.py`](scripts/extract_release_notes.py): из установщика исключены неиспользуемые тяжёлые модули Qt и `payload.zip`, релизы публикуют два чистых файла — постоянный `PrismTools-Setup.exe` и портативный `PrismTools-v<VERSION>-win64.zip`.
+  - На лендинге (`prismtools.gorbach-dev.ru`) основная кнопка скачивания переведена на постоянную ссылку `.../releases/latest/download/PrismTools-Setup.exe` + добавлена ссылка на портативный ZIP.
+
 ## [0.13.3] — 2026-12-22
 - **Исправлен деплой GitHub Pages (`.github/workflows/pages.yml`)**: разделены `build` и `deploy` job и обновлён `actions/upload-pages-artifact@v4` для стабильной передачи артефакта `github-pages` в `actions/deploy-pages@v4`.
 

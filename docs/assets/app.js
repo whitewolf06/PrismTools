@@ -1,7 +1,8 @@
-/* PrismTools Landing JS: live GitHub Releases download resolver + manual language persistence */
+/* PrismTools Landing JS: live GitHub Releases metadata + permanent Setup.exe + portable ZIP link */
 (function () {
   var REPO = "whitewolf06/PrismTools";
-  var FALLBACK_URL = "https://github.com/" + REPO + "/releases/latest";
+  var PERMANENT_SETUP_URL = "https://github.com/" + REPO + "/releases/latest/download/PrismTools-Setup.exe";
+  var FALLBACK_RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
 
   // Persist explicit user clicks on RU / EN links so browser auto-redirect respects choice
   document.querySelectorAll("[data-set-lang]").forEach(function (el) {
@@ -23,17 +24,31 @@
     .then(function (rel) {
       var tag = rel.tag_name || "";
       var assets = Array.isArray(rel.assets) ? rel.assets : [];
-      var exe =
+
+      var exactSetup = assets.find(function (a) {
+        return /^prismtools-setup\.exe$/i.test(a.name || "");
+      });
+      var anySetup =
+        exactSetup ||
         assets.find(function (a) {
           return /setup.*\.exe$/i.test(a.name || "");
         }) ||
         assets.find(function (a) {
           return /\.exe$/i.test(a.name || "");
         });
+      var portableZip = assets.find(function (a) {
+        return /\.zip$/i.test(a.name || "");
+      });
 
-      var dlUrl = exe && exe.browser_download_url ? exe.browser_download_url : rel.html_url || FALLBACK_URL;
-      var sizeMb = exe && exe.size ? (exe.size / (1024 * 1024)).toFixed(0) : "";
+      var dlUrl = exactSetup
+        ? PERMANENT_SETUP_URL
+        : anySetup && anySetup.browser_download_url
+          ? anySetup.browser_download_url
+          : rel.html_url || FALLBACK_RELEASES_URL;
+
+      var sizeMb = anySetup && anySetup.size ? (anySetup.size / (1024 * 1024)).toFixed(0) : "";
       var isEn = (document.documentElement.lang || "").toLowerCase().indexOf("en") === 0;
+      var isWebSetup = Boolean(exactSetup);
 
       document.querySelectorAll("[data-download-btn]").forEach(function (btn) {
         btn.setAttribute("href", dlUrl);
@@ -47,11 +62,23 @@
 
       if (sizeMb) {
         document.querySelectorAll("[data-release-size]").forEach(function (el) {
-          el.textContent = isEn ? sizeMb + " MB · Setup EXE" : sizeMb + " МБ · Установщик EXE";
+          if (isEn) {
+            el.textContent = isWebSetup ? sizeMb + " MB · Web Installer" : sizeMb + " MB · Setup EXE";
+          } else {
+            el.textContent = isWebSetup ? sizeMb + " МБ · Онлайн-установщик" : sizeMb + " МБ · Установщик EXE";
+          }
+        });
+      }
+
+      if (portableZip && portableZip.browser_download_url) {
+        var zipMb = portableZip.size ? " (" + (portableZip.size / (1024 * 1024)).toFixed(0) + (isEn ? " MB)" : " МБ)") : "";
+        document.querySelectorAll("[data-portable-link]").forEach(function (el) {
+          el.setAttribute("href", portableZip.browser_download_url);
+          el.textContent = (isEn ? "Portable ZIP" : "Портативный ZIP") + zipMb;
         });
       }
     })
     .catch(function () {
-      // Keep clean fallback link to /releases/latest
+      // Keep permanent Setup.exe URL intact
     });
 })();

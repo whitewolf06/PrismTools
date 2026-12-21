@@ -22,10 +22,10 @@ def main() -> int:
     footer = (
         "\n\n---\n"
         "### Установка / Installation\n"
-        f"- Скачайте и запустите **`PrismTools-Setup-v{ver}.exe`** "
-        "(права администратора не требуются; существующие настройки сохраняются при обновлении).\n"
-        f"- Download and run **`PrismTools-Setup-v{ver}.exe`** "
-        "(no administrator rights required; existing settings are preserved on upgrade).\n"
+        "- **Онлайн-установщик (рекомендуется):** скачайте **`PrismTools-Setup.exe`** — лёгкий установщик, который всегда сам скачивает актуальную версию, сохраняет настройки `settings.json` при обновлении и не требует прав администратора.\n"
+        f"- **Портативная версия (ZIP):** скачайте **`PrismTools-v{ver}-win64.zip`**, распакуйте в любую папку и запустите `PrismTools.exe`.\n\n"
+        "- **Online Installer (recommended):** download **`PrismTools-Setup.exe`** — lightweight bootstrap installer that always fetches the latest release, preserves `settings.json` on upgrades, and requires no admin rights.\n"
+        f"- **Portable Archive (ZIP):** download **`PrismTools-v{ver}-win64.zip`**, extract anywhere, and run `PrismTools.exe`.\n"
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

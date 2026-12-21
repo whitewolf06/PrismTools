@@ -53,14 +53,17 @@ jobs:
         run: |
           $ver = (.\.venv\Scripts\python.exe -c "from app.config import APP_VERSION; print(APP_VERSION)").Trim()
           $tag = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } elseif ("${{ inputs.tag }}") { "${{ inputs.tag }}" } else { "v$ver" }
-          $setup = "dist\PrismTools-Setup-v$ver.exe"
+          $setup = "dist\PrismTools-Setup.exe"
+          $portable = "dist\PrismTools-v$ver-win64.zip"
           if (-not (Test-Path $setup)) { throw "Expected installer not found: $setup" }
+          if (-not (Test-Path $portable)) { throw "Expected portable zip not found: $portable" }
 
           .\.venv\Scripts\python.exe .\scripts\extract_release_notes.py $ver build\release_notes.md
 
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "setup_path=$setup" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "portable_path=$portable" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -70,11 +73,12 @@ jobs:
           $tag = "${{ steps.meta.outputs.tag }}"
           $ver = "${{ steps.meta.outputs.version }}"
           $setup = "${{ steps.meta.outputs.setup_path }}"
+          $portable = "${{ steps.meta.outputs.portable_path }}"
 
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $setup --clobber
+            gh release upload $tag $setup $portable --clobber
             gh release edit $tag --title "PrismTools v$ver" --notes-file build/release_notes.md
           } else {
-            gh release create $tag $setup --title "PrismTools v$ver" --notes-file build/release_notes.md
+            gh release create $tag $setup $portable --title "PrismTools v$ver" --notes-file build/release_notes.md
           }

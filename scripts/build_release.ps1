@@ -1,4 +1,5 @@
-# Build PrismTools.exe + Branded Single-File Windows Installer (PrismTools-Setup-vX.Y.Z.exe)
+# Build PrismTools.exe, Portable Archive (PrismTools-vX.Y.Z-win64.zip),
+# and Lightweight Online Web Installer (PrismTools-Setup.exe)
 # Usage: .\scripts\build_release.ps1 [-SkipAppBuild]
 param(
     [switch]$SkipAppBuild
@@ -26,7 +27,6 @@ if ($LASTEXITCODE -ne 0) {
     & $Py -m pip install --upgrade pyinstaller
 }
 
-# Clean previous build outputs
 $AppDist = Join-Path $Root "dist\PrismTools"
 if (-not $SkipAppBuild) {
     if (Test-Path "build") { Remove-Item -Recurse -Force "build" }
@@ -56,17 +56,18 @@ if (-not $SkipAppBuild) {
     Write-Host "==> Step 1/3: Skipped (-SkipAppBuild), reusing $AppDist" -ForegroundColor Yellow
 }
 
-# 2. Pack dist/PrismTools into build/payload.zip (via Python zipfile: faster & headless-safe)
-Write-Host "==> Step 2/3: Packaging payload.zip..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path "build" | Out-Null
-$PayloadZip = Join-Path $Root "build\payload.zip"
-if (Test-Path $PayloadZip) { Remove-Item -Force $PayloadZip }
-& $Py -c "import os, zipfile; src = r'$AppDist'; dst = r'$PayloadZip'; zf = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=6); [zf.write(os.path.join(r, f), os.path.relpath(os.path.join(r, f), src)) for r, _, fs in os.walk(src) for f in fs]; zf.close(); print(f'Packed {os.path.getsize(dst)/1048576:.1f} MB -> {dst}')"
-if ($LASTEXITCODE -ne 0) { throw "Packaging payload.zip failed." }
+# 2. Pack dist/PrismTools into portable archive dist/PrismTools-vX.Y.Z-win64.zip
+$PortableName = "PrismTools-v$Version-win64.zip"
+$PortableZip = Join-Path $Root "dist\$PortableName"
+Write-Host "==> Step 2/3: Packaging $PortableName..." -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+if (Test-Path $PortableZip) { Remove-Item -Force $PortableZip }
+& $Py -c "import os, zipfile; src = r'$AppDist'; dst = r'$PortableZip'; zf = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=6); [zf.write(os.path.join(r, f), os.path.relpath(os.path.join(r, f), src)) for r, _, fs in os.walk(src) for f in fs]; zf.close(); print(f'Packed {os.path.getsize(dst)/1048576:.1f} MB -> {dst}')"
+if ($LASTEXITCODE -ne 0) { throw "Packaging $PortableName failed." }
 
-# 3. Build single-file branded installer PrismTools-Setup-vX.Y.Z.exe
-$SetupName = "PrismTools-Setup-v$Version"
-Write-Host "==> Step 3/3: Building $SetupName.exe..." -ForegroundColor Cyan
+# 3. Build lightweight version-independent Online Web Installer: dist/PrismTools-Setup.exe
+$SetupName = "PrismTools-Setup"
+Write-Host "==> Step 3/3: Building lightweight online $SetupName.exe..." -ForegroundColor Cyan
 & $Py -m PyInstaller `
     --noconfirm `
     --windowed `
@@ -74,8 +75,20 @@ Write-Host "==> Step 3/3: Building $SetupName.exe..." -ForegroundColor Cyan
     --paths "." `
     --name $SetupName `
     --icon "assets\icon.ico" `
-    --add-data "build\payload.zip;." `
-    --add-data "assets;assets" `
+    --add-data "assets\icon.ico;assets" `
+    --add-data "assets\icons\brand.png;assets\icons" `
+    --add-data "assets\fonts;assets\fonts" `
+    --exclude-module "PySide6.QtMultimedia" `
+    --exclude-module "PySide6.QtMultimediaWidgets" `
+    --exclude-module "PySide6.QtNetwork" `
+    --exclude-module "PySide6.QtQml" `
+    --exclude-module "PySide6.QtQuick" `
+    --exclude-module "PySide6.QtSql" `
+    --exclude-module "PySide6.QtSvg" `
+    --exclude-module "PySide6.QtPdf" `
+    --exclude-module "PySide6.QtOpenGL" `
+    --exclude-module "PySide6.QtWebEngineCore" `
+    --exclude-module "PySide6.QtWebEngineWidgets" `
     installer\prismtools_setup.py
 
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of Setup failed." }
@@ -84,8 +97,12 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of Setup failed." }
 Get-ChildItem -Path $Root -Filter "*.spec" -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $SetupExe = Join-Path $Root "dist\$SetupName.exe"
+$SetupSize = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
+$ZipSize = [math]::Round((Get-Item $PortableZip).Length / 1MB, 1)
+
 Write-Host ""
 Write-Host "BUILD COMPLETE!" -ForegroundColor Green
-Write-Host "  App folder : $AppDist"
-Write-Host "  Installer  : $SetupExe"
-Write-Host "  Upload $SetupName.exe to GitHub Releases tag v$Version for auto-updates!"
+Write-Host "  App folder      : $AppDist"
+Write-Host "  Online Setup    : $SetupExe ($SetupSize MB)"
+Write-Host "  Portable Archive: $PortableZip ($ZipSize MB)"
+Write-Host "  Upload both files to GitHub Releases tag v$Version!"
