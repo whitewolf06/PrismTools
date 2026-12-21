@@ -2,6 +2,9 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.13.2] — 2026-12-22
+- **SEO-полировка лендинга (`docs/index.html`, `docs/en/index.html`)**: добавлены `<meta name="robots" content="index, follow">` и `apple-touch-icon`, запущен автодеплой на `prismtools.gorbach-dev.ru`.
+
 ## [0.13.1] — 2026-12-21
 - **SEO-лендинг для GitHub Pages (`docs/`) под домен `prismtools.gorbach-dev.ru`**:
   - Создан двуязычный статический сайт в тёмном фирменном стиле PrismTools: русская основная версия (`docs/index.html`) + английская версия (`docs/en/index.html`) с SEO-безопасным автоопределением языка браузера, двусторонними тегами `hreflang`, `canonical`, Open Graph / Twitter Cards, `JSON-LD SoftwareApplication`, `sitemap.xml`, `robots.txt` и `CNAME` (`prismtools.gorbach-dev.ru`).
