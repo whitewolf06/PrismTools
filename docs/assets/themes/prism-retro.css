@@ -1,0 +1,318 @@
+/*
+ * PrismTools Custom Theme on top of Legato UI
+ * Aesthetic: Dark-First Green Retro-Futurism × Pop-Art (with Vintage Print Light mode)
+ *
+ * Inherits all structural spacing, typography & component metrics from official Legato UI
+ * (`legato-dark.css` / `legato.css`), overriding semantic palette, radii, shadows & tactile borders.
+ */
+
+/* ========== DARK-FIRST: PHOSPHOR RETRO-POP ========== */
+[data-wl-theme="legato-dark"] {
+  color-scheme: dark;
+
+  /* Surfaces: Deep CRT Obsidian-Forest */
+  --wl-palette-bg: #090e0c;
+  --wl-palette-bg-raised: #101915;
+  --wl-palette-bg-soft: #15221c;
+  --wl-palette-bg-hover: #1d2f27;
+
+  /* Crisp Graphic Borders */
+  --wl-palette-border: #2b473b;
+  --wl-palette-border-2: #34d399;
+
+  /* Typography Ink */
+  --wl-palette-text: #eef8f3;
+  --wl-palette-text-2: #a9c4b7;
+  --wl-palette-text-3: #749485;
+
+  /* Primary Accent: App Signature Mint / Phosphor Green */
+  --wl-palette-accent: #34d399;
+  --wl-palette-text-accent: #42e8aa;
+  --wl-palette-accent-hover: #5bf0b8;
+  --wl-palette-action-primary-bg: #34d399;
+  --wl-palette-action-primary-hover: #5bf0b8;
+  --wl-palette-action-primary-active: #1fb87f;
+  --wl-palette-action-primary-text: #051610;
+  --wl-palette-on-accent: #051610;
+  --wl-palette-accent-soft: #102a20;
+  --wl-palette-accent-soft-hover: #173c2d;
+  --wl-palette-accent-border: #2d7d5e;
+  --wl-palette-accent-border-hover: #34d399;
+
+  /* Status & Pop-Art Spot Accents */
+  --wl-palette-success: #34d399;
+  --wl-palette-success-soft: #0f2920;
+  --wl-palette-success-border: #2b7b5c;
+  --wl-palette-ok-text: #6ef3bf;
+
+  --wl-palette-warn: #ffd23f;
+  --wl-palette-warn-soft: #2e260f;
+  --wl-palette-warn-border: #8c7019;
+  --wl-palette-warn-text: #ffe070;
+
+  --wl-palette-danger: #ff5e5b;
+  --wl-palette-danger-hover: #ff7c7a;
+  --wl-palette-danger-soft: #311718;
+  --wl-palette-danger-soft-hover: #421e20;
+  --wl-palette-danger-border: #943636;
+  --wl-palette-err-text: #ff8f8d;
+
+  --wl-palette-accent-warm: #ffd23f;
+  --wl-palette-accent-warm-soft: #2d2510;
+
+  /* Sharper Retro-Futurist Radii */
+  --wl-radius-sm: 3px;
+  --wl-radius: 5px;
+  --wl-radius-lg: 6px;
+  --wl-radius-xl: 8px;
+
+  /* Hard Pop-Art Offset Shadows */
+  --wl-shadow-card: 5px 5px 0 #030705;
+  --wl-shadow-pop: 8px 8px 0 #18573f;
+  --wl-metric-segmented-shadow: 2px 2px 0 #030705;
+
+  /* PrismTools Retro-Pop Custom Tokens */
+  --pt-border-w: 2px;
+  --pt-ink: #030705;
+  --pt-shadow-accent: #1d6b4d;
+  --pt-shadow-accent-bright: #34d399;
+  --pt-pop-yellow: #ffd23f;
+  --pt-pop-yellow-soft: #2a220d;
+  --pt-pop-coral: #ff5e5b;
+  --pt-pop-coral-soft: #301618;
+  --pt-pop-cyan: #2de2e6;
+  --pt-pop-cyan-soft: #0f292c;
+  --pt-grid-dot: rgba(52, 211, 153, 0.14);
+  --pt-halftone: rgba(52, 211, 153, 0.16);
+  --pt-halftone-strong: rgba(52, 211, 153, 0.28);
+  --pt-tint: #0d1713;
+  --pt-rule: #21382e;
+  --pt-bezel-bg: #14221c;
+  --pt-sticker-bg: #ffd23f;
+  --pt-sticker-text: #07140e;
+}
+
+/* ========== LIGHT COUNTERPART: VINTAGE PRINT RETRO-POP ========== */
+[data-wl-theme="legato"] {
+  color-scheme: light;
+
+  /* Surfaces: Warm Archival Poster Paper */
+  --wl-palette-bg: #f3efe2;
+  --wl-palette-bg-raised: #fbf8ef;
+  --wl-palette-bg-soft: #e7e1cf;
+  --wl-palette-bg-hover: #ddd6c0;
+
+  /* Bold Print Ink Borders */
+  --wl-palette-border: #13241c;
+  --wl-palette-border-2: #009960;
+
+  /* Typography Ink */
+  --wl-palette-text: #0f1e17;
+  --wl-palette-text-2: #344a3f;
+  --wl-palette-text-3: #577063;
+
+  /* Primary Accent: Silkscreen Mint Emerald */
+  --wl-palette-accent: #1cd188;
+  --wl-palette-text-accent: #06784b;
+  --wl-palette-accent-hover: #35df9a;
+  --wl-palette-action-primary-bg: #1cd188;
+  --wl-palette-action-primary-hover: #35df9a;
+  --wl-palette-action-primary-active: #10b371;
+  --wl-palette-action-primary-text: #061910;
+  --wl-palette-on-accent: #061910;
+  --wl-palette-accent-soft: #d7f5e7;
+  --wl-palette-accent-soft-hover: #c1eed9;
+  --wl-palette-accent-border: #13241c;
+  --wl-palette-accent-border-hover: #06784b;
+
+  /* Status & Pop-Art Spot Accents */
+  --wl-palette-success: #06784b;
+  --wl-palette-success-soft: #d5f4e5;
+  --wl-palette-success-border: #13241c;
+  --wl-palette-ok-text: #05613c;
+
+  --wl-palette-warn: #d49600;
+  --wl-palette-warn-soft: #fff0bd;
+  --wl-palette-warn-border: #13241c;
+  --wl-palette-warn-text: #7a5200;
+
+  --wl-palette-danger: #e2433e;
+  --wl-palette-danger-hover: #c9332e;
+  --wl-palette-danger-soft: #ffd9d7;
+  --wl-palette-danger-soft-hover: #ffc5c2;
+  --wl-palette-danger-border: #13241c;
+  --wl-palette-err-text: #a1201c;
+
+  --wl-palette-accent-warm: #f2b705;
+  --wl-palette-accent-warm-soft: #fff2c2;
+
+  /* Sharper Retro-Futurist Radii */
+  --wl-radius-sm: 3px;
+  --wl-radius: 5px;
+  --wl-radius-lg: 6px;
+  --wl-radius-xl: 8px;
+
+  /* Crisp Ink Offset Shadows (Pop-Art Print Style) */
+  --wl-shadow-card: 5px 5px 0 #13241c;
+  --wl-shadow-pop: 8px 8px 0 #13241c;
+  --wl-metric-segmented-shadow: 2px 2px 0 #13241c;
+
+  /* PrismTools Retro-Pop Custom Tokens */
+  --pt-border-w: 2px;
+  --pt-ink: #13241c;
+  --pt-shadow-accent: #13241c;
+  --pt-shadow-accent-bright: #009960;
+  --pt-pop-yellow: #f4be21;
+  --pt-pop-yellow-soft: #fff1bf;
+  --pt-pop-coral: #e54742;
+  --pt-pop-coral-soft: #ffdcd9;
+  --pt-pop-cyan: #0099b0;
+  --pt-pop-cyan-soft: #d4f4f8;
+  --pt-grid-dot: rgba(19, 36, 28, 0.12);
+  --pt-halftone: rgba(19, 36, 28, 0.11);
+  --pt-halftone-strong: rgba(0, 153, 96, 0.22);
+  --pt-tint: #e8f1e4;
+  --pt-rule: #13241c;
+  --pt-bezel-bg: #13241c;
+  --pt-sticker-bg: #f4be21;
+  --pt-sticker-text: #0f1e17;
+}
+
+/* ========== LEGATO UI COMPONENT SKIN OVERRIDES (RETRO-POP) ========== */
+/* Elevates official .wl-btn, .wl-card, .wl-tag, .wl-segmented, .wl-acc with tactile print edges & offset shadows */
+
+.wl-btn {
+  border-width: var(--pt-border-w);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition:
+    transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.wl-btn--primary {
+  border-color: var(--pt-ink);
+  box-shadow: 4px 4px 0 var(--pt-shadow-accent);
+}
+
+[data-wl-theme="legato-dark"] .wl-btn--primary {
+  border-color: #6df5c1;
+  box-shadow: 4px 4px 0 #14593f;
+}
+
+.wl-btn--primary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--pt-shadow-accent);
+}
+
+[data-wl-theme="legato-dark"] .wl-btn--primary:hover {
+  box-shadow: 6px 6px 0 #1d7a57;
+}
+
+.wl-btn--primary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pt-shadow-accent);
+}
+
+.wl-btn--soft {
+  border-width: var(--pt-border-w);
+  box-shadow: 4px 4px 0 var(--pt-ink);
+}
+
+.wl-btn--soft:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--pt-ink);
+}
+
+.wl-btn--soft:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pt-ink);
+}
+
+.wl-btn--sm {
+  box-shadow: 3px 3px 0 var(--pt-ink);
+}
+
+[data-wl-theme="legato-dark"] .wl-btn--primary.wl-btn--sm {
+  box-shadow: 3px 3px 0 #14593f;
+}
+
+.wl-btn--sm:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--pt-ink);
+}
+
+[data-wl-theme="legato-dark"] .wl-btn--primary.wl-btn--sm:hover {
+  box-shadow: 4px 4px 0 #1d7a57;
+}
+
+.wl-card {
+  border-width: var(--pt-border-w);
+  box-shadow: var(--wl-shadow-card);
+}
+
+.wl-tag {
+  border-width: 1.5px;
+  font-weight: 600;
+  height: auto;
+  min-height: 24px;
+  padding: 2px 8px;
+}
+
+.wl-tag--blue {
+  background: var(--wl-accent-soft);
+  border-color: var(--wl-accent-border);
+  color: var(--wl-text-accent);
+}
+
+.wl-tag--amber {
+  background: var(--pt-pop-yellow-soft);
+  border-color: var(--pt-pop-yellow);
+  color: var(--wl-warn-text);
+}
+
+[data-wl-theme="legato"] .wl-tag--amber {
+  border-color: var(--pt-ink);
+  color: #543800;
+}
+
+.wl-tag--cyan {
+  background: var(--pt-pop-cyan-soft);
+  border-color: var(--pt-pop-cyan);
+  color: var(--pt-pop-cyan);
+}
+
+[data-wl-theme="legato"] .wl-tag--cyan {
+  border-color: var(--pt-ink);
+  color: #005b6b;
+}
+
+.wl-segmented {
+  border: var(--pt-border-w) solid var(--wl-border);
+  background: var(--wl-bg-soft);
+  padding: 3px;
+}
+
+.wl-segmented__item {
+  font-family: var(--wl-mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: var(--wl-radius-sm);
+}
+
+.wl-segmented__item[aria-pressed="true"] {
+  background: var(--wl-accent);
+  color: var(--wl-on-accent);
+  box-shadow: none;
+}
+
+.wl-acc {
+  border-width: var(--pt-border-w);
+  box-shadow: var(--wl-shadow-card);
+}
+
+.wl-acc__item + .wl-acc__item {
+  border-top-width: var(--pt-border-w);
+}

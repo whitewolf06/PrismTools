@@ -8,7 +8,7 @@
   <meta name="keywords" content="PrismTools, скриншоты Windows, запись экрана со звуком, скачать видео YouTube VK Rutube, видео в MP3, нарезка аудио, конвертер изображений WebP ICO, пипетка цвета, офлайн Dev утилиты, JSON Diff JWT">
   <meta name="author" content="Gorbach Dev">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#0d1117">
+  <meta name="theme-color" content="#090e0c">
 
   <link rel="canonical" href="https://prismtools.gorbach-dev.ru/">
   <link rel="alternate" hreflang="ru" href="https://prismtools.gorbach-dev.ru/">
@@ -36,7 +36,7 @@
   <meta name="twitter:description" content="8 повседневных утилит в одном нативном приложении с 0% CPU в простое, FFmpeg и yt-dlp из коробки.">
   <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
 
-  <!-- Pre-paint Legato theme restore + SEO-safe browser language auto-detection -->
+  <!-- Pre-paint theme restore + SEO-safe browser language auto-detection -->
   <script>
     (function () {
       try {
@@ -60,13 +60,14 @@
     })();
   </script>
 
-  <!-- Official Legato UI CSS layers (pure CSS, zero Vue runtime, 100% static SEO) -->
+  <!-- Official Legato UI Core CSS + Custom PrismTools Retro-Pop Theme -->
   <link rel="stylesheet" href="./assets/vendor/legato-ui/styles/reset.css">
   <link rel="stylesheet" href="./assets/vendor/legato-ui/styles/base.css">
   <link rel="stylesheet" href="./assets/vendor/legato-ui/styles/primitives.css">
   <link rel="stylesheet" href="./assets/vendor/legato-ui/themes/legato.css">
   <link rel="stylesheet" href="./assets/vendor/legato-ui/themes/legato-dark.css">
   <link rel="stylesheet" href="./assets/fonts.css">
+  <link rel="stylesheet" href="./assets/themes/prism-retro.css">
   <link rel="stylesheet" href="./assets/style.css">
 
   <!-- Structured Data (JSON-LD SoftwareApplication) -->
@@ -98,10 +99,12 @@
 </head>
 <body>
   <header class="pt-masthead">
+    <div class="pt-signal-bar" aria-hidden="true"></div>
     <div class="pt-wrap pt-masthead-inner">
       <a class="pt-brand" href="./">
         <span class="pt-brand-tile"><img src="./assets/brand.png" alt="PrismTools" width="26" height="26"></span>
         <span>PrismTools</span>
+        <span class="pt-brand-serial">SYS.14</span>
       </a>
 
       <nav class="pt-nav" aria-label="Навигация">
@@ -118,7 +121,7 @@
           <a class="wl-segmented__item" href="./en/" aria-pressed="false" data-set-lang="en">EN</a>
         </div>
 
-        <button class="pt-theme-btn" type="button" data-theme-toggle aria-label="Переключить тему (Тёмная / Светлая)" title="Переключить тему (Legato Dark / Light)">
+        <button class="pt-theme-btn" type="button" data-theme-toggle aria-label="Переключить тему (Тёмная / Светлая)" title="Переключить тему (Retro-Pop Dark / Light)">
           <svg class="pt-icon pt-for-dark" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
@@ -141,11 +144,12 @@
           <div class="pt-hero-eyebrow">
             <span class="wl-tag wl-tag--blue">
               <span class="pt-dot" aria-hidden="true"></span>
-              <span>Windows 10 / 11 · Open Source · <strong data-release-version>v0.14.0</strong></span>
+              <span>WIN 10 / 11 · OPEN SOURCE · <strong data-release-version>v0.14.0</strong></span>
             </span>
+            <span class="wl-tag wl-tag--amber">0% IDLE CPU</span>
           </div>
 
-          <h1>Все повседневные утилиты <span>в одном быстром окне</span></h1>
+          <h1>Все повседневные утилиты <span class="pt-pop-highlight">в одном быстром окне</span></h1>
 
           <p class="pt-hero-lead">
             Мгновенные скриншоты с редактором, запись экрана со звуком ПК и микрофона, загрузчик с YouTube и VK,
@@ -160,7 +164,7 @@
               <span>Скачать для Windows</span>
             </a>
             <a class="wl-btn wl-btn--soft wl-btn--lg" href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">
-              <span>Исходный код на GitHub</span>
+              <span>Код на GitHub</span>
               <svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 17 17 7M9 7h8v8"></path>
               </svg>
@@ -170,36 +174,49 @@
           <div class="pt-hero-meta">
             <span data-release-size>Онлайн-установщик</span>
             <span>·</span>
-            <span>Всегда ставит свежую версию</span>
-            <span>·</span>
             <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link data-portable-short>Портативный ZIP</a>
             <span>·</span>
             <span><code>FFmpeg</code> + <code>yt-dlp</code> внутри</span>
           </div>
         </div>
 
-        <div class="pt-window-frame">
-          <img src="./assets/screen-overview-ru.png" alt="Интерфейс PrismTools — обзор всех 8 инструментов" width="1120" height="720" loading="eager">
+        <div class="pt-window-stage">
+          <div class="pt-window-frame">
+            <div class="pt-bezel-bar">
+              <span class="pt-bezel-leds" aria-hidden="true">
+                <span class="pt-led pt-led--coral"></span>
+                <span class="pt-led pt-led--yellow"></span>
+                <span class="pt-led pt-led--mint"></span>
+              </span>
+              <span>PRISM-OS // DISPLAY 01</span>
+              <span class="pt-bezel-pill">NATIVE QT</span>
+            </div>
+            <img src="./assets/screen-overview-ru.png" alt="Интерфейс PrismTools — обзор всех 8 инструментов" width="1120" height="720" loading="eager">
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Metrics -->
+    <!-- Instrument Telemetry Strip -->
     <section class="pt-metrics" aria-label="Ключевые преимущества">
       <div class="pt-wrap pt-metrics-grid">
         <div class="pt-metric">
+          <div class="pt-metric-code">01 // IDLE LOAD</div>
           <div class="pt-metric-val"><b>0%</b> CPU</div>
           <div class="pt-metric-lbl">В простое в трее — никаких фоновых таймеров и тяжёлого WebView</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">02 // TOOLKIT</div>
           <div class="pt-metric-val"><b>8</b> модулей</div>
           <div class="pt-metric-lbl">Заменяет десяток разрозненных программ, расширений и онлайн-сайтов</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">03 // PRIVACY</div>
           <div class="pt-metric-val"><b>100%</b> офлайн</div>
           <div class="pt-metric-lbl">Скриншоты, видео, JSON, JWT, Diff и пароли не покидают ваш ПК</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">04 // BOOTSTRAP</div>
           <div class="pt-metric-val"><b>Online</b> Setup</div>
           <div class="pt-metric-lbl">Один лёгкий установщик без привязки к версии + автообновления</div>
         </div>
@@ -211,15 +228,16 @@
       <div class="pt-wrap">
         <div class="pt-section-head">
           <div>
-            <span class="pt-eyebrow">Инструменты</span>
+            <span class="pt-eyebrow">// Модули системы</span>
             <h2>Всё, что нужно каждый день — под рукой</h2>
-            <p>Каждый модуль работает в фоне без зависаний интерфейса и автоматически передаёт готовые файлы в остальные разделы.</p>
+            <p>Каждый инструмент работает в фоне без зависаний интерфейса и автоматически передаёт готовые файлы в остальные разделы.</p>
           </div>
           <a class="pt-text-link" href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" target="_blank" rel="noopener">История изменений ↗</a>
         </div>
 
         <div class="pt-modules-grid">
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.01</span>
             <div class="pt-mod-icon"><img src="./assets/icons/shots.png" alt="Скриншоты" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Скриншоты и быстрый редактор</h3>
@@ -234,13 +252,14 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.02</span>
             <div class="pt-mod-icon"><img src="./assets/icons/record.png" alt="Запись экрана и видео" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Запись экрана со звуком и сжатие видео</h3>
               <p>Запись любой области в MP4 со звуком ПК (WASAPI Loopback) и микрофоном либо в оптимизированный GIF с подтверждением параметров перед стартом. Плюс сжатие видео под лимит Telegram &lt; 20 МБ, 720p, обрезка и удаление звука.</p>
               <div class="pt-tags">
                 <span class="wl-tag wl-tag--blue">Alt + Shift + R</span>
-                <span class="wl-tag wl-tag--green">WASAPI Audio</span>
+                <span class="wl-tag wl-tag--amber">WASAPI Audio</span>
                 <span class="wl-tag">Telegram &lt; 20 МБ</span>
                 <span class="wl-tag">MP4 / GIF</span>
               </div>
@@ -248,12 +267,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.03</span>
             <div class="pt-mod-icon"><img src="./assets/icons/youtube.png" alt="Мультисервисный загрузчик" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Мультисервисный загрузчик</h3>
               <p>Единая строка для YouTube, YT Music, VK Видео, Rutube, SoundCloud, Twitch, Bandcamp и TikTok. Превью до скачивания, плейлисты, MP4 до 4K или MP3, прокси, cookies и обновление yt-dlp в один клик.</p>
               <div class="pt-tags">
-                <span class="wl-tag">YouTube / VK / Rutube</span>
+                <span class="wl-tag wl-tag--cyan">YouTube / VK / Rutube</span>
                 <span class="wl-tag">MP4 / MP3</span>
                 <span class="wl-tag">Плейлисты</span>
               </div>
@@ -261,12 +281,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.04</span>
             <div class="pt-mod-icon"><img src="./assets/icons/images.png" alt="Конвертер изображений" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Конвертер и оптимизатор изображений</h3>
               <p>Пакетное пережатие и конвертация в WebP, JPG, PNG и многоразмерный ICO (16..256 px), изменение разрешения под веб или аватарки, удаление EXIF/GPS-метаданных и мгновенный подхват ваших скриншотов.</p>
               <div class="pt-tags">
-                <span class="wl-tag">WebP / JPG / PNG / ICO</span>
+                <span class="wl-tag wl-tag--cyan">WebP / JPG / PNG / ICO</span>
                 <span class="wl-tag">Очистка EXIF</span>
                 <span class="wl-tag">Пакетно</span>
               </div>
@@ -274,6 +295,7 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.05</span>
             <div class="pt-mod-icon"><img src="./assets/icons/mp3.png" alt="Видео в MP3" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Видео → MP3</h3>
@@ -281,18 +303,19 @@
               <div class="pt-tags">
                 <span class="wl-tag">128–320 кбит/с</span>
                 <span class="wl-tag">Drag &amp; Drop</span>
-                <span class="wl-tag">FFmpeg</span>
+                <span class="wl-tag wl-tag--blue">FFmpeg</span>
               </div>
             </div>
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.06</span>
             <div class="pt-mod-icon"><img src="./assets/icons/trim.png" alt="Нарезка аудио" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Нарезка аудио с волной</h3>
               <p>Прослушивание в реальном времени, интерактивная звуковая волна, расстановка границ «Начало здесь / Конец здесь» прямо на лету и точный экспорт фрагментов в MP3.</p>
               <div class="pt-tags">
-                <span class="wl-tag">Звуковая волна</span>
+                <span class="wl-tag wl-tag--amber">Звуковая волна</span>
                 <span class="wl-tag">Live-плеер</span>
                 <span class="wl-tag">Точность 0.1 с</span>
               </div>
@@ -300,6 +323,7 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.07</span>
             <div class="pt-mod-icon"><img src="./assets/icons/pipette.png" alt="Пипетка цвета" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Мультимониторная пипетка цвета</h3>
@@ -313,12 +337,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.08</span>
             <div class="pt-mod-icon"><img src="./assets/icons/dev.png" alt="Dev-карман" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Офлайн Dev-карман</h3>
               <p>Локальные утилиты разработчика без отправки токенов и конфигов на сторонние сайты: Diff-сравнение с подсветкой, JSON-форматтер и валидатор, Base64 / URL / JWT-декодер, генератор паролей и UUID, MD5/SHA-хеши и Timestamp.</p>
               <div class="pt-tags">
-                <span class="wl-tag">Diff</span>
+                <span class="wl-tag wl-tag--amber">Diff</span>
                 <span class="wl-tag">JSON</span>
                 <span class="wl-tag">JWT / Base64</span>
                 <span class="wl-tag">SHA-256</span>
@@ -333,9 +358,9 @@
     <section class="pt-section" id="tray">
       <div class="pt-wrap pt-tray-grid">
         <div>
-          <span class="pt-eyebrow">Быстрый доступ</span>
-          <h2 style="margin:0 0 0.75rem;font-size:clamp(1.7rem,2.9vw,2.45rem);font-weight:560;letter-spacing:-0.038em;line-height:1.13;">Живёт в трее, открывается мгновенно</h2>
-          <p style="margin:0;color:var(--wl-text-2);max-width:34rem;">
+          <span class="pt-eyebrow">// Быстрый доступ</span>
+          <h2 class="pt-tray-title">Живёт в трее, открывается мгновенно</h2>
+          <p class="pt-tray-lead">
             PrismTools тихо ждёт в системном трее с нулевой нагрузкой на процессор. Один клик по иконке — и перед вами
             компактный мини-трей с быстрым захватом, подсказками горячих клавиш, заметной кнопкой открытия главного окна и доступом ко всем папкам.
           </p>
@@ -348,23 +373,26 @@
           </ul>
         </div>
         <div class="pt-tray-media">
-          <img src="./assets/screen-tray-ru.png" alt="Мини-трей PrismTools — быстрые действия и горячие клавиши" width="340" loading="lazy">
+          <div class="pt-tray-stage">
+            <span class="pt-pop-sticker">0% CPU · READY</span>
+            <img src="./assets/screen-tray-ru.png" alt="Мини-трей PrismTools — быстрые действия и горячие клавиши" width="340" loading="lazy">
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Install Band (Legato tinted band) -->
+    <!-- Install Band (Silkscreen Halftone Band) -->
     <section class="pt-section pt-section--tinted" id="install">
       <div class="pt-wrap pt-install-grid">
         <div class="pt-install-copy">
-          <span class="pt-eyebrow">Установка без лишних шагов</span>
+          <span class="pt-eyebrow">// Установка за 30 секунд</span>
           <h2>Один установщик — всегда последняя версия</h2>
           <p>
             <code>PrismTools-Setup.exe</code> не привязан к номеру релиза: при запуске он сам подтягивает актуальный выпуск с GitHub,
             распаковывает FFmpeg и yt-dlp в пользовательскую папку без прав администратора и бережно сохраняет настройки при обновлении.
           </p>
           <div class="pt-command">
-            <span class="pt-prompt">&gt;</span>
+            <span class="pt-prompt">PS&gt;</span>
             <code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code>
             <button class="wl-btn wl-btn--sm" type="button" data-copy-text="iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; & $env:TEMP\PrismTools-Setup.exe">Копировать</button>
           </div>
@@ -373,15 +401,21 @@
         <div class="pt-install-cards">
           <div class="wl-card pt-dist-card">
             <div>
-              <h3>Онлайн-установщик Windows</h3>
+              <div class="pt-dist-head">
+                <h3>Онлайн-установщик Windows</h3>
+                <span class="wl-tag wl-tag--amber">РЕКОМЕНДУЕМ</span>
+              </div>
               <p><code>PrismTools-Setup.exe</code> · Ярлыки, автозапуск и обновления · <span data-release-version>v0.14.0</span></p>
             </div>
             <a class="wl-btn wl-btn--primary" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>Скачать EXE</a>
           </div>
 
-          <div class="wl-card pt-dist-card">
+          <div class="wl-card pt-dist-card pt-dist-card--alt">
             <div>
-              <h3>Портативная сборка (ZIP)</h3>
+              <div class="pt-dist-head">
+                <h3>Портативная сборка (ZIP)</h3>
+                <span class="wl-tag wl-tag--cyan">PORTABLE</span>
+              </div>
               <p>Распакуйте в любую папку или на флешку — без установки в систему</p>
             </div>
             <a class="wl-btn wl-btn--soft" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link>Скачать ZIP</a>
@@ -395,7 +429,7 @@
       <div class="pt-wrap">
         <div class="pt-section-head">
           <div>
-            <span class="pt-eyebrow">Частые вопросы</span>
+            <span class="pt-eyebrow">// Частые вопросы</span>
             <h2>FAQ</h2>
           </div>
         </div>
@@ -404,6 +438,7 @@
           <div class="wl-acc">
             <details class="wl-acc__item" open>
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.01</span>
                 <span>Нужны ли права администратора или ручная установка FFmpeg / Python?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -414,6 +449,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.02</span>
                 <span>Почему Windows SmartScreen может показать предупреждение при первом запуске?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -424,6 +460,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.03</span>
                 <span>Как работают обновления? Пропадут ли мои настройки и скриншоты?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -434,6 +471,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.04</span>
                 <span>Сколько памяти и процессора занимает приложение в фоне?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -446,15 +484,15 @@
       </div>
     </section>
 
-    <!-- Closing Author / Ecosystem Note -->
+    <!-- Closing Pop-Art Callout -->
     <section class="pt-section">
       <div class="pt-wrap">
         <div class="pt-author-note">
-          <span class="pt-eyebrow">Сделано для ежедневной работы</span>
+          <span class="pt-eyebrow">// PRISMTOOLS SUITE</span>
           <h2>Попробуйте PrismTools — бесплатно, быстро и без лишнего шума</h2>
           <p>
             Проект разработан в экосистеме <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a>,
-            а эта страница оформлена на официальной дизайн-системе <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>.
+            с кастомной темой Retro-Pop на базе <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>.
           </p>
           <div class="pt-hero-actions">
             <a class="wl-btn wl-btn--primary wl-btn--lg" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>
@@ -474,7 +512,7 @@
 
   <footer class="pt-footer">
     <div class="pt-wrap pt-footer-inner">
-      <div>© 2026 <strong>PrismTools</strong> · Разработано <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a> · UI: <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a></div>
+      <div>© 2026 <strong>PrismTools</strong> · Разработано <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a> · Тема на <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a></div>
       <nav aria-label="Ссылки в подвале">
         <a href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a>
         <a href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>

@@ -2,6 +2,11 @@
 
 Формат версий: **SemVer (`MAJOR.MINOR.PATCH`)** — см. правила в [`AGENTS.md`](AGENTS.md).
 
+## [0.14.2] — 2026-12-22
+- **Кастомная зелёная тема Retro-Futurism × Pop-Art поверх Legato UI для лендинга (`docs/assets/themes/prism-retro.css`)**:
+  - Создана отдельная тема `prism-retro.css`, наследующая структурные токены и компоненты `Legato UI` (`.wl-btn`, `.wl-card`, `.wl-tag`, `.wl-segmented`, `.wl-acc`) и переопределяющая палитру под фирменный мятно-зелёный акцент приложения (`#34d399`) с поп-арт акцентами (жёлтый `#ffd23f`, коралловый `#ff5e5b`, циановый `#2de2e6`), светлым печатным вариантом (`Vintage Print Light`), чёткими контурами `2px`, смещёнными жёсткими тенями и растровыми точками Ben-Day.
+  - В макет и вёрстку (`docs/index.html`, `docs/en/index.html`, `docs/assets/style.css`) добавлены сигнальная полоса в шапке, консоль-рамка экрана `PRISM-OS // DISPLAY 01` с LED-индикаторами, приборные телеметрические плашки, серийные штампы `MOD.01–08`, поп-арт стикер мини-трея и нумерация FAQ `Q.01–04`.
+
 ## [0.14.1] — 2026-12-22
 - **Редизайн двуязычного SEO-лендинга (`docs/`) на официальных стилях Legato UI (`legato-ui.ru`)**:
   - Подтянуты официальные CSS-слои `Legato UI` (`reset.css`, `base.css` + 5 компонентных файлов, `primitives.css`, темы `legato.css` и `legato-dark.css`) и локальные шрифты `Legato Sans` (`Gavia-*.ttf`) в `docs/assets/vendor/legato-ui/` и `docs/assets/fonts/` — чистый статический CSS без Vue-рантайма и с сохранением 100% SEO-индексации.

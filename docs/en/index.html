@@ -8,7 +8,7 @@
   <meta name="keywords" content="PrismTools, Windows screenshot tool, screen recorder WASAPI audio, YouTube video downloader, video to MP3, audio trimmer, WebP ICO image converter, screen color picker, offline dev tools JSON Diff JWT">
   <meta name="author" content="Gorbach Dev">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#0d1117">
+  <meta name="theme-color" content="#090e0c">
 
   <link rel="canonical" href="https://prismtools.gorbach-dev.ru/en/">
   <link rel="alternate" hreflang="ru" href="https://prismtools.gorbach-dev.ru/">
@@ -36,7 +36,7 @@
   <meta name="twitter:description" content="8 everyday utilities in one fast native Windows app with 0% idle CPU, bundled FFmpeg & yt-dlp.">
   <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
 
-  <!-- Pre-paint Legato theme restore -->
+  <!-- Pre-paint theme restore -->
   <script>
     (function () {
       try {
@@ -48,13 +48,14 @@
     })();
   </script>
 
-  <!-- Official Legato UI CSS layers (pure CSS, zero Vue runtime, 100% static SEO) -->
+  <!-- Official Legato UI Core CSS + Custom PrismTools Retro-Pop Theme -->
   <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/reset.css">
   <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/base.css">
   <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/primitives.css">
   <link rel="stylesheet" href="../assets/vendor/legato-ui/themes/legato.css">
   <link rel="stylesheet" href="../assets/vendor/legato-ui/themes/legato-dark.css">
   <link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="../assets/themes/prism-retro.css">
   <link rel="stylesheet" href="../assets/style.css">
 
   <!-- Structured Data (JSON-LD SoftwareApplication) -->
@@ -86,10 +87,12 @@
 </head>
 <body>
   <header class="pt-masthead">
+    <div class="pt-signal-bar" aria-hidden="true"></div>
     <div class="pt-wrap pt-masthead-inner">
       <a class="pt-brand" href="./">
         <span class="pt-brand-tile"><img src="../assets/brand.png" alt="PrismTools" width="26" height="26"></span>
         <span>PrismTools</span>
+        <span class="pt-brand-serial">SYS.14</span>
       </a>
 
       <nav class="pt-nav" aria-label="Navigation">
@@ -106,7 +109,7 @@
           <a class="wl-segmented__item" href="./" aria-pressed="true" data-set-lang="en">EN</a>
         </div>
 
-        <button class="pt-theme-btn" type="button" data-theme-toggle aria-label="Toggle theme (Dark / Light)" title="Toggle theme (Legato Dark / Light)">
+        <button class="pt-theme-btn" type="button" data-theme-toggle aria-label="Toggle theme (Dark / Light)" title="Toggle theme (Retro-Pop Dark / Light)">
           <svg class="pt-icon pt-for-dark" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
@@ -129,11 +132,12 @@
           <div class="pt-hero-eyebrow">
             <span class="wl-tag wl-tag--blue">
               <span class="pt-dot" aria-hidden="true"></span>
-              <span>Windows 10 / 11 · Free &amp; Open Source · <strong data-release-version>v0.14.0</strong></span>
+              <span>WIN 10 / 11 · OPEN SOURCE · <strong data-release-version>v0.14.0</strong></span>
             </span>
+            <span class="wl-tag wl-tag--amber">0% IDLE CPU</span>
           </div>
 
-          <h1>Everyday Windows utilities <span>in one fast native app</span></h1>
+          <h1>Everyday Windows utilities <span class="pt-pop-highlight">in one fast native app</span></h1>
 
           <p class="pt-hero-lead">
             Instant screenshots &amp; quick editor, screen recorder with PC audio &amp; mic, multi-service media downloader,
@@ -158,36 +162,49 @@
           <div class="pt-hero-meta">
             <span data-release-size>Web Installer</span>
             <span>·</span>
-            <span>Always fetches the latest release</span>
-            <span>·</span>
             <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link data-portable-short>Portable ZIP</a>
             <span>·</span>
             <span>Bundled <code>FFmpeg</code> + <code>yt-dlp</code></span>
           </div>
         </div>
 
-        <div class="pt-window-frame">
-          <img src="../assets/screen-overview-en.png" alt="PrismTools Windows app overview screenshot" width="1120" height="720" loading="eager">
+        <div class="pt-window-stage">
+          <div class="pt-window-frame">
+            <div class="pt-bezel-bar">
+              <span class="pt-bezel-leds" aria-hidden="true">
+                <span class="pt-led pt-led--coral"></span>
+                <span class="pt-led pt-led--yellow"></span>
+                <span class="pt-led pt-led--mint"></span>
+              </span>
+              <span>PRISM-OS // DISPLAY 01</span>
+              <span class="pt-bezel-pill">NATIVE QT</span>
+            </div>
+            <img src="../assets/screen-overview-en.png" alt="PrismTools Windows app overview screenshot" width="1120" height="720" loading="eager">
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Metrics -->
+    <!-- Instrument Telemetry Strip -->
     <section class="pt-metrics" aria-label="Key highlights">
       <div class="pt-wrap pt-metrics-grid">
         <div class="pt-metric">
+          <div class="pt-metric-code">01 // IDLE LOAD</div>
           <div class="pt-metric-val"><b>0%</b> CPU</div>
           <div class="pt-metric-lbl">Idle in the system tray — no background polling and no Chromium/WebView overhead</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">02 // TOOLKIT</div>
           <div class="pt-metric-val"><b>8</b> modules</div>
           <div class="pt-metric-lbl">Replaces a dozen scattered desktop utilities, browser extensions &amp; ad-heavy websites</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">03 // PRIVACY</div>
           <div class="pt-metric-val"><b>100%</b> offline</div>
           <div class="pt-metric-lbl">Screenshots, videos, JSON, JWTs, Diffs &amp; passwords never leave your computer</div>
         </div>
         <div class="pt-metric">
+          <div class="pt-metric-code">04 // BOOTSTRAP</div>
           <div class="pt-metric-val"><b>Online</b> Setup</div>
           <div class="pt-metric-lbl">One lightweight version-independent installer plus built-in auto-updates</div>
         </div>
@@ -199,7 +216,7 @@
       <div class="pt-wrap">
         <div class="pt-section-head">
           <div>
-            <span class="pt-eyebrow">Modules</span>
+            <span class="pt-eyebrow">// System Modules</span>
             <h2>Everything you reach for daily — unified</h2>
             <p>Every heavy task runs cleanly in background threads while sharing finished files across all tools automatically.</p>
           </div>
@@ -208,6 +225,7 @@
 
         <div class="pt-modules-grid">
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.01</span>
             <div class="pt-mod-icon"><img src="../assets/icons/shots.png" alt="Screenshots" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Screenshots &amp; Instant Editor</h3>
@@ -222,13 +240,14 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.02</span>
             <div class="pt-mod-icon"><img src="../assets/icons/record.png" alt="Screen Recorder" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Screen Recorder &amp; Video Compression</h3>
               <p>Record any screen region to MP4 with Windows system audio (WASAPI Loopback) &amp; microphone, or optimized GIF — with a pre-start confirmation bar. Plus Telegram &lt; 20 MB presets, 720p shrink, trim &amp; mute.</p>
               <div class="pt-tags">
                 <span class="wl-tag wl-tag--blue">Alt + Shift + R</span>
-                <span class="wl-tag wl-tag--green">WASAPI Audio</span>
+                <span class="wl-tag wl-tag--amber">WASAPI Audio</span>
                 <span class="wl-tag">Telegram &lt; 20 MB</span>
                 <span class="wl-tag">MP4 / GIF</span>
               </div>
@@ -236,12 +255,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.03</span>
             <div class="pt-mod-icon"><img src="../assets/icons/youtube.png" alt="Media Downloader" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Multi-Service Downloader</h3>
               <p>One URL bar for YouTube, YT Music, VK, Rutube, SoundCloud, Twitch, Bandcamp &amp; TikTok. Preview before downloading, playlists, MP4 up to 4K or MP3, proxy, cookies &amp; 1-click yt-dlp updates.</p>
               <div class="pt-tags">
-                <span class="wl-tag">YouTube / Twitch / TikTok</span>
+                <span class="wl-tag wl-tag--cyan">YouTube / Twitch / TikTok</span>
                 <span class="wl-tag">MP4 / MP3</span>
                 <span class="wl-tag">Playlists</span>
               </div>
@@ -249,12 +269,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.04</span>
             <div class="pt-mod-icon"><img src="../assets/icons/images.png" alt="Image Converter" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Image Converter &amp; Optimizer</h3>
               <p>Batch convert &amp; compress to WebP, JPG, PNG and multi-size ICO (16..256 px), resize for web or avatars, strip EXIF/GPS metadata, and pull screenshots directly from your library.</p>
               <div class="pt-tags">
-                <span class="wl-tag">WebP / JPG / PNG / ICO</span>
+                <span class="wl-tag wl-tag--cyan">WebP / JPG / PNG / ICO</span>
                 <span class="wl-tag">EXIF Strip</span>
                 <span class="wl-tag">Batch</span>
               </div>
@@ -262,6 +283,7 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.05</span>
             <div class="pt-mod-icon"><img src="../assets/icons/mp3.png" alt="Video to MP3" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Video → MP3</h3>
@@ -269,18 +291,19 @@
               <div class="pt-tags">
                 <span class="wl-tag">128–320 kbps</span>
                 <span class="wl-tag">Drag &amp; Drop</span>
-                <span class="wl-tag">FFmpeg</span>
+                <span class="wl-tag wl-tag--blue">FFmpeg</span>
               </div>
             </div>
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.06</span>
             <div class="pt-mod-icon"><img src="../assets/icons/trim.png" alt="Audio Trimmer" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Waveform Audio Trimmer</h3>
               <p>Live playback with an interactive waveform, on-the-fly Mark Start / Mark End handles while listening, and accurate MP3 clip export.</p>
               <div class="pt-tags">
-                <span class="wl-tag">Waveform</span>
+                <span class="wl-tag wl-tag--amber">Waveform</span>
                 <span class="wl-tag">Live Player</span>
                 <span class="wl-tag">0.1 s Precision</span>
               </div>
@@ -288,6 +311,7 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.07</span>
             <div class="pt-mod-icon"><img src="../assets/icons/pipette.png" alt="Color Picker" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Multi-Monitor Color Picker</h3>
@@ -301,12 +325,13 @@
           </article>
 
           <article class="wl-card wl-card--hoverable pt-mod-card">
+            <span class="pt-mod-num">MOD.08</span>
             <div class="pt-mod-icon"><img src="../assets/icons/dev.png" alt="Dev Pocket" width="38" height="38" loading="lazy"></div>
             <div class="pt-mod-body">
               <h3>Offline Dev Pocket</h3>
               <p>Local developer utilities without leaking tokens or configs to random websites: highlighted Unified Diff, JSON formatter/validator, Base64 / URL / JWT decoder, password &amp; UUID generator, MD5/SHA hashes &amp; Unix Timestamp.</p>
               <div class="pt-tags">
-                <span class="wl-tag">Diff</span>
+                <span class="wl-tag wl-tag--amber">Diff</span>
                 <span class="wl-tag">JSON</span>
                 <span class="wl-tag">JWT / Base64</span>
                 <span class="wl-tag">SHA-256</span>
@@ -321,9 +346,9 @@
     <section class="pt-section" id="tray">
       <div class="pt-wrap pt-tray-grid">
         <div>
-          <span class="pt-eyebrow">Instant Access</span>
-          <h2 style="margin:0 0 0.75rem;font-size:clamp(1.7rem,2.9vw,2.45rem);font-weight:560;letter-spacing:-0.038em;line-height:1.13;">Lives in your tray, opens in a heartbeat</h2>
-          <p style="margin:0;color:var(--wl-text-2);max-width:34rem;">
+          <span class="pt-eyebrow">// Instant Access</span>
+          <h2 class="pt-tray-title">Lives in your tray, opens in a heartbeat</h2>
+          <p class="pt-tray-lead">
             PrismTools stays quietly in the Windows system tray at 0% idle CPU. One click opens the compact
             Mini Tray with instant capture buttons, active hotkey cheatsheet, a highlighted Open PrismTools action, and 1-click folder access.
           </p>
@@ -336,23 +361,26 @@
           </ul>
         </div>
         <div class="pt-tray-media">
-          <img src="../assets/screen-tray-en.png" alt="PrismTools Mini Tray popover screenshot" width="340" loading="lazy">
+          <div class="pt-tray-stage">
+            <span class="pt-pop-sticker">0% CPU · READY</span>
+            <img src="../assets/screen-tray-en.png" alt="PrismTools Mini Tray popover screenshot" width="340" loading="lazy">
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Install Band (Legato tinted band) -->
+    <!-- Install Band (Silkscreen Halftone Band) -->
     <section class="pt-section pt-section--tinted" id="install">
       <div class="pt-wrap pt-install-grid">
         <div class="pt-install-copy">
-          <span class="pt-eyebrow">Zero-friction setup</span>
+          <span class="pt-eyebrow">// Zero-friction setup</span>
           <h2>One installer — always the latest release</h2>
           <p>
             <code>PrismTools-Setup.exe</code> is version-independent: it automatically fetches the newest build from GitHub,
             unpacks bundled FFmpeg &amp; yt-dlp into your user folder with zero UAC prompts, and preserves your settings on upgrade.
           </p>
           <div class="pt-command">
-            <span class="pt-prompt">&gt;</span>
+            <span class="pt-prompt">PS&gt;</span>
             <code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code>
             <button class="wl-btn wl-btn--sm" type="button" data-copy-text="iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; & $env:TEMP\PrismTools-Setup.exe">Copy</button>
           </div>
@@ -361,15 +389,21 @@
         <div class="pt-install-cards">
           <div class="wl-card pt-dist-card">
             <div>
-              <h3>Windows Online Installer</h3>
+              <div class="pt-dist-head">
+                <h3>Windows Online Installer</h3>
+                <span class="wl-tag wl-tag--amber">RECOMMENDED</span>
+              </div>
               <p><code>PrismTools-Setup.exe</code> · Shortcuts, autostart &amp; auto-updates · <span data-release-version>v0.14.0</span></p>
             </div>
             <a class="wl-btn wl-btn--primary" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>Download EXE</a>
           </div>
 
-          <div class="wl-card pt-dist-card">
+          <div class="wl-card pt-dist-card pt-dist-card--alt">
             <div>
-              <h3>Portable Archive (ZIP)</h3>
+              <div class="pt-dist-head">
+                <h3>Portable Archive (ZIP)</h3>
+                <span class="wl-tag wl-tag--cyan">PORTABLE</span>
+              </div>
               <p>Unzip anywhere or run from a USB drive — no system installation needed</p>
             </div>
             <a class="wl-btn wl-btn--soft" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link>Download ZIP</a>
@@ -383,7 +417,7 @@
       <div class="pt-wrap">
         <div class="pt-section-head">
           <div>
-            <span class="pt-eyebrow">Questions</span>
+            <span class="pt-eyebrow">// Questions</span>
             <h2>FAQ</h2>
           </div>
         </div>
@@ -392,6 +426,7 @@
           <div class="wl-acc">
             <details class="wl-acc__item" open>
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.01</span>
                 <span>Do I need admin rights or manual Python / FFmpeg installation?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -402,6 +437,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.02</span>
                 <span>Why might Windows SmartScreen show a warning on first launch?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -412,6 +448,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.03</span>
                 <span>How do updates work? Will my settings or files be lost?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -422,6 +459,7 @@
 
             <details class="wl-acc__item">
               <summary class="wl-acc__summary">
+                <span class="pt-faq-idx">Q.04</span>
                 <span>How lightweight is it in the background?</span>
                 <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
               </summary>
@@ -434,15 +472,15 @@
       </div>
     </section>
 
-    <!-- Closing Author / Ecosystem Note -->
+    <!-- Closing Pop-Art Callout -->
     <section class="pt-section">
       <div class="pt-wrap">
         <div class="pt-author-note">
-          <span class="pt-eyebrow">Built for daily workflows</span>
+          <span class="pt-eyebrow">// PRISMTOOLS SUITE</span>
           <h2>Try PrismTools — free, native, and out of your way</h2>
           <p>
             Crafted inside the <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a> ecosystem,
-            styled with the official <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a> design system.
+            with a custom Retro-Pop theme built on <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>.
           </p>
           <div class="pt-hero-actions">
             <a class="wl-btn wl-btn--primary wl-btn--lg" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>
@@ -462,7 +500,7 @@
 
   <footer class="pt-footer">
     <div class="pt-wrap pt-footer-inner">
-      <div>© 2026 <strong>PrismTools</strong> · Built by <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a> · UI: <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a></div>
+      <div>© 2026 <strong>PrismTools</strong> · Built by <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a> · Theme on <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a></div>
       <nav aria-label="Footer links">
         <a href="https://gorbach-dev.ru" target="_blank" rel="noopener">gorbach-dev.ru</a>
         <a href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>
