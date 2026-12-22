@@ -48,22 +48,6 @@
     }
   });
 
-  const slides = all(".dot");
-  let current = 0;
-  function showSlide(index) {
-    current = (index + slides.length) % slides.length;
-    const button = slides[current];
-    const link = $(".showcase .preview");
-    link.href = button.dataset.img;
-    $("img", link).src = link.href;
-    $("img", link).alt = button.dataset.alt;
-    $(".slide-label").textContent = button.getAttribute("aria-label");
-    slides.forEach(item => item.setAttribute("aria-pressed", item === button));
-  }
-  slides.forEach((button, index) => button.onclick = () => showSlide(index));
-  $("[data-prev]").onclick = () => showSlide(current - 1);
-  $("[data-next]").onclick = () => showSlide(current + 1);
-
   // The gallery is a collection of ordinary anchored sections without JavaScript.
   const tabs = all(".dock a");
   $(".dock").setAttribute("role", "tablist");
@@ -130,28 +114,128 @@
       if (event.target === dialog) dialog.close();
     };
   });
+  // Keep a snapshot of every source URL before the first preview starts changing.
+  const showcase = $(".showcase");
+  const heroLink = $(".preview", showcase);
   const viewer = $("#viewer");
-  const scale = $("[data-scale]");
-  const viewport = $(".viewport");
+  const scale = $("[data-scale]", viewer);
+  const viewport = $(".viewport", viewer);
   const image = $("img", viewport);
+  const play = $("[data-play]", viewer);
+  const picker = $(".slide-picker", showcase);
+  const slides = all("[data-zoom]").map(link => ({
+    link,
+    src: link.href,
+    alt: $("img", link).alt,
+    title: link.dataset.title || $("h3", link.closest(".tool")).textContent
+  }));
+  let current = 0;
+  let timer = null;
+
   function zoom(actual) {
     viewport.classList.toggle("actual", actual);
     viewport.scrollTo(0, 0);
     scale.textContent = actual ? (en ? "Fit" : "Вписать") : "1:1";
   }
-  image.onclick = scale.onclick = () => zoom(!viewport.classList.contains("actual"));
-  all("[data-zoom]").forEach(link => {
+
+  function showSlide(index) {
+    current = (index + slides.length) % slides.length;
+    const slide = slides[current];
+    const number = (current + 1) + " / " + slides.length;
+    heroLink.href = slide.src;
+    $("img", heroLink).src = slide.src;
+    $("img", heroLink).alt = slide.alt;
+    $(".slide-label", showcase).textContent = slide.title;
+    $(".slide-count", showcase).textContent = number;
+    picker.selectedIndex = current;
+    if (viewer.open) {
+      zoom(false);
+      image.src = slide.src;
+      image.alt = slide.alt;
+      $(".slide-label", viewer).textContent = slide.title;
+      $(".slide-count", viewer).textContent = number;
+    }
+  }
+
+  function setPlaying(active) {
+    clearInterval(timer);
+    timer = null;
+    if (active) {
+      zoom(false);
+      timer = setInterval(() => showSlide(current + 1), 5000);
+    }
+    play.classList.toggle("playing", active);
+    $("span", play).textContent = active ? (en ? "Pause" : "Пауза") : (en ? "Slideshow" : "Слайд-шоу");
+    $(".slide-label", viewer).setAttribute("aria-live", active ? "off" : "polite");
+  }
+
+  function openViewer(index, autoplay = false) {
+    viewer.showModal();
+    showSlide(index);
+    setPlaying(autoplay);
+    goal("zoom_screenshot");
+  }
+
+  function step(delta) {
+    if (timer !== null) setPlaying(false);
+    showSlide(current + delta);
+  }
+
+  slides.forEach(({link, title}, index) => {
+    picker.add(new Option((index + 1) + ". " + title));
     link.onclick = event => {
       if (!viewer.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
-      image.src = link.href;
-      image.alt = $("img", link).alt;
-      $(".dialog-bar span", viewer).textContent = image.alt;
-      zoom(false);
-      viewer.showModal();
-      goal("zoom_screenshot");
+      openViewer(link === heroLink ? current : index);
     };
   });
+  picker.onchange = () => showSlide(picker.selectedIndex);
+  $("[data-prev]").onclick = $("[data-view-prev]").onclick = () => step(-1);
+  $("[data-next]").onclick = $("[data-view-next]").onclick = () => step(1);
+  $("[data-show]").onclick = () => openViewer(current, true);
+  play.onclick = () => setPlaying(timer === null);
+  viewer.addEventListener("close", () => setPlaying(false));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && timer !== null) setPlaying(false);
+  });
+  image.onclick = scale.onclick = () => {
+    setPlaying(false);
+    zoom(!viewport.classList.contains("actual"));
+  };
+
+  document.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target === picker) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (!viewer.open && !showcase.contains(event.target)) {
+      if (event.target !== document.body) return;
+      const box = showcase.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      if (middle < 0 || middle > window.innerHeight) return;
+    }
+    event.preventDefault();
+    step(event.key === "ArrowLeft" ? -1 : 1);
+  });
+
+  // Let the browser handle vertical scrolling, pinch zoom and panning at 1:1.
+  for (const surface of [heroLink, viewport]) {
+    let start;
+    surface.addEventListener("touchstart", event => {
+      start = event.touches.length === 1 && !surface.classList.contains("actual")
+        ? event.touches[0] : null;
+    }, {passive: true});
+    surface.addEventListener("touchend", event => {
+      if (!start) return;
+      const dx = event.changedTouches[0].clientX - start.clientX;
+      const dy = event.changedTouches[0].clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        if (event.cancelable) event.preventDefault();
+        step(dx < 0 ? 1 : -1);
+      }
+    }, {passive: false});
+  }
+  showSlide(0);
+  showcase.classList.add("interactive");
 
   const changelog = $("#history");
   const releases = $(".releases");

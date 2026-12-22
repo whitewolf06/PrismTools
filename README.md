@@ -2,12 +2,12 @@
 
 <img src="docs/assets/og-cover.png" alt="PrismTools для Windows — скриншоты, видео, звук и MCP" width="840">
 
-# PrismTools v0.20.1
+# PrismTools v0.20.2
 
 **Быстрый нативный настольный мультитул для Windows без WebView, рекламы и подписок.**  
 **Fast native Windows desktop multitool with zero WebView overhead and 0% idle CPU.**
 
-[![Version](https://img.shields.io/badge/version-v0.20.1-2bd685?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v0.20.2-2bd685?style=flat-square)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-38bdf8?style=flat-square)](#установка-и-запуск)
 [![Stack](https://img.shields.io/badge/stack-Python%203.11%20%2B%20PySide6-f2bf38?style=flat-square)](#стек-и-архитектура)
 [![Idle CPU](https://img.shields.io/badge/idle%20CPU-0%25-2bd685?style=flat-square)](#ключевые-инженерные-принципы)

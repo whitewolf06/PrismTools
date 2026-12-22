@@ -82,10 +82,18 @@ nav {gap: clamp(22px, 2.8vw, 44px); color: var(--sub)}
 .intro::before {opacity: 1; filter: blur(16px)}
 .intro::after {opacity: .85}
 .hero {display: grid; grid-template-columns: 40% 57%; gap: 3%; align-items: center; padding-block: clamp(52px, 4.7vw, 78px)}
-.platform, .kicker, .release, figcaption, .pager, .buttons {display: flex; align-items: center}
-.platform {font-weight: 500; font-size: 15px; color: var(--sub); gap: 10px}
-.platform .ic {width: 16px; color: var(--wl-accent)}
-.platform span {width: 4px; height: 4px; border-radius: 100%; background: var(--muted); margin-inline: 2px}
+.kicker, .release, figcaption, .buttons, .benefits, .benefits > *, .contribute, .contribute a {display: flex; align-items: center}
+.benefits, .contribute {flex-wrap: wrap}
+.benefits {gap: 8px 16px; font-size: clamp(14px, 1vw, 15px); color: var(--wl-accent); font-weight: 600}
+.benefits > *, .contribute a {gap: 6px; white-space: nowrap}
+.benefits .ic, .contribute .ic {width: 17px; height: 17px}
+.benefits a {color: var(--wl-text)}
+.benefits a:hover, .contribute a:hover {text-decoration: underline; text-underline-offset: 4px}
+.source-host {margin-left: -.13em}
+.contribute {font-size: 14px; color: var(--sub); margin-top: 20px; gap: 6px 17px}
+.contribute strong {font-weight: 500}
+.contribute a {color: var(--wl-accent); min-height: 30px}
+.release .windows {width: 14px; height: 14px; margin-right: -3px}
 h1, h2, h3 {font-weight: 700; text-wrap: balance}
 h1 {font-size: clamp(50px, 5.31vw, 78px); line-height: 1.04; letter-spacing: -.02em; margin: 23px 0 24px}
 h1 em {font-style: normal; background: var(--spectrum); background-clip: text; color: transparent; padding-right: .04em}
@@ -116,16 +124,39 @@ p {color: var(--sub); text-wrap: pretty}
   transition: opacity .2s;
 }
 .preview:hover .enlarge, .preview:focus-visible .enlarge {opacity: 1}
-figcaption {gap: 13px; margin-top: 18px; font-size: 14px}
-.slide-label {font-weight: 500}
-.build {font-size: 13px; color: var(--muted); border-left: 1px solid var(--edge); padding-left: 13px}
-.pager {margin-left: auto}
-.pager .ic {width: 17px}
-.pager .square {width: 30px; height: 32px}
-.dot {display: grid; place-items: center; height: 32px; padding: 5px}
-.dot::before {content: ""; width: 7px; height: 7px; background: var(--muted); border-radius: 4px}
-.dot[aria-pressed=true]::before {width: 22px; background: var(--wl-accent)}
-.dot:hover::before {background: var(--wl-text)}
+.showcase:not(.interactive) :is(.gallery-arrow, figcaption) {display: none}
+.stage {position: relative}
+.gallery-arrow {
+  width: 44px; height: 44px; display: grid; place-items: center; flex: none;
+  border-radius: 50%; color: var(--wl-text); background-color: var(--surface);
+  border: 1px solid var(--edge);
+}
+.gallery-arrow:hover, .gallery-arrow:focus-visible {color: var(--wl-accent); border-color: var(--wl-accent); background-color: var(--hover)}
+.gallery-arrow .ic {stroke-width: 2.3}
+.stage .gallery-arrow {
+  position: absolute; z-index: 1; top: 50%; transform: translateY(-50%);
+  border-color: #668198; background-color: #152235; color: #fff;
+  box-shadow: 0 4px 15px #0006;
+}
+.stage .gallery-arrow:hover, .stage .gallery-arrow:focus-visible {color: #031d21; background-color: #50e5ce; border-color: #50e5ce}
+.stage [data-prev] {left: -22px}
+.stage [data-next] {right: -22px}
+figcaption {gap: 16px; margin-top: 15px; font-size: 15px}
+.slide-count {font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; color: var(--sub)}
+.slide-choice {position: relative; display: flex; align-items: center; gap: 7px; min-width: 0; padding-block: 7px; font-weight: 500}
+.slide-choice:hover {color: var(--wl-accent)}
+.slide-choice:focus-within {outline: 2px solid var(--wl-accent); outline-offset: 4px; border-radius: 4px}
+.slide-label {text-overflow: ellipsis; overflow: hidden; white-space: nowrap}
+.slide-choice .ic {width: 15px; height: 15px; transform: rotate(90deg)}
+.slide-picker {position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; background: var(--surface); color: var(--wl-text)}
+[data-show], [data-play] {
+  display: flex; align-items: center; gap: 7px; font-weight: 500; color: var(--wl-accent);
+  white-space: nowrap; min-height: 38px; font-size: 14px;
+}
+[data-show] {margin-left: auto}
+[data-show]:hover, [data-play]:hover {color: var(--wl-text)}
+[data-show] .ic, [data-play] .ic {width: 16px}
+[data-play].playing .play, [data-play]:not(.playing) .pause {display: none}
 
 /* Tool library */
 .section {padding-block: clamp(70px, 7.2vw, 116px)}
@@ -231,18 +262,33 @@ dialog::backdrop {background: #02060dda; backdrop-filter: blur(6px)}
 .dialog-bar span {font-size: 15px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden}
 .dialog-bar button, .dialog-bar a {flex: none}
 [data-scale] {padding: 5px 14px; border: 1px solid var(--edge); border-radius: 9px}
-.viewport {max-height: calc(94dvh - 65px); overflow: auto; background: #0c1016}
-.viewport img {max-width: 100%; max-height: calc(94dvh - 65px); margin: auto; cursor: zoom-in}
+#viewer[open] {
+  height: min(94dvh, 950px); display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.viewport {overflow: auto; display: flex; background: #0c1016; overscroll-behavior: contain}
+.viewport img {max-width: 100%; max-height: 100%; flex: none; margin: auto; object-fit: contain; cursor: zoom-in}
 .viewport.actual img {max-width: none; max-height: none; cursor: zoom-out}
+.viewer-controls {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 10px; border-top: 1px solid var(--line)
+}
+.viewer-controls .slide-count {min-width: 52px; text-align: center}
+.viewer-controls [data-play] {min-width: 125px; padding-left: 18px; border-left: 1px solid var(--edge); margin-left: 6px}
 #history {width: min(800px, 94vw)}
 .releases {max-height: 72dvh; padding: 0 26px 20px; overflow: auto; color: var(--sub)}
 .releases h3 {font-size: 20px; color: var(--wl-accent); margin: 24px 0 12px}
 .releases li {margin: 7px 0 0 1.2em; list-style: disc}
 
+@media (max-width: 1360px) {
+  .source-host {display: none}
+}
 @media (max-width: 1280px) {
   .wrap {width: 91%}
   .hero {grid-template-columns: 41% 55%; gap: 4%}
   .btn {font-size: 15px; padding-inline: 17px; min-height: 52px; gap: 9px}
+  .contribute {gap: 6px 13px; font-size: 13px}
+  .benefits {gap: 8px 12px}
   .dock a {font-size: 13px}
   .release {font-size: 13px; gap: 8px}
 }
@@ -256,6 +302,10 @@ dialog::backdrop {background: #02060dda; backdrop-filter: blur(6px)}
   .hero {grid-template-columns: 43% 54%; gap: 3%}
   .btn {min-height: 48px; padding-inline: 13px; font-size: 14px}
   .buttons {gap: 8px; margin-top: 24px}
+  .benefits {font-size: clamp(12px, 1.32vw, 13px); column-gap: 9px}
+  .benefits > * {gap: 4px}
+  .benefits .ic {width: 15px}
+  .contribute strong {display: none}
   .dock {grid-template-columns: repeat(5, 1fr); margin: 24px 0 36px}
   .dock a {font-size: 14px}
   .dock img {width: 34px; height: 34px}
@@ -273,7 +323,9 @@ dialog::backdrop {background: #02060dda; backdrop-filter: blur(6px)}
   nav a {padding: 11px 0}
   .hero, .split:not(.tray), .install, .faq {grid-template-columns: minmax(0,1fr); gap: 36px}
   .hero {padding-block: 54px 36px; text-align: center}
-  .platform, .hero .buttons, .release {justify-content: center}
+  .benefits, .contribute, .hero .buttons, .release {justify-content: center}
+  .benefits {font-size: 15px; column-gap: 16px}
+  .contribute strong, .source-host {display: inline}
   h1 {font-size: clamp(52px, 8vw, 72px)}
   .lead {max-width: 27em; margin-inline: auto}
   .showcase {margin: 8px auto 0; width: min(100%, 680px)}
@@ -297,18 +349,29 @@ dialog::backdrop {background: #02060dda; backdrop-filter: blur(6px)}
   .bar-actions {gap: 9px}
   .github::after {display: none}
   .square {width: 32px; height: 32px}
-  .hero {padding-block: 44px 22px}
-  .platform {font-size: 14px}
+  .hero {padding-block: 32px 22px; gap: 23px}
+  .benefits {gap: 9px 13px; font-size: 13px}
+  .source-host, .contribute strong {display: none}
+  .contribute {margin-top: 12px}
+  .contribute a {min-height: 36px}
   h1 {font-size: clamp(40px, 11.6vw, 62px); margin: 18px 0; line-height: 1.055}
   .lead {font-size: 16px}
   .release {font-size: 12px; gap: 6px}
   .buttons {gap: 8px}
   .btn {padding-inline: 12px; font-size: 14px}
   .btn.secondary .ic {display: none}
-  .showcase .build {display: block; padding: 0; border: none; font-size: 12px}
-  figcaption {display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 0; margin-top: 13px; line-height: 1.35}
-  .pager {grid-area: 1/2/3/3}
-  .slide-label {font-size: 13px}
+  .stage .gallery-arrow {width: 38px; height: 38px}
+  .stage [data-prev] {left: -14px}
+  .stage [data-next] {right: -14px}
+  figcaption {gap: 10px; margin-top: 11px; font-size: 13px}
+  .slide-count, [data-show] {font-size: 12px}
+  .slide-choice, [data-show] {gap: 3px}
+  #viewer[open] {width: calc(100vw - 12px); max-width: 100%; height: min(90dvh, 78vw + 132px)}
+  #viewer:has(.actual) {height: 94dvh}
+  .viewer-controls {gap: 8px}
+  .viewer-controls [data-play] {min-width: 115px; padding-left: 12px}
+  .dialog-bar {padding: 8px; gap: 8px}
+  .dialog-bar span {font-size: 14px}
   .dock {grid-template-columns: repeat(5,minmax(0,1fr)); padding: 5px; border-radius: 14px; gap: 4px; margin: 20px 0 30px}
   .dock a {font-size: 12px; border-radius: 8px; padding: 11px 0; overflow-wrap: anywhere}
   .dock img {margin-bottom: 8px}
@@ -329,11 +392,19 @@ dialog::backdrop {background: #02060dda; backdrop-filter: blur(6px)}
   .dock a {font-size: 12px; padding: 8px 3px; display: flex; flex-direction: column; align-items: center; gap: 5px}
   .dock a:last-child {grid-column: 1/-1; flex-direction: row; justify-content: center; gap: 9px}
 }
+@media (max-width: 425px) {
+  .source-host {display: inline}
+}
 @media (max-width: 389px) {
   .wrap {width: 92%}
   .btn {padding-inline: 9px; font-size: 13px; gap: 7px}
   .btn.primary .ic {width: 16px}
   .bar-actions .github {display: none}
+  .benefits {gap: 6px 10px; font-size: 12px}
+  .benefits .ic {width: 14px}
+  .contribute {font-size: 12px}
+  .stage [data-prev] {left: -8px}
+  .stage [data-next] {right: -8px}
   .release {font-size: 11px}
   .keys dt {font-size: 14px}
   kbd {padding-inline: 6px; min-width: 26px}
