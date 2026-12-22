@@ -890,6 +890,9 @@ EN_EXACT: dict[str, str] = {
     "Сохраняется в папке исходного файла": "Saved in the source file's folder",
     "Нажмите «Скачать и установить» в разделе Обновления.": "Click «Download & Install» under Updates.",
 
+    "Отмена расчёта хешей…": "Cancelling hash calculation…",
+    "Расчёт хеш-сумм отменён": "Hash calculation cancelled",
+    " Отменить": " Cancel",
     # ---------- Updater ----------
     "Загрузка завершена": "Download complete",
     "Укажите репозиторий GitHub в формате owner/PrismTools (например: whitewolf/PrismTools).": (
@@ -1342,6 +1345,11 @@ EN_PATTERNS: list[tuple[re.Pattern[str], object]] = [
     (re.compile(r"^Локально: (.+)  ·  UTC: (.+)$"), r"Local: \1  ·  UTC: \2"),
     (re.compile(r"^Локальное:  (.+)  \((.+)\)$"), lambda m: f"Local:  {m.group(1)}  ({_tr_inline(m.group(2))})"),
     (re.compile(r"^Источник: файл (.+)$"), r"Source: file \1"),
+    (re.compile(r"^Вычисление хешей: (.+) \((\d+)%\)…$"), r"Hashing file: \1 (\2%)…"),
+    (
+        re.compile(r"^… скрыто ещё (\d+) строк для плавности интерфейса \(кнопка «Копировать diff» скопирует всё\)$"),
+        r"… \1 more lines hidden for smooth UI (click «Copy diff» to copy everything)",
+    ),
     (re.compile(r"^✓ Валидный JSON · (.+) \((.+), (\d+) Б\)$"),
      lambda m: f"✓ Valid JSON · {m.group(1)} ({_tr_inline(m.group(2))}, {m.group(3)} B)"),
     (re.compile(r"^ключей: (\d+)$"), r"keys: \1"),

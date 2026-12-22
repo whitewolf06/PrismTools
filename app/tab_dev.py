@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
@@ -66,6 +66,62 @@ def _format_relative_delta(delta_sec: float) -> str:
     return f"через {span}" if future else f"{span} назад"
 
 
+class _FileHashWorker(QThread):
+    """Non-blocking streaming file hash calculator (MD5, SHA-1, SHA-256, SHA-512) with cooperative cancel."""
+
+    progress = Signal(int)  # 0..100
+    finished_hash = Signal(bool, dict, str, str)  # ok, hashes, filename, error_msg
+
+    def __init__(self, file_path: Path, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._path = file_path
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def run(self) -> None:
+        try:
+            total = self._path.stat().st_size
+            done = 0
+            last_pct = -1
+            h_md5 = hashlib.md5()
+            h_sha1 = hashlib.sha1()
+            h_sha256 = hashlib.sha256()
+            h_sha512 = hashlib.sha512()
+            with self._path.open("rb") as fh:
+                while True:
+                    if self._cancelled:
+                        self.finished_hash.emit(False, {}, self._path.name, "cancelled")
+                        return
+                    chunk = fh.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    h_md5.update(chunk)
+                    h_sha1.update(chunk)
+                    h_sha256.update(chunk)
+                    h_sha512.update(chunk)
+                    done += len(chunk)
+                    if total > 0:
+                        pct = min(100, int(done * 100 / total))
+                        if pct != last_pct:
+                            last_pct = pct
+                            self.progress.emit(pct)
+            self.finished_hash.emit(
+                True,
+                {
+                    "md5": h_md5.hexdigest(),
+                    "sha1": h_sha1.hexdigest(),
+                    "sha256": h_sha256.hexdigest(),
+                    "sha512": h_sha512.hexdigest(),
+                },
+                self._path.name,
+                "",
+            )
+        except OSError as exc:
+            self.finished_hash.emit(False, {}, self._path.name, str(exc))
+
+
 class DevPocketTab(QWidget):
     """Offline developer utility suite with 6 focused sub-tools and zero idle CPU overhead."""
 
@@ -76,6 +132,7 @@ class DevPocketTab(QWidget):
         super().__init__(parent)
         self.settings = settings
         self._last_unified_diff: str = ""
+        self._hash_worker: Optional[_FileHashWorker] = None
         self._selected_color = QColor(
             settings.recent_colors[0] if settings.recent_colors else "#38bdf8"
         )
@@ -376,8 +433,10 @@ class DevPocketTab(QWidget):
         hdr_bg = t["accent_soft"]
         hdr_fg = t["accent"]
 
+        max_preview_lines = 4000
+        preview_lines = diff_lines[:max_preview_lines]
         html_parts = ["<pre style='margin:0; font-family:Cascadia Mono,Consolas,monospace; font-size:12.5px;'>"]
-        for ln in diff_lines:
+        for ln in preview_lines:
             esc = html.escape(ln) if ln else " "
             if ln.startswith("+++") or ln.startswith("---") or ln.startswith("@@"):
                 html_parts.append(f"<div style='background:{hdr_bg}; color:{hdr_fg}; padding:1px 4px;'>{esc}</div>")
@@ -387,6 +446,13 @@ class DevPocketTab(QWidget):
                 html_parts.append(f"<div style='background:{del_bg}; color:{del_fg}; padding:1px 4px;'>{esc}</div>")
             else:
                 html_parts.append(f"<div style='color:{t['text_2']}; padding:1px 4px;'>{esc}</div>")
+        if len(diff_lines) > max_preview_lines:
+            omitted = len(diff_lines) - max_preview_lines
+            notice = tr(f"… скрыто ещё {omitted} строк для плавности интерфейса (кнопка «Копировать diff» скопирует всё)")
+            html_parts.append(
+                f"<div style='background:{hdr_bg}; color:{hdr_fg}; padding:4px 6px; margin-top:4px;'>"
+                f"{html.escape(notice)}</div>"
+            )
         html_parts.append("</pre>")
         self.diff_view.setHtml("".join(html_parts))
 
@@ -856,12 +922,12 @@ class DevPocketTab(QWidget):
         t2.setWordWrap(True)
         h2.addWidget(t2, stretch=1)
 
-        file_hash_btn = QPushButton(" Выбрать файл…")
-        file_hash_btn.setObjectName("SoftSmallButton")
-        bind_icon(file_hash_btn, "folder", 20)
-        file_hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        file_hash_btn.clicked.connect(self._hash_file)
-        h2.addWidget(file_hash_btn)
+        self.file_hash_btn = QPushButton(" Выбрать файл…")
+        self.file_hash_btn.setObjectName("SoftSmallButton")
+        bind_icon(self.file_hash_btn, "folder", 20)
+        self.file_hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.file_hash_btn.clicked.connect(self._hash_file)
+        h2.addWidget(self.file_hash_btn)
         l2.addLayout(h2)
 
         self.hash_input = QLineEdit()
@@ -944,31 +1010,58 @@ class DevPocketTab(QWidget):
         self._hash_fields["sha512"].setText(hashlib.sha512(data).hexdigest())
 
     def _hash_file(self) -> None:
+        if self._hash_worker is not None and self._hash_worker.isRunning():
+            self._hash_worker.cancel()
+            self.hash_source_lbl.setText("Отмена расчёта хешей…")
+            return
+
         chosen, _ = QFileDialog.getOpenFileName(self, "Выберите файл для расчёта хеш-сумм", "", "Все файлы (*.*)")
         if not chosen:
             return
         p = Path(chosen)
-        try:
-            h_md5 = hashlib.md5()
-            h_sha1 = hashlib.sha1()
-            h_sha256 = hashlib.sha256()
-            h_sha512 = hashlib.sha512()
-            with p.open("rb") as fh:
-                while True:
-                    chunk = fh.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    h_md5.update(chunk)
-                    h_sha1.update(chunk)
-                    h_sha256.update(chunk)
-                    h_sha512.update(chunk)
-            self._hash_fields["md5"].setText(h_md5.hexdigest())
-            self._hash_fields["sha1"].setText(h_sha1.hexdigest())
-            self._hash_fields["sha256"].setText(h_sha256.hexdigest())
-            self._hash_fields["sha512"].setText(h_sha512.hexdigest())
-            self.hash_source_lbl.setText(f"Источник: файл {p.name}")
-        except OSError as exc:
-            self.hash_source_lbl.setText(f"Ошибка чтения файла: {exc}")
+        self._hash_filename = p.name
+        self.hash_source_lbl.setText(f"Вычисление хешей: {p.name} (0%)…")
+        self.file_hash_btn.setText(" Отменить")
+        for ed in self._hash_fields.values():
+            ed.setText("…")
+
+        worker = _FileHashWorker(p, self)
+        worker.progress.connect(self._on_hash_progress)
+        worker.finished_hash.connect(self._on_hash_finished)
+        worker.finished.connect(self._on_hash_thread_done)
+        self._hash_worker = worker
+        worker.start()
+
+    def _on_hash_progress(self, pct: int) -> None:
+        name = getattr(self, "_hash_filename", "")
+        self.hash_source_lbl.setText(f"Вычисление хешей: {name} ({pct}%)…")
+
+    def _on_hash_finished(self, ok: bool, hashes: dict, filename: str, error_msg: str) -> None:
+        self.file_hash_btn.setText(" Выбрать файл…")
+        if ok:
+            for algo, val in hashes.items():
+                if algo in self._hash_fields:
+                    self._hash_fields[algo].setText(val)
+            self.hash_source_lbl.setText(f"Источник: файл {filename}")
+        elif error_msg == "cancelled":
+            for ed in self._hash_fields.values():
+                ed.clear()
+            self.hash_source_lbl.setText("Расчёт хеш-сумм отменён")
+        else:
+            for ed in self._hash_fields.values():
+                ed.clear()
+            self.hash_source_lbl.setText(f"Ошибка чтения файла: {error_msg}")
+
+    def _on_hash_thread_done(self) -> None:
+        self._hash_worker = None
+
+    def is_busy(self) -> bool:
+        return self._hash_worker is not None and self._hash_worker.isRunning()
+
+    def wait_for_stop(self) -> None:
+        if self._hash_worker is not None and self._hash_worker.isRunning():
+            self._hash_worker.cancel()
+            self._hash_worker.wait(3000)
 
     # ======================================================================
     # 5. Unix Timestamp Converter

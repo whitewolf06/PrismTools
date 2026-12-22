@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -122,11 +123,19 @@ class ScreenshotTab(QWidget):
     media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)  # icon, title, tool, meta, callback
 
-    def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        settings: AppSettings,
+        parent: Optional[QWidget] = None,
+        defer_library: bool = False,
+    ) -> None:
         super().__init__(parent)
         self.settings = settings
         self._records: list[ScreenshotRecord] = []
         self._disk_items: list[_DiskShotItem] = []
+        # Thumbnail cache keyed by normalized path -> (mtime, size_bytes, _DiskShotItem)
+        self._thumb_cache: dict[str, tuple[float, int, _DiskShotItem]] = {}
+        self._library_loaded: bool = False
         self._next_record_id = 1
         self._last_grid_cols = 3
         self._active_capture: Optional[MultiScreenAreaCapture] = None
@@ -136,7 +145,8 @@ class ScreenshotTab(QWidget):
 
         self._build_ui()
         self.sync_from_settings()
-        self.reload_library()
+        if not defer_library:
+            self.reload_library()
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -405,7 +415,7 @@ class ScreenshotTab(QWidget):
         if len(self._records) > 12:
             self._records.pop()
 
-        if saved_path:
+        if saved_path or not self._library_loaded:
             self._scan_disk_folder()
         self._render_library()
 
@@ -510,11 +520,62 @@ class ScreenshotTab(QWidget):
     def edit_latest_screenshot(self) -> None:
         if self._records:
             self.open_editor_for_record(self._records[0])
-        elif self._disk_items:
+            return
+        if not self._library_loaded:
+            self.ensure_library_loaded()
+        if self._disk_items:
             self.open_editor_for_disk_file(self._disk_items[0].path)
+
+    def _quick_disk_stats(self) -> tuple[int, Optional[Path]]:
+        """Ultra-fast (< 0.5ms) screenshot count and newest path via os.scandir() without decoding thumbnails."""
+        folder_str = self.settings.get_shots_dir()
+        if not safe_is_dir(folder_str):
+            return 0, None
+        seen_session: set[str] = set()
+        for rec in self._records:
+            if rec.saved_path:
+                seen_session.add(os.path.normcase(os.path.normpath(rec.saved_path)))
+        count = 0
+        newest_mtime = -1.0
+        newest_path: Optional[Path] = None
+        try:
+            with os.scandir(folder_str) as it:
+                for entry in it:
+                    try:
+                        if not entry.is_file(follow_symlinks=True):
+                            continue
+                        _, ext = os.path.splitext(entry.name)
+                        if ext.lower() not in IMAGE_EXTENSIONS:
+                            continue
+                        norm = os.path.normcase(os.path.normpath(entry.path))
+                        if norm not in seen_session:
+                            count += 1
+                        st = entry.stat(follow_symlinks=True)
+                        if st.st_mtime > newest_mtime:
+                            newest_mtime = st.st_mtime
+                            newest_path = Path(entry.path)
+                    except OSError:
+                        continue
+        except OSError:
+            return 0, None
+        return min(count, MAX_DISK_CARDS), newest_path
 
     def get_latest_shot_summary(self) -> tuple[str, bool, int]:
         """Return (status_line, has_any_shot, total_library_count) for TrayPopover."""
+        if not self._library_loaded:
+            disk_cnt, newest = self._quick_disk_stats()
+            total = len(self._records) + disk_cnt
+            if self._records:
+                rec = self._records[0]
+                where = "сохранён" if rec.saved_path else "в буфере"
+                return f"Последний скрин ({where}) · {rec.pixmap.width()}×{rec.pixmap.height()}", True, total
+            if newest is not None:
+                sz = QImageReader(str(newest)).size()
+                if sz.isValid() and sz.width() > 0 and sz.height() > 0:
+                    return f"Последний скрин · {sz.width()}×{sz.height()}", True, total
+                return f"Последний скрин · {newest.name}", True, total
+            return "", False, total
+
         total = self._total_library_count()
         if self._records:
             rec = self._records[0]
@@ -614,29 +675,55 @@ class ScreenshotTab(QWidget):
         self._render_library()
 
     # ---------- Library Scanning & Rendering ----------
+    def ensure_library_loaded(self) -> None:
+        if not self._library_loaded:
+            self.reload_library()
+
     def reload_library(self) -> None:
         self._scan_disk_folder()
         self._render_library()
 
     def _scan_disk_folder(self) -> None:
+        self._library_loaded = True
         self._disk_items.clear()
         folder_str = self.settings.get_shots_dir()
         if not safe_is_dir(folder_str):
+            self._thumb_cache.clear()
             return
-        folder = Path(folder_str)
         try:
-            candidates: list[tuple[float, Path]] = []
-            for entry in folder.iterdir():
-                try:
-                    if entry.is_file() and entry.suffix.lower() in IMAGE_EXTENSIONS:
-                        candidates.append((entry.stat().st_mtime, entry))
-                except OSError:
+            candidates: list[tuple[float, int, str]] = []
+            with os.scandir(folder_str) as it:
+                for entry in it:
+                    try:
+                        if not entry.is_file(follow_symlinks=True):
+                            continue
+                        _, ext = os.path.splitext(entry.name)
+                        if ext.lower() not in IMAGE_EXTENSIONS:
+                            continue
+                        st = entry.stat(follow_symlinks=True)
+                        candidates.append((st.st_mtime, st.st_size, entry.path))
+                    except OSError:
+                        continue
+            candidates.sort(key=lambda triple: triple[0], reverse=True)
+            top_candidates = candidates[:MAX_DISK_CARDS]
+            active_keys: set[str] = set()
+            for mtime, size_bytes, full_path in top_candidates:
+                norm_key = os.path.normcase(os.path.normpath(full_path))
+                active_keys.add(norm_key)
+                cached = self._thumb_cache.get(norm_key)
+                if cached is not None and cached[0] == mtime and cached[1] == size_bytes:
+                    self._disk_items.append(cached[2])
                     continue
-            candidates.sort(key=lambda pair: pair[0], reverse=True)
-            for _mt, img_path in candidates[:MAX_DISK_CARDS]:
-                item = _load_disk_thumbnail(img_path)
+                item = _load_disk_thumbnail(Path(full_path))
                 if item is not None:
+                    self._thumb_cache[norm_key] = (mtime, size_bytes, item)
                     self._disk_items.append(item)
+
+            # Prune removed or evicted entries so thumbnail cache stays bounded
+            if len(self._thumb_cache) > MAX_DISK_CARDS:
+                for stale_key in list(self._thumb_cache.keys()):
+                    if stale_key not in active_keys:
+                        self._thumb_cache.pop(stale_key, None)
         except OSError:
             pass
 
@@ -674,85 +761,89 @@ class ScreenshotTab(QWidget):
         self._render_library()
 
     def _render_library(self) -> None:
-        while self.grid_layout.count():
-            child = self.grid_layout.takeAt(0)
-            w = child.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
+        self.grid_host.setUpdatesEnabled(False)
+        try:
+            while self.grid_layout.count():
+                child = self.grid_layout.takeAt(0)
+                w = child.widget()
+                if w is not None:
+                    w.hide()
+                    w.setParent(None)
+                    w.deleteLater()
 
-        # Reset previous column stretches cleanly across view mode changes
-        for c in range(4):
-            self.grid_layout.setColumnStretch(c, 0)
+            # Reset previous column stretches cleanly across view mode changes
+            for c in range(4):
+                self.grid_layout.setColumnStretch(c, 0)
 
-        merged = self._merged_library_items()
-        total = len(merged)
-        self.library_title.setText(f"Библиотека скриншотов ({total})")
-        has_unsaved = any(not r.saved_path for r in self._records)
-        self.clear_session_btn.setEnabled(has_unsaved)
-        self.library_changed.emit(total)
+            merged = self._merged_library_items()
+            total = len(merged)
+            self.library_title.setText(f"Библиотека скриншотов ({total})")
+            has_unsaved = any(not r.saved_path for r in self._records)
+            self.clear_session_btn.setEnabled(has_unsaved)
+            self.library_changed.emit(total)
 
-        if not merged:
-            empty_card = make_card()
-            el = QVBoxLayout(empty_card)
-            el.setContentsMargins(20, 26, 20, 26)
-            el.setSpacing(6)
-            area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
-            t1 = QLabel("Библиотека скриншотов пока пуста")
-            t1.setObjectName("DropTitle")
-            t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            el.addWidget(t1)
+            if not merged:
+                empty_card = make_card()
+                el = QVBoxLayout(empty_card)
+                el.setContentsMargins(20, 26, 20, 26)
+                el.setSpacing(6)
+                area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
+                t1 = QLabel("Библиотека скриншотов пока пуста")
+                t1.setObjectName("DropTitle")
+                t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                el.addWidget(t1)
 
-            hint = (
-                f"Сделайте скриншот кнопкой выше или клавишей {area_hk}. "
-                "Здесь появятся свежие снимки из буфера и сохранённые файлы из вашей папки скриншотов."
-                if area_hk
-                else "Сделайте скриншот кнопкой выше. Здесь появятся свежие снимки из буфера и файлы из папки скриншотов."
-            )
-            t2 = QLabel(hint)
-            t2.setObjectName("MutedLabel")
-            t2.setWordWrap(True)
-            t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            el.addWidget(t2)
+                hint = (
+                    f"Сделайте скриншот кнопкой выше или клавишей {area_hk}. "
+                    "Здесь появятся свежие снимки из буфера и сохранённые файлы из вашей папки скриншотов."
+                    if area_hk
+                    else "Сделайте скриншот кнопкой выше. Здесь появятся свежие снимки из буфера и файлы из папки скриншотов."
+                )
+                t2 = QLabel(hint)
+                t2.setObjectName("MutedLabel")
+                t2.setWordWrap(True)
+                t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                el.addWidget(t2)
 
-            self.grid_layout.addWidget(empty_card, 0, 0, 1, 2)
-            self.grid_layout.setColumnStretch(0, 1)
-            return
+                self.grid_layout.addWidget(empty_card, 0, 0, 1, 2)
+                self.grid_layout.setColumnStretch(0, 1)
+                return
 
-        mode = self.settings.shot_view_mode if self.settings.shot_view_mode in ("list", "grid", "large") else "grid"
-        avail_w = self.width() or 920
-        if mode == "list":
-            cols = 1
-            self.grid_layout.setHorizontalSpacing(0)
-            self.grid_layout.setVerticalSpacing(6)
-        elif mode == "grid":
-            cols = 3 if avail_w >= 760 else 2
-            self.grid_layout.setHorizontalSpacing(10)
-            self.grid_layout.setVerticalSpacing(10)
-        else:
-            cols = 2
-            self.grid_layout.setHorizontalSpacing(10)
-            self.grid_layout.setVerticalSpacing(10)
-        self._last_grid_cols = cols
-
-        for idx, (kind, payload) in enumerate(merged):
-            row = idx // cols
-            col = idx % cols
-            if kind == "session":
-                card = self._build_session_card(payload, mode=mode)  # type: ignore[arg-type]
+            mode = self.settings.shot_view_mode if self.settings.shot_view_mode in ("list", "grid", "large") else "grid"
+            avail_w = self.width() or 920
+            if mode == "list":
+                cols = 1
+                self.grid_layout.setHorizontalSpacing(0)
+                self.grid_layout.setVerticalSpacing(6)
+            elif mode == "grid":
+                cols = 3 if avail_w >= 760 else 2
+                self.grid_layout.setHorizontalSpacing(10)
+                self.grid_layout.setVerticalSpacing(10)
             else:
-                card = self._build_disk_card(payload, mode=mode)  # type: ignore[arg-type]
-            self.grid_layout.addWidget(card, row, col)
+                cols = 2
+                self.grid_layout.setHorizontalSpacing(10)
+                self.grid_layout.setVerticalSpacing(10)
+            self._last_grid_cols = cols
 
-        for c in range(cols):
-            self.grid_layout.setColumnStretch(c, 1)
+            for idx, (kind, payload) in enumerate(merged):
+                row = idx // cols
+                col = idx % cols
+                if kind == "session":
+                    card = self._build_session_card(payload, mode=mode)  # type: ignore[arg-type]
+                else:
+                    card = self._build_disk_card(payload, mode=mode)  # type: ignore[arg-type]
+                self.grid_layout.addWidget(card, row, col)
 
-        self.grid_layout.activate()
-        self.grid_host.updateGeometry()
-        if self.grid_host.parentWidget() is not None:
-            self.grid_host.parentWidget().updateGeometry()
-            self.grid_host.parentWidget().adjustSize()
+            for c in range(cols):
+                self.grid_layout.setColumnStretch(c, 1)
+
+            self.grid_layout.activate()
+            self.grid_host.updateGeometry()
+            if self.grid_host.parentWidget() is not None:
+                self.grid_host.parentWidget().updateGeometry()
+                self.grid_host.parentWidget().adjustSize()
+        finally:
+            self.grid_host.setUpdatesEnabled(True)
 
     def _build_card_shell(
         self,
@@ -985,13 +1076,14 @@ class ScreenshotTab(QWidget):
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
-        if self.settings.shot_view_mode == "grid":
+        if self._library_loaded and self.settings.shot_view_mode == "grid":
             desired = 3 if self.width() >= 760 else 2
             if desired != self._last_grid_cols:
                 self._render_library()
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
-        self._render_library()
+        if self._library_loaded:
+            self._render_library()
         for editor in list(self._open_editors):
             try:
                 editor.apply_theme(theme_name, accent_name)

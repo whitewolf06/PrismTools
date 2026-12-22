@@ -58,6 +58,7 @@ _ACTIVE_ACCENT: str = "mint"
 
 # Caches
 _RAW_3D_CACHE: dict[str, QImage] = {}
+_SHADOW_3D_CACHE: dict[tuple[str, int], QImage] = {}
 _PIXMAP_CACHE: dict[tuple[str, int, str, str, str], QPixmap] = {}
 _ICON_CACHE: dict[tuple[str, int, str, str, str], QIcon] = {}
 
@@ -218,6 +219,17 @@ def _make_shadow_silhouette(src: QImage, alpha: int) -> QImage:
     return sh
 
 
+def _get_shadow_silhouette(name: str, src: QImage, alpha: int) -> QImage:
+    """Return cached soft dark tint silhouette for a 3D icon (computed once per icon/alpha)."""
+    key = (name, alpha)
+    cached = _SHADOW_3D_CACHE.get(key)
+    if cached is not None:
+        return cached
+    sh = _make_shadow_silhouette(src, alpha)
+    _SHADOW_3D_CACHE[key] = sh
+    return sh
+
+
 def _draw_3d_composite(
     p: QPainter,
     obj_img: QImage,
@@ -234,7 +246,7 @@ def _draw_3d_composite(
 
     # Subtle grounded contact shadow directly under the 3D object
     sh_alpha = 52 if is_dark else 32
-    sh_img = _make_shadow_silhouette(obj_img, sh_alpha)
+    sh_img = _get_shadow_silhouette(name, obj_img, sh_alpha)
     sh_dy = r.height() * 0.032
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
     p.drawImage(target.translated(0.0, sh_dy), sh_img)

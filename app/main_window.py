@@ -146,6 +146,7 @@ class MainWindow(QMainWindow):
         self._hid_window_for_picker = False
         self._active_qss: str = ""
         self._page_theme_stamp: dict[str, tuple[str, str]] = {}
+        self._dirty_settings_tabs: set[str] = set()
         self._sidebar: Optional[QFrame] = None
         self._header: Optional[QFrame] = None
         self._warn_wrap: Optional[QWidget] = None
@@ -163,14 +164,14 @@ class MainWindow(QMainWindow):
         # Shared cross-tool media library service
         self.media_library = MediaLibraryService(self.settings, self)
 
-        # Build pages
+        # Build pages (defer heavy hidden-tab disk scans & thumbnail decodes until first visit!)
         self.overview_page = OverviewPage(self.settings, self.media_library, self)
-        self.screenshot_tab = ScreenshotTab(self.settings, self)
-        self.video_tab = VideoStudioTab(self.settings, self.media_library, self)
-        self.images_tab = ImageConverterTab(self.settings, self.media_library, self)
+        self.screenshot_tab = ScreenshotTab(self.settings, self, defer_library=True)
+        self.video_tab = VideoStudioTab(self.settings, self.media_library, self, defer_library=True)
+        self.images_tab = ImageConverterTab(self.settings, self.media_library, self, defer_library=True)
         self.youtube_tab = YouTubeTab(self.settings, self)
-        self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self)
-        self.trim_tab = AudioTrimTab(self.settings, self.media_library, self)
+        self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self, defer_library=True)
+        self.trim_tab = AudioTrimTab(self.settings, self.media_library, self, defer_library=True)
         self.dev_tab = DevPocketTab(self.settings, self)
         self.settings_page = SettingsPage(self.settings, self)
 
@@ -559,10 +560,18 @@ class MainWindow(QMainWindow):
                 btn.style().unpolish(btn)
                 btn.style().polish(btn)
 
+        if page_key in self._dirty_settings_tabs:
+            self._dirty_settings_tabs.discard(page_key)
+            page = self._pages.get(page_key)
+            if page is not None and hasattr(page, "sync_from_settings"):
+                page.sync_from_settings()
+
         if page_key == "settings":
             self.settings_page.sync_from_settings()
         elif page_key == "overview":
             self.overview_page.refresh_from_settings()
+        elif page_key == "shots":
+            self.screenshot_tab.ensure_library_loaded()
         elif page_key == "video":
             self.video_tab.refresh_recordings_list()
             self.video_tab.refresh_library_suggestions()
@@ -603,22 +612,31 @@ class MainWindow(QMainWindow):
         self.quick_rec_btn.style().polish(self.quick_rec_btn)
 
     def _on_media_library_changed(self) -> None:
-        self.video_tab.refresh_recordings_list()
-        self.video_tab.refresh_library_suggestions()
-        self.images_tab.refresh_library_suggestions()
-        self.mp3_tab.refresh_library_suggestions()
-        self.trim_tab.refresh_library_suggestions()
-        self.overview_page.refresh_from_settings()
+        """Refresh only the currently visible page; hidden tabs refresh lazily on navigate_to()."""
+        cur = self._current_page
+        if cur == "video":
+            self.video_tab.refresh_recordings_list()
+            self.video_tab.refresh_library_suggestions()
+        elif cur == "images":
+            self.images_tab.refresh_library_suggestions()
+        elif cur == "mp3":
+            self.mp3_tab.refresh_library_suggestions()
+        elif cur == "trim":
+            self.trim_tab.refresh_library_suggestions()
+        elif cur == "overview":
+            self.overview_page.refresh_from_settings()
 
     def _on_settings_updated(self) -> None:
-        self.screenshot_tab.sync_from_settings()
-        self.video_tab.sync_from_settings()
-        self.images_tab.sync_from_settings()
-        self.youtube_tab.sync_from_settings()
-        self.mp3_tab.sync_from_settings()
-        self.trim_tab.sync_from_settings()
-        self.dev_tab.sync_from_settings()
-        self.overview_page.refresh_from_settings()
+        sync_pages = ("shots", "video", "images", "yt", "mp3", "trim", "dev")
+        for key in sync_pages:
+            if key == self._current_page:
+                page = self._pages.get(key)
+                if page is not None and hasattr(page, "sync_from_settings"):
+                    page.sync_from_settings()
+            else:
+                self._dirty_settings_tabs.add(key)
+        if self._current_page == "overview":
+            self.overview_page.refresh_from_settings()
         self._refresh_tray_popover()
 
     def _show_workspace_setup_dialog(self) -> None:
@@ -724,7 +742,9 @@ class MainWindow(QMainWindow):
             )
         self._refresh_tray_popover()
 
-    def _refresh_tray_popover(self) -> None:
+    def _refresh_tray_popover(self, force: bool = False) -> None:
+        if not force and not self.tray_popover.isVisible():
+            return
         summary, has_shot, count = self.screenshot_tab.get_latest_shot_summary()
         self.tray_popover.refresh_info(
             last_shot_summary=summary,
@@ -736,7 +756,7 @@ class MainWindow(QMainWindow):
         if self.tray_popover.isVisible():
             self.tray_popover.hide()
             return
-        self._refresh_tray_popover()
+        self._refresh_tray_popover(force=True)
         self.tray_popover.show_near_tray()
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
@@ -1087,6 +1107,7 @@ class MainWindow(QMainWindow):
             or self.mp3_tab.is_busy()
             or self.youtube_tab.is_busy()
             or self.trim_tab.is_busy()
+            or self.dev_tab.is_busy()
             or self.settings_page.is_busy()
         ):
             reply = QMessageBox.question(
@@ -1119,6 +1140,7 @@ class MainWindow(QMainWindow):
         self.mp3_tab.wait_for_stop()
         self.youtube_tab.wait_for_stop()
         self.trim_tab.wait_for_stop()
+        self.dev_tab.wait_for_stop()
         self.settings_page.wait_for_stop()
         event.accept()
         app = QApplication.instance()

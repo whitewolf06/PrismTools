@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -62,6 +64,33 @@ def _norm_key(p: Path) -> str:
         return str(p).lower()
 
 
+def _norm_dir_key(folder_str: str) -> str:
+    return os.path.normcase(os.path.normpath(folder_str or ""))
+
+
+def _count_dir_files(folder_str: str, allowed_exts: set[str], limit: int = 999) -> int:
+    """Fast file counter using os.scandir() with zero stat() or sorting overhead."""
+    if not safe_is_dir(folder_str):
+        return 0
+    count = 0
+    try:
+        with os.scandir(folder_str) as it:
+            for entry in it:
+                try:
+                    if not entry.is_file(follow_symlinks=True):
+                        continue
+                    _, ext = os.path.splitext(entry.name)
+                    if ext.lower() in allowed_exts:
+                        count += 1
+                        if count >= limit:
+                            break
+                except OSError:
+                    continue
+    except OSError:
+        return 0
+    return count
+
+
 def _scan_dir_items(
     folder_str: str,
     category: str,
@@ -70,32 +99,35 @@ def _scan_dir_items(
 ) -> list[MediaItem]:
     if not safe_is_dir(folder_str):
         return []
-    folder = Path(folder_str)
-    found: list[tuple[float, int, Path]] = []
+    found: list[tuple[float, int, str, str]] = []
     try:
-        for entry in folder.iterdir():
-            try:
-                if not entry.is_file():
+        with os.scandir(folder_str) as it:
+            for entry in it:
+                try:
+                    if not entry.is_file(follow_symlinks=True):
+                        continue
+                    name = entry.name
+                    _, ext_raw = os.path.splitext(name)
+                    ext = ext_raw.lower()
+                    if ext not in allowed_exts:
+                        continue
+                    st = entry.stat(follow_symlinks=True)
+                    found.append((st.st_mtime, st.st_size, entry.path, name))
+                except OSError:
                     continue
-                ext = entry.suffix.lower()
-                if ext not in allowed_exts:
-                    continue
-                st = entry.stat()
-                found.append((st.st_mtime, st.st_size, entry))
-            except OSError:
-                continue
     except OSError:
         return []
 
     found.sort(key=lambda t: t[0], reverse=True)
     label = CATEGORY_LABELS.get(category, category)
     items: list[MediaItem] = []
-    for mtime, size_bytes, p in found[:limit]:
-        ext = p.suffix.lower()
+    for mtime, size_bytes, full_path, name in found[:limit]:
+        _, ext_raw = os.path.splitext(name)
+        ext = ext_raw.lower()
         items.append(
             MediaItem(
-                path=p,
-                name=p.name,
+                path=Path(full_path),
+                name=name,
                 category=category,
                 category_label=label,
                 is_video=ext in VIDEO_EXTENSIONS,
@@ -112,11 +144,46 @@ class MediaLibraryService(QObject):
 
     library_changed = Signal()
 
+    _CACHE_TTL_SEC = 2.5
+
     def __init__(self, settings: AppSettings, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self.settings = settings
         # Recent files created during this session (captures files saved outside workspace too!)
         self._session_files: list[tuple[str, Path]] = []
+        # Short-TTL directory scan & count caches (invalidated immediately on register_file / notify_changed)
+        self._scan_cache: dict[tuple[str, str, int], tuple[float, list[MediaItem]]] = {}
+        self._count_cache: dict[tuple[str, str], tuple[float, int]] = {}
+
+    def invalidate_cache(self) -> None:
+        self._scan_cache.clear()
+        self._count_cache.clear()
+
+    def _cached_scan(
+        self,
+        folder_str: str,
+        category: str,
+        allowed_exts: set[str],
+        limit: int = 40,
+    ) -> list[MediaItem]:
+        now = time.monotonic()
+        key = (_norm_dir_key(folder_str), f"{category}:{len(allowed_exts)}", limit)
+        hit = self._scan_cache.get(key)
+        if hit is not None and (now - hit[0]) < self._CACHE_TTL_SEC:
+            return hit[1]
+        items = _scan_dir_items(folder_str, category, allowed_exts, limit=limit)
+        self._scan_cache[key] = (now, items)
+        return items
+
+    def _cached_count(self, folder_str: str, category: str, allowed_exts: set[str]) -> int:
+        now = time.monotonic()
+        key = (_norm_dir_key(folder_str), f"{category}:{len(allowed_exts)}")
+        hit = self._count_cache.get(key)
+        if hit is not None and (now - hit[0]) < self._CACHE_TTL_SEC:
+            return hit[1]
+        cnt = _count_dir_files(folder_str, allowed_exts, limit=999)
+        self._count_cache[key] = (now, cnt)
+        return cnt
 
     def register_file(self, category: str, file_path: str) -> None:
         """Record a newly produced file and notify all tools to refresh their library lists."""
@@ -132,9 +199,11 @@ class MediaLibraryService(QObject):
         self._session_files.insert(0, (category, p))
         if len(self._session_files) > 50:
             self._session_files.pop()
+        self.invalidate_cache()
         self.library_changed.emit()
 
     def notify_changed(self) -> None:
+        self.invalidate_cache()
         self.library_changed.emit()
 
     def _session_items_for(self, categories: set[str], allowed_exts: set[str]) -> list[MediaItem]:
@@ -193,7 +262,7 @@ class MediaLibraryService(QObject):
 
         for cat, dirs in cat_dirs:
             for folder in dirs:
-                for item in _scan_dir_items(folder, cat, VIDEO_EXTENSIONS, limit=limit * 2):
+                for item in self._cached_scan(folder, cat, VIDEO_EXTENSIONS, limit=limit * 2):
                     k = _norm_key(item.path)
                     if k not in seen:
                         seen.add(k)
@@ -216,7 +285,7 @@ class MediaLibraryService(QObject):
         if ws_rec.lower() != rec_dirs[0].lower():
             rec_dirs.append(ws_rec)
         for folder in rec_dirs:
-            for item in _scan_dir_items(folder, "rec", RECORDING_EXTENSIONS, limit=limit * 2):
+            for item in self._cached_scan(folder, "rec", RECORDING_EXTENSIONS, limit=limit * 2):
                 k = _norm_key(item.path)
                 if k not in seen:
                     seen.add(k)
@@ -242,7 +311,7 @@ class MediaLibraryService(QObject):
         if ws_shots.lower() != shot_dirs[0].lower():
             shot_dirs.append(ws_shots)
         for folder in shot_dirs:
-            for item in _scan_dir_items(folder, "shots", ALL_IMAGE_EXTENSIONS, limit=limit * 2):
+            for item in self._cached_scan(folder, "shots", ALL_IMAGE_EXTENSIONS, limit=limit * 2):
                 k = _norm_key(item.path)
                 if k not in seen:
                     seen.add(k)
@@ -288,7 +357,7 @@ class MediaLibraryService(QObject):
 
         for cat, dirs, exts in cat_specs:
             for folder in dirs:
-                for item in _scan_dir_items(folder, cat, exts, limit=limit):
+                for item in self._cached_scan(folder, cat, exts, limit=limit):
                     k = _norm_key(item.path)
                     if k not in seen:
                         seen.add(k)
@@ -298,12 +367,12 @@ class MediaLibraryService(QObject):
         return merged[:limit]
 
     def get_counts(self) -> dict[str, int]:
-        """Fast file counts across primary tool directories for Overview cards."""
+        """Fast file counts across primary tool directories for Overview cards (os.scandir + short TTL cache)."""
         return {
-            "shots": len(_scan_dir_items(self.settings.get_shots_dir(), "shots", IMAGE_EXTENSIONS, limit=999)),
-            "rec": len(_scan_dir_items(self.settings.get_recordings_dir(), "rec", RECORDING_EXTENSIONS, limit=999)),
-            "img": len(_scan_dir_items(self.settings.get_images_dir(), "img", ALL_IMAGE_EXTENSIONS, limit=999)),
-            "yt": len(_scan_dir_items(self.settings.get_youtube_dir(), "yt", MEDIA_EXTENSIONS, limit=999)),
-            "mp3": len(_scan_dir_items(self.settings.get_mp3_dir(), "mp3", AUDIO_EXTENSIONS, limit=999)),
-            "trim": len(_scan_dir_items(self.settings.get_trim_dir(), "trim", AUDIO_EXTENSIONS, limit=999)),
+            "shots": self._cached_count(self.settings.get_shots_dir(), "shots", IMAGE_EXTENSIONS),
+            "rec": self._cached_count(self.settings.get_recordings_dir(), "rec", RECORDING_EXTENSIONS),
+            "img": self._cached_count(self.settings.get_images_dir(), "img", ALL_IMAGE_EXTENSIONS),
+            "yt": self._cached_count(self.settings.get_youtube_dir(), "yt", MEDIA_EXTENSIONS),
+            "mp3": self._cached_count(self.settings.get_mp3_dir(), "mp3", AUDIO_EXTENSIONS),
+            "trim": self._cached_count(self.settings.get_trim_dir(), "trim", AUDIO_EXTENSIONS),
         }

@@ -316,6 +316,7 @@ class ImageConverterTab(QWidget):
         settings: AppSettings,
         media_library: Optional[MediaLibraryService] = None,
         parent: Optional[QWidget] = None,
+        defer_library: bool = False,
     ) -> None:
         super().__init__(parent)
         self.settings = settings
@@ -330,7 +331,8 @@ class ImageConverterTab(QWidget):
 
         self._build_ui()
         self.sync_from_settings()
-        self.refresh_library_suggestions()
+        if not defer_library:
+            self.refresh_library_suggestions()
         self._update_controls()
 
     def _build_ui(self) -> None:
