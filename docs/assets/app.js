@@ -1,8 +1,17 @@
 /* PrismTools Landing JS: Legato UI theme switcher + live GitHub Releases resolver + copy helper */
 (function () {
   var REPO = "whitewolf06/PrismTools";
+  var YM_ID = 115263707;
   var PERMANENT_SETUP_URL = "https://github.com/" + REPO + "/releases/latest/download/PrismTools-Setup.exe";
   var FALLBACK_RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
+
+  function trackGoal(goalName) {
+    try {
+      if (typeof window.ym === "function") {
+        window.ym(YM_ID, "reachGoal", goalName);
+      }
+    } catch (e) {}
+  }
 
   // 1. Live Legato Dark / Legato Light theme toggle (Dark-First default)
   var root = document.documentElement;
@@ -39,6 +48,7 @@
     btn.addEventListener("click", function () {
       var text = btn.getAttribute("data-copy-text") || "";
       if (!text || !navigator.clipboard) return;
+      trackGoal("copy_ps_cmd");
       navigator.clipboard.writeText(text).then(function () {
         var orig = btn.textContent;
         var isEn = (root.lang || "").toLowerCase().indexOf("en") === 0;
@@ -82,6 +92,7 @@
     var openLightbox = function (trigger) {
       var img = trigger.tagName === "IMG" ? trigger : trigger.querySelector("img");
       if (!img) return;
+      trackGoal("zoom_screenshot");
       lbImg.src = img.currentSrc || img.getAttribute("src") || "";
       lbImg.alt = img.alt || "";
       lbTitle.textContent = trigger.getAttribute("data-lightbox-title") || img.alt || "PrismTools";
@@ -118,6 +129,24 @@
       if (ev.target === dlg) dlg.close();
     });
   }
+
+  // 4b. Yandex.Metrika click goals (EXE download, ZIP download, GitHub)
+  document.querySelectorAll("[data-download-btn]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      trackGoal("download_exe");
+    });
+  });
+  document.querySelectorAll("[data-portable-link]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      trackGoal("download_zip");
+    });
+  });
+  document.querySelectorAll('a[href*="github.com/' + REPO + '"]').forEach(function (el) {
+    if (el.hasAttribute("data-download-btn") || el.hasAttribute("data-portable-link")) return;
+    el.addEventListener("click", function () {
+      trackGoal("open_github");
+    });
+  });
 
   // 5. Live GitHub Releases API fetch (non-blocking)
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
