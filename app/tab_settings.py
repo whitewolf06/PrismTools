@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtCore import QSize, QSignalBlocker, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
@@ -28,6 +28,8 @@ from .config import (
     APP_VERSION,
     BITRATE_OPTIONS,
     BROWSER_COOKIES_OPTIONS,
+    PLAYLIST_PAUSES,
+    PLAYLIST_THRESHOLDS,
     SHOT_FORMAT_OPTIONS,
     SHOT_NAMING_OPTIONS,
     WORKSPACE_SUBDIRS,
@@ -35,6 +37,7 @@ from .config import (
     ensure_and_open_dir,
     save_settings,
 )
+from .download_dialog import choose_cookie_source
 from .hotkeys import (
     AREA_HOTKEY_PRESETS,
     FULL_HOTKEY_PRESETS,
@@ -803,6 +806,29 @@ class SettingsPage(QWidget):
         self.yt_proxy_edit.textChanged.connect(self._save_general_settings)
         yc.addWidget(self.yt_proxy_edit)
 
+        yc.addWidget(make_divider())
+        security = QLabel("Безопасность загрузок")
+        security.setObjectName("SectionTitle")
+        yc.addWidget(security)
+        rules = QLabel(
+            "Ссылки проверяются с вашего компьютера. Сайт видит IP даже без входа. "
+            "Скачивайте только разрешённые материалы. Одновременно работает одна загрузка или проверка ссылки, включая MCP. "
+            "При ошибке 429 или CAPTCHA загрузка останавливается. Внешние настройки yt-dlp не используются."
+        )
+        rules.setObjectName("MutedLabel")
+        rules.setWordWrap(True)
+        yc.addWidget(rules)
+        self.yt_pause_combo = QComboBox()
+        for seconds in PLAYLIST_PAUSES:
+            self.yt_pause_combo.addItem(f"{seconds} с", seconds)
+        self.yt_pause_combo.currentIndexChanged.connect(self._save_general_settings)
+        yc.addWidget(_make_setting_row("Пауза в плейлисте", "Перед каждой загрузкой, включая первую.", self.yt_pause_combo))
+        self.yt_confirm_combo = QComboBox()
+        for size in PLAYLIST_THRESHOLDS:
+            self.yt_confirm_combo.addItem("Всегда" if size == 1 else f"От {size}", size)
+        self.yt_confirm_combo.currentIndexChanged.connect(self._save_general_settings)
+        yc.addWidget(_make_setting_row("Подтверждение плейлиста", "Если размер неизвестен, спросим в любом случае.", self.yt_confirm_combo))
+
         self.yt_cookies_combo = QComboBox()
         self.yt_cookies_combo.setMinimumWidth(190)
         for code, title in BROWSER_COOKIES_OPTIONS:
@@ -811,7 +837,7 @@ class SettingsPage(QWidget):
         yc.addWidget(
             _make_setting_row(
                 "Cookies для авторизации",
-                f"Если открытый Chrome/Edge блокирует файл cookies, {APP_NAME} автоматически скачает без них. Для закрытых видео надёжнее всего «Файл cookies.txt» или Firefox.",
+                "Для открытых ссылок оставьте cookies выключенными. При входе есть риск блокировки аккаунта.",
                 self.yt_cookies_combo,
             )
         )
@@ -1135,6 +1161,8 @@ class SettingsPage(QWidget):
                 "custom" if self.settings.yt_use_custom_dir else "workspace", emit=False
             )
             self.yt_proxy_edit.setText(self.settings.yt_proxy)
+            self.yt_pause_combo.setCurrentIndex(self.yt_pause_combo.findData(self.settings.yt_playlist_pause))
+            self.yt_confirm_combo.setCurrentIndex(self.yt_confirm_combo.findData(self.settings.yt_playlist_confirm))
             c_idx = self.yt_cookies_combo.findData(self.settings.yt_cookies_browser)
             if c_idx >= 0:
                 self.yt_cookies_combo.setCurrentIndex(c_idx)
@@ -1324,8 +1352,8 @@ class SettingsPage(QWidget):
             self.settings.rec_mic_device = str(mic_data)
 
         self.settings.yt_proxy = self.yt_proxy_edit.text().strip()
-        self.settings.yt_cookies_browser = str(self.yt_cookies_combo.currentData() or "none")
-        self.settings.yt_cookies_file = self.yt_cookies_file_edit.text().strip()
+        self.settings.yt_playlist_pause = int(self.yt_pause_combo.currentData() or 10)
+        self.settings.yt_playlist_confirm = int(self.yt_confirm_combo.currentData() or 20)
         self.settings.update_auto_check = self.upd_auto_switch.isChecked()
         raw_repo = self.upd_repo_edit.text().strip()
         new_repo = normalize_github_repo(raw_repo) or raw_repo
@@ -1339,32 +1367,24 @@ class SettingsPage(QWidget):
         self.settings_updated.emit()
 
     def _on_cookies_mode_changed(self, *_args) -> None:
-        mode = str(self.yt_cookies_combo.currentData() or "none")
-        self.yt_cookies_file_wrap.setVisible(mode == "file")
-        self._save_general_settings()
+        if not self._loading:
+            self._select_cookies(str(self.yt_cookies_combo.currentData() or "none"))
+
+    def _select_cookies(self, mode: str) -> None:
+        changed = choose_cookie_source(self, self.settings, mode)
+        with QSignalBlocker(self.yt_cookies_combo):
+            self.yt_cookies_combo.setCurrentIndex(self.yt_cookies_combo.findData(self.settings.yt_cookies_browser))
+        self.yt_cookies_file_edit.setText(self.settings.yt_cookies_file)
+        self.yt_cookies_file_wrap.setVisible(self.settings.yt_cookies_browser == "file")
+        if changed:
+            self.settings_updated.emit()
 
     def _choose_cookies_file(self) -> None:
-        start = self.settings.yt_cookies_file or str(Path.home() / "Downloads")
-        chosen, _ = QFileDialog.getOpenFileName(
-            self,
-            "Выберите файл cookies.txt",
-            start,
-            "Cookies (*.txt);;Все файлы (*.*)",
-        )
-        if chosen:
-            self.settings.yt_cookies_browser = "file"
-            self.settings.yt_cookies_file = chosen
-            save_settings(self.settings)
-            self._load_from_settings()
-            self.settings_updated.emit()
+        self._select_cookies("file")
 
     def _clear_cookies_file(self) -> None:
         self.settings.yt_cookies_file = ""
-        if self.settings.yt_cookies_browser == "file":
-            self.settings.yt_cookies_browser = "none"
-        save_settings(self.settings)
-        self._load_from_settings()
-        self.settings_updated.emit()
+        self._select_cookies("none")
 
     # ---------- Folder Pickers ----------
     def _choose_workspace_root(self) -> None:

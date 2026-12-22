@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -38,6 +37,7 @@ from .config import (
     safe_is_file,
     save_settings,
 )
+from .download_dialog import choose_cookie_source, confirm_playlist
 from .icons import SkeuoIconLabel, bind_icon
 from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card, set_banner
 from .tool_controls import icon_action
@@ -65,12 +65,16 @@ class YouTubeTab(QWidget):
         self.settings = settings
         self._download_worker: Optional[YouTubeDownloadWorker] = None
         self._preview_worker: Optional[MediaPreviewWorker] = None
+        self._preview_context = None
+        self._playlist_size = None
+        self._start_after_preview = False
         self._last_downloaded_file: str = ""
         self._downloaded_signature: Optional[tuple[str, str, str, int, bool]] = None
         self._active_download_signature: Optional[tuple[str, str, str, int, bool]] = None
         self._last_title: str = ""
         self._detected_service: str = ""
         self._service_id = ""
+        self._paused_until = 0.0
         self._download_detail = ""
         self._started_at = self._last_event = 0.0
         self._elapsed = QTimer(self, interval=1000)
@@ -288,9 +292,10 @@ class YouTubeTab(QWidget):
         self.cookies_btn.setToolTip("Быстро переключить или отключить cookies браузера для загрузчика")
         self.cookies_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cookies_btn.clicked.connect(self._open_cookies_menu)
-        chips_row.addWidget(self.cookies_btn)
-
-        chips_row.addStretch()
+        self.safety_hint = QLabel()
+        self.safety_hint.setObjectName("MutedLabel")
+        self.safety_hint.setWordWrap(True)
+        chips_row.addWidget(self.safety_hint, 1)
         oc_layout.addLayout(chips_row)
 
         root.addWidget(opts_card)
@@ -337,10 +342,7 @@ class YouTubeTab(QWidget):
         st_layout.addLayout(metrics_row)
         st_layout.addWidget(self.detail_label)
 
-        self.banner_label = QLabel(
-            "Вставьте ссылку на видео, трек или плейлист (YouTube, VK, Rutube, SoundCloud, Twitch, Bandcamp и др.). "
-            "Для VK и закрытых роликов включите Cookies браузера в «Настройках»."
-        )
+        self.banner_label = QLabel()
         self.banner_label.setObjectName("BannerNormal")
         self.banner_label.setWordWrap(True)
         st_layout.addWidget(self.banner_label)
@@ -357,6 +359,7 @@ class YouTubeTab(QWidget):
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.clicked.connect(self._start_download)
         actions.addWidget(self.download_btn)
+        actions.addWidget(self.cookies_btn)
 
         self.open_file_btn = QPushButton(" Открыть файл")
         self.open_file_btn.setObjectName("PrimaryButton")
@@ -426,6 +429,9 @@ class YouTubeTab(QWidget):
             QDesktopServices.openUrl(QUrl(text))
 
     def _on_url_changed(self, text: str) -> None:
+        self._playlist_size = None
+        self._start_after_preview = False
+        self.playlist_cb.setChecked(False)
         self.status_card.hide()
         self.tech_log.hide()
         self.preview_frame.hide()
@@ -470,16 +476,20 @@ class YouTubeTab(QWidget):
         self.service_pill.style().polish(self.service_pill)
         self._update_controls_state()
 
-    def _fetch_preview(self) -> None:
-        if self.is_busy():
+    def _preview_signature(self):
+        return (self.url_edit.text().strip(), self.settings.yt_cookies_browser,
+                self.settings.yt_cookies_file, self.settings.yt_proxy)
+
+    def _fetch_preview(self, *, for_download: bool = False) -> None:
+        if self.is_busy() or self._service_id == "spotify":
             return
         url = self.url_edit.text().strip()
         if not url.startswith(("http://", "https://")):
             self._set_banner("Введите корректную ссылку (https://...), чтобы загрузить превью.", "warning")
             return
-        if self._preview_worker is not None and self._preview_worker.isRunning():
-            self._preview_worker.cancel()
-
+        self._preview_context = self._preview_signature()
+        self._start_after_preview = for_download
+        self._playlist_size = None
         self.preview_btn.setEnabled(False)
         self.preview_btn.setText("Проверка…")
         self._set_banner("Получаем информацию и превью по ссылке…", "normal")
@@ -494,15 +504,21 @@ class YouTubeTab(QWidget):
         w.preview_ready.connect(self._on_preview_ready)
         w.finished.connect(self._on_preview_thread_done)
         self._preview_worker = w
+        self._update_controls_state()
         w.start()
 
     def _on_preview_ready(self, ok: bool, info: dict, err: str) -> None:
+        if self._preview_context != self._preview_signature():
+            self._start_after_preview = False
+            return
         if not ok:
+            self._start_after_preview = False
             self.preview_frame.setVisible(False)
             self._set_banner(err or "Не удалось получить превью.", "error")
             show_toast("Не удалось получить превью", err or "Проверьте ссылку или настройки.", kind="error")
             return
 
+        self._playlist_size = int(info.get("playlist_count") or 0) if info.get("is_playlist") else 0
         title = info.get("title", "Без названия")
         self.pv_title_lbl.setText(title)
         self.video_title_label.setText(title)
@@ -515,8 +531,7 @@ class YouTubeTab(QWidget):
             meta_parts.append(format_eta(dur))
         if info.get("is_playlist"):
             cnt = int(info.get("playlist_count") or 0)
-            meta_parts.append(f"Плейлист ({cnt} элементов)")
-            self.playlist_cb.setChecked(True)
+            meta_parts.append(f"Плейлист ({cnt} элементов)" if cnt else "Размер плейлиста неизвестен.")
         if info.get("extractor"):
             meta_parts.append(info["extractor"])
         self.pv_meta_lbl.setText(" · ".join(meta_parts) if meta_parts else "Готово к загрузке")
@@ -551,6 +566,9 @@ class YouTubeTab(QWidget):
         self._preview_worker = None
         self.preview_btn.setText("Проверить")
         self._update_controls_state()
+        pending, self._start_after_preview = self._start_after_preview, False
+        if pending and self._playlist_size is not None and self._preview_context == self._preview_signature():
+            self._start_download()
 
     # ---------- Settings Sync ----------
     def sync_from_settings(self) -> None:
@@ -580,7 +598,7 @@ class YouTubeTab(QWidget):
         if self.settings.yt_proxy:
             self.proxy_pill.setText("Прокси: вкл.")
             self.proxy_pill.setObjectName("TagOk")
-            self.proxy_pill.setToolTip(self.settings.yt_proxy)
+            self.proxy_pill.setToolTip("Прокси: вкл.")
             self.proxy_pill.setVisible(True)
         else:
             self.proxy_pill.setVisible(False)
@@ -589,9 +607,13 @@ class YouTubeTab(QWidget):
 
         cookies_map = dict(BROWSER_COOKIES_OPTIONS)
         cb = self.settings.yt_cookies_browser
+        self.safety_hint.setText(
+            "Для открытых ссылок лучше без cookies. Сервис видит ваш IP. Сохраняйте только разрешённые материалы."
+            if cb == "none" else
+            "Cookies включены. Проверки ссылок и загрузки могут быть связаны с аккаунтом. Есть риск блокировки."
+        )
         if cb == "file":
-            fname = Path(self.settings.yt_cookies_file).name if self.settings.yt_cookies_file else "не выбран"
-            self.cookies_btn.setText(f"Cookies: {fname}")
+            self.cookies_btn.setText("Cookies: файл")
             self.cookies_btn.setObjectName("SoftSmallButton")
             self.cookies_btn.setToolTip(self.settings.yt_cookies_file or "Нажмите, чтобы выбрать файл cookies.txt")
         elif cb != "none":
@@ -613,29 +635,12 @@ class YouTubeTab(QWidget):
         for code, title in BROWSER_COOKIES_OPTIONS:
             label = f"✓ {title}" if self.settings.yt_cookies_browser == code else f"   {title}"
             act = menu.addAction(label)
-            if code == "file":
-                act.triggered.connect(self._pick_cookies_file_quick)
-            else:
-                act.triggered.connect(lambda _c=False, c=code: self._set_cookies_mode_quick(c))
+            act.triggered.connect(lambda _c=False, c=code: self._set_cookies_mode_quick(c))
         menu.exec(self.cookies_btn.mapToGlobal(self.cookies_btn.rect().bottomLeft()))
 
     def _set_cookies_mode_quick(self, code: str) -> None:
-        self.settings.yt_cookies_browser = code
-        save_settings(self.settings)
-        self._refresh_settings_pills()
-
-    def _pick_cookies_file_quick(self) -> None:
-        start = self.settings.yt_cookies_file or str(Path.home() / "Downloads")
-        chosen, _ = QFileDialog.getOpenFileName(
-            self,
-            "Выберите файл cookies.txt",
-            start,
-            "Cookies (*.txt);;Все файлы (*.*)",
-        )
-        if chosen:
-            self.settings.yt_cookies_browser = "file"
-            self.settings.yt_cookies_file = chosen
-            save_settings(self.settings)
+        if not self.is_busy() and choose_cookie_source(self, self.settings, code):
+            self._playlist_size = None
             self._refresh_settings_pills()
 
     def _save_current_settings(self) -> None:
@@ -693,6 +698,19 @@ class YouTubeTab(QWidget):
             )
             return
 
+        playlist_limit = None
+        if self.playlist_cb.isChecked():
+            if self._preview_context != self._preview_signature() or self._playlist_size is None:
+                self._fetch_preview(for_download=True)
+                return
+            count = self._playlist_size
+            if not count or count >= self.settings.yt_playlist_confirm:
+                if not confirm_playlist(self, self.settings, count):
+                    self._set_banner("Загрузка плейлиста отменена.", "normal")
+                    return
+            # A playlist can grow between inspection and download.
+            playlist_limit = count or None
+
         out_dir = self.settings.get_youtube_dir()
         if not out_dir:
             self._set_banner("Укажите папку сохранения загрузок в разделе «Настройки».", "warning")
@@ -716,6 +734,7 @@ class YouTubeTab(QWidget):
         self.detail_label.setText("")
         self.progress_bar.setRange(0, 0)
         self.percent_label.setText("…")
+        self._paused_until = 0.0
         self._started_at = self._last_event = monotonic()
         self._refresh_elapsed()
         self._elapsed.start()
@@ -734,6 +753,8 @@ class YouTubeTab(QWidget):
             cookies_browser=self.settings.yt_cookies_browser,
             cookies_file=self.settings.yt_cookies_file,
             download_playlist=self.playlist_cb.isChecked(),
+            playlist_pause=self.settings.yt_playlist_pause,
+            playlist_limit=playlist_limit,
             parent=self,
         )
         self._download_worker.title_received.connect(self._on_title_received)
@@ -751,6 +772,11 @@ class YouTubeTab(QWidget):
         now = monotonic()
         elapsed = format_eta(now - self._started_at)
         silence = int(now - self._last_event)
+        if self._paused_until > now:
+            self._set_banner(f"Пауза перед загрузкой · {int(self._paused_until - now) + 1} с", "normal")
+            return
+        if self._paused_until:
+            silence = int(now - self._paused_until)
         if silence >= 10:
             self.speed_label.setText("Скорость: —")
             self.detail_label.setText(self._download_detail.partition(" • осталось")[0])
@@ -769,6 +795,11 @@ class YouTubeTab(QWidget):
 
     def _on_progress_updated(self, percent: int, speed_text: str, detail_text: str) -> None:
         self._last_event = monotonic()
+        self._paused_until = 0.0
+        if detail_text.startswith("Пауза ") and self._download_worker:
+            self._paused_until = self._last_event + self._download_worker.playlist_pause
+            detail_text = ""
+            self._refresh_elapsed()
         if percent < 0:
             self.progress_bar.setRange(0, 0)
             self.percent_label.setText("…")
@@ -840,14 +871,17 @@ class YouTubeTab(QWidget):
         self._update_controls_state()
 
     def cancel_work(self) -> None:
+        self._start_after_preview = False
         if self._preview_worker is not None and self._preview_worker.isRunning():
             self._preview_worker.cancel()
+            self._set_banner("Проверка ссылки отменена.", "normal")
         if self._download_worker is not None and self._download_worker.isRunning():
             self._set_banner("Остановка загрузки...", "warning")
             self.cancel_btn.setEnabled(False)
             self._download_worker.cancel()
 
     def wait_for_stop(self) -> None:
+        self._start_after_preview = False
         if self._preview_worker is not None and self._preview_worker.isRunning():
             self._preview_worker.cancel()
             self._preview_worker.wait(2500)
@@ -856,7 +890,7 @@ class YouTubeTab(QWidget):
             self._download_worker.wait(5000)
 
     def is_busy(self) -> bool:
-        return self._download_worker is not None
+        return self._download_worker is not None or self._preview_worker is not None
 
     def _send_result_to_trim(self) -> None:
         if safe_is_file(self._last_downloaded_file):
@@ -900,13 +934,12 @@ class YouTubeTab(QWidget):
 
     def _update_controls_state(self) -> None:
         busy = self.is_busy()
-        previewing = self._preview_worker is not None and self._preview_worker.isRunning()
         has_url = bool(self.url_edit.text().strip()) and self._service_id != "spotify"
         already_done = self._is_current_downloaded()
 
         self.url_edit.setEnabled(not busy)
         self.paste_btn.setEnabled(not busy)
-        self.preview_btn.setEnabled(not busy and not previewing and has_url)
+        self.preview_btn.setEnabled(not busy and has_url)
         self.mode_segmented.setEnabled(not busy)
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)

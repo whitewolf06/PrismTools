@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.20.3"
+APP_VERSION = "0.20.4"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
@@ -109,6 +109,8 @@ MEDIA_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
 
 BITRATE_OPTIONS = [128, 192, 256, 320]
 QUALITY_OPTIONS = ["Лучшее", "1080p", "720p", "480p"]
+PLAYLIST_PAUSES = (10, 15, 30, 60)
+PLAYLIST_THRESHOLDS = (1, 5, 10, 20)
 BROWSER_COOKIES_OPTIONS = [
     ("none", "Не использовать"),
     ("chrome", "Chrome"),
@@ -236,15 +238,16 @@ def kill_process_tree(process: subprocess.Popen) -> None:
         return
     if sys.platform == "win32":
         try:
-            subprocess.run(
+            result = subprocess.run(
                 ["taskkill", "/F", "/T", "/PID", str(process.pid)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 creationflags=subprocess.CREATE_NO_WINDOW,
-                timeout=10,
+                timeout=3,
                 check=False,
             )
-            return
+            if result.returncode == 0 or process.poll() is not None:
+                return
         except Exception:
             pass
     try:
@@ -406,6 +409,9 @@ class AppSettings:
     yt_proxy: str = ""
     yt_cookies_browser: str = "none"
     yt_cookies_file: str = ""
+    yt_cookie_consent: str = "none"
+    yt_playlist_pause: int = 10
+    yt_playlist_confirm: int = 20
 
     # Audio Trimmer
     trim_bitrate: int = 192
@@ -637,8 +643,15 @@ class AppSettings:
         self.trim_use_source_dir = self.trim_output_mode == "source"
 
         valid_browsers = {code for code, _ in BROWSER_COOKIES_OPTIONS}
-        if self.yt_cookies_browser not in valid_browsers:
+        # Legacy profiles never saw the account-risk warning. Do not inherit consent.
+        if (not isinstance(self.yt_cookies_browser, str) or self.yt_cookies_browser not in valid_browsers
+                or self.yt_cookie_consent != self.yt_cookies_browser):
             self.yt_cookies_browser = "none"
+            self.yt_cookie_consent = "none"
+        if self.yt_playlist_pause not in PLAYLIST_PAUSES:
+            self.yt_playlist_pause = 10
+        if self.yt_playlist_confirm not in PLAYLIST_THRESHOLDS:
+            self.yt_playlist_confirm = 20
 
         self.yt_output_dir = self._clean_dir(self.yt_output_dir) or self.get_workspace_subdir("yt")
         self.mp3_custom_dir = self._clean_dir(self.mp3_custom_dir) or self.get_workspace_subdir("mp3")
@@ -705,6 +718,7 @@ def load_settings() -> AppSettings:
                 if not known.get("update_repo"):
                     known["update_repo"] = DEFAULT_UPDATE_REPO
                 if first_dev_run:
+                    known["yt_cookie_consent"] = "none"
                     known["disabled_modules"] = []
                     known["update_auto_check"] = False
                     known["mcp_enabled"] = False

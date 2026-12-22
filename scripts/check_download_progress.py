@@ -15,11 +15,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import find_ffmpeg, get_subprocess_flags
 from app.errors import translate_yt_dlp_error
-from app.workers import YouTubeDownloadWorker, detect_media_service, download_stage
+from app.workers import MediaPreviewWorker, YouTubeDownloadWorker, detect_media_service, download_stage
 
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/limited":
+            self.server.limited += 1
+            self.send_error(429, "Too Many Requests")
+            return
         if self.path.endswith(".ts"):
             time.sleep(0.35)
         super().do_GET()
@@ -62,6 +66,20 @@ def main():
                 assert results and results[-1][0] and Path(results[-1][2]).is_file(), (results, log[-10:])
                 assert any(0 < p < 100 and "фрагмент" in d for p, _, d in events), events
                 assert events[-1][0] == 100
+
+                server.limited = 0
+                url = f"http://127.0.0.1:{server.server_port}/limited"
+                preview = MediaPreviewWorker(url)
+                outcomes = []
+                preview.preview_ready.connect(lambda ok, info, err: outcomes.append((ok, err)))
+                with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"}):
+                    preview.run()
+                    assert server.limited == 1 and not outcomes[0][0] and "429" in outcomes[0][1], outcomes
+                    limited = YouTubeDownloadWorker(url, "video", "720p", 192, str(root / "out"))
+                    limited.finished_download.connect(lambda ok, msg, *_: outcomes.append((ok, msg)))
+                    limited.run()
+                    assert server.limited == 2 and not outcomes[1][0] and "429" in outcomes[1][1], outcomes
+                print("HTTP 429: one request each for preview and download, no retries")
             finally:
                 server.shutdown()
 

@@ -52,7 +52,7 @@
       "description": "PrismTools для Windows 10 и 11. Скриншоты, запись экрана, сжатие видео, MP3 и MCP для Codex. Бесплатно, без рекламы, с открытым кодом под GPL v3.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.20.3",
+      "softwareVersion": "0.20.4",
       "inLanguage": [
         "ru",
         "en"
@@ -100,6 +100,22 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "Нужен ли аккаунт для загрузки с YouTube, VK или Rutube?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Для открытых ссылок оставьте cookies выключенными. Доступность зависит от площадки. Если включить cookies, сервис может связать с аккаунтом даже проверку ссылки. PrismTools предупредит об этом заранее. Для офлайн-прослушивания в Spotify и Яндекс Музыке используйте возможности самих сервисов. Через MCP можно скачать один публичный ролик YouTube без cookies браузера."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Как работают плейлисты и защита от ограничений?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "По умолчанию скачивается один файл. Для всего плейлиста действует пауза 10 секунд перед каждой загрузкой. От 20 элементов или при неизвестном размере приложение попросит подтверждение. Эти параметры можно изменить в разделе «Настройки → Загрузчик». При ошибке 429 или CAPTCHA загрузка остановится. Подождите перед следующей попыткой. Полностью исключить риск блокировки нельзя."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Можно доработать PrismTools под себя?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -119,7 +135,7 @@
           "name": "Какая версия показана на снимках?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "На снимках показана v0.20.1. Кнопки скачивания ведут к последнему опубликованному релизу на GitHub. Нарезка видео появилась в v0.17.0, MCP в v0.18.0, а подключение Codex из настроек в v0.20.0."
+            "text": "Загрузчик показан в версии 0.20.4, остальные экраны — в версии 0.20.1. Кнопки скачивания ведут к последнему опубликованному релизу на GitHub. Нарезка видео появилась в v0.17.0, MCP в v0.18.0, а подключение Codex из настроек в v0.20.0."
           }
         },
         {
@@ -223,11 +239,11 @@
           <p class="lead">Запишите экран, обрежьте видео и извлеките звук в MP3. Поручите рутинные задачи агенту через <a href="#mcp">MCP</a>.</p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Скачать для Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.4/PrismTools-v0.20.4-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <div class="release">
             <svg class="ic windows" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg> Windows 10 / 11 <span>·</span>
-            <a href="#install" data-version>v0.20.3</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a>
+            <a href="#install" data-version>v0.20.4</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a>
           </div>
           <div class="contribute">
             <strong>Разработчикам</strong>
@@ -325,11 +341,11 @@
       <article class="tool split" id="tool-youtube">
         <div>
           <h3>YouTube, VK и другие</h3>
-          <p>Вставьте ссылку на ролик, трек или плейлист. Проверьте ссылку, выберите видео или MP3 и папку для сохранения. Если ролик на Rutube большой, вы увидите этап загрузки, время и номер фрагмента, когда он известен. Скачивайте только то, что вам разрешено сохранять.</p>
-          <div class="example"><strong>Пример</strong>Скачайте свой ролик по ссылке из буфера обмена. Откройте его из папки загрузок в нарезке видео и сохраните короткий фрагмент.</div>
+          <p>Вставьте ссылку на ролик, трек или плейлист. Проверьте доступность и выберите видео или MP3. У каждого сервиса свои правила. Скачивайте только то, что вам разрешено сохранять.</p>
+          <div class="example"><strong>Сначала попробуйте без cookies</strong>PrismTools обращается к сайту с вашего компьютера. Сервис видит ваш IP. С cookies он может связать запросы с вашим аккаунтом и заблокировать его.</div>
           <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Доступно через MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
         </div>
-        <a class="preview" href="./assets/screen-youtube-ru.png" data-zoom title="Увеличить снимок"><img src="./assets/screen-youtube-ru.png" width="1160" height="822" alt="Окно загрузчика с выбором сервиса, видео и аудио" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+        <a class="preview" href="./assets/screen-youtube-ru.png?v=0.20.4" data-zoom title="Увеличить снимок"><img src="./assets/screen-youtube-ru.png?v=0.20.4" width="1160" height="822" alt="Окно загрузчика с выбором сервиса, видео и аудио" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
       </article>
       <article class="tool split" id="tool-images">
         <div>
@@ -405,10 +421,10 @@
         <div>
           <div class="kicker"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Windows 10 / 11 · x64</div>
           <h2>Скачать PrismTools</h2>
-          <p>Публичный релиз <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.3</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a></p>
+          <p>Публичный релиз <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.4</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a></p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Скачать для Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.4/PrismTools-v0.20.4-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <p class="hint">EXE <span data-size>43 МБ</span> · ZIP <span data-zipsize>174 МБ</span></p>
         </div>
@@ -416,7 +432,9 @@
           <h3>Установка и запуск</h3>
           <p>Запустите PrismTools-Setup.exe или распакуйте ZIP и откройте PrismTools.exe. При первом запуске выберите рабочую папку для своих файлов.</p>
           <p class="notice">На снимках v0.20.1. В более ранних сборках часть функций может отсутствовать. Поддержка MCP появилась в v0.18.0, подключение Codex из настроек в v0.20.0.</p>
-          <details><summary>Можно доработать PrismTools под себя?</summary><p>Да. PrismTools бесплатный, без рекламы, с открытым кодом под GNU GPL v3. Если вы распространяете свою сборку, предоставьте её получателям соответствующие исходники на условиях GPL v3. <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">Лицензия</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/THIRD_PARTY_NOTICES.md">Сторонние компоненты</a></p></details>
+          <details><summary>Нужен ли аккаунт для загрузки с YouTube, VK или Rutube?</summary><p>Для открытых ссылок оставьте cookies выключенными. Доступность зависит от площадки. Если включить cookies, сервис может связать с аккаунтом даже проверку ссылки. PrismTools предупредит об этом заранее. Для офлайн-прослушивания в Spotify и Яндекс Музыке используйте возможности самих сервисов. Через MCP можно скачать один публичный ролик YouTube без cookies браузера.</p></details>
+        <details><summary>Как работают плейлисты и защита от ограничений?</summary><p>По умолчанию скачивается один файл. Для всего плейлиста действует пауза 10 секунд перед каждой загрузкой. От 20 элементов или при неизвестном размере приложение попросит подтверждение. Эти параметры можно изменить в разделе «Настройки → Загрузчик». При ошибке 429 или CAPTCHA загрузка остановится. Подождите перед следующей попыткой. Полностью исключить риск блокировки нельзя.</p></details>
+        <details><summary>Можно доработать PrismTools под себя?</summary><p>Да. PrismTools бесплатный, без рекламы, с открытым кодом под GNU GPL v3. Если вы распространяете свою сборку, предоставьте её получателям соответствующие исходники на условиях GPL v3. <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">Лицензия</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/THIRD_PARTY_NOTICES.md">Сторонние компоненты</a></p></details>
         <details><summary>Что делать, если GitHub ограничил запросы?</summary><p>Если API недоступен, PrismTools проверит страницу релиза. Если и она не ответит, откройте релиз на GitHub в разделе «Настройки → Обновления» или скачайте сборку с этой страницы.</p></details>
         <details><summary>Установить через PowerShell</summary><div class="snippet"><code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code><button type="button" data-copy aria-label="Скопировать команду" title="Скопировать команду"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div></details>
         </div>
@@ -425,7 +443,7 @@
     <section class="section wrap faq" id="faq">
       <h2>Частые вопросы</h2>
       <div>
-        <details><summary>Какая версия показана на снимках?</summary><p>На снимках показана v0.20.1. Кнопки скачивания ведут к последнему опубликованному релизу на GitHub. Нарезка видео появилась в v0.17.0, MCP в v0.18.0, а подключение Codex из настроек в v0.20.0.</p></details>
+        <details><summary>Какая версия показана на снимках?</summary><p>Загрузчик показан в версии 0.20.4, остальные экраны — в версии 0.20.1. Кнопки скачивания ведут к последнему опубликованному релизу на GitHub. Нарезка видео появилась в v0.17.0, MCP в v0.18.0, а подключение Codex из настроек в v0.20.0.</p></details>
         <details><summary>Что выбрать, установщик или ZIP?</summary><p>Установщик скачает компоненты и создаст ярлыки. Если хотите запустить PrismTools без установки, распакуйте весь ZIP в папку с правом записи и откройте PrismTools.exe. Оставьте остальные файлы рядом.</p></details>
         <details><summary>Где искать готовые файлы?</summary><p>В «Быстром старте» есть ссылки на папки со снимками, записями, изображениями, загрузками, MP3 и фрагментами. Пути можно изменить в настройках. После обработки откройте файл или покажите его в Проводнике.</p></details>
         <details><summary>Что работает без интернета?</summary><p>После установки можно снимать экран, редактировать скриншоты, обрабатывать локальные файлы и пользоваться Dev-карманом. Для загрузки по ссылке и проверки обновлений нужен интернет. У подключённого агента могут быть свои требования к сети.</p></details>

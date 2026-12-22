@@ -26,6 +26,7 @@ from .config import (
     safe_is_file,
 )
 from .errors import is_browser_cookie_error, translate_ffmpeg_error, translate_yt_dlp_error
+from .download_safety import BUSY, GUARDS, ISOLATION, download_slot, run_guarded, stop_reason
 
 
 def format_bytes(num_bytes: float) -> str:
@@ -468,10 +469,9 @@ class MediaPreviewWorker(QThread):
         self, yt_dlp_path: Path, cookies_browser: str, cookies_file: str
     ) -> tuple[int, str, str, Optional[str]]:
         cmd = [
-            str(yt_dlp_path),
+            str(yt_dlp_path), *GUARDS,
             "--dump-single-json",
             "--flat-playlist",
-            "--no-warnings",
             "--skip-download",
             "--encoding",
             "utf-8",
@@ -486,30 +486,17 @@ class MediaPreviewWorker(QThread):
         _append_cookie_args(cmd, cookies_browser, cookies_file)
         cmd.append(self.url)
 
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
-
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                env=env,
-                creationflags=get_subprocess_flags(),
-            )
+        def started(proc):
             with self._lock:
                 self._proc = proc
-            stdout, stderr = proc.communicate(timeout=30)
-            return proc.returncode or 0, stdout or "", stderr or "", None
+            if self._cancel_event.is_set():
+                kill_process_tree(proc)
+
+        try:
+            result = run_guarded(cmd, timeout=30, on_start=started)
+            reason = stop_reason(result.stderr)
+            return result.returncode, result.stdout, result.stderr, reason or None
         except subprocess.TimeoutExpired:
-            with self._lock:
-                p = self._proc
-            if p is not None:
-                kill_process_tree(p)
             return -1, "", "", "Таймаут получения данных по ссылке."
         except Exception as exc:
             return -1, "", "", f"Ошибка запуска yt-dlp: {exc}"
@@ -518,6 +505,13 @@ class MediaPreviewWorker(QThread):
                 self._proc = None
 
     def run(self) -> None:
+        with download_slot() as acquired:
+            if not acquired:
+                self.preview_ready.emit(False, {}, BUSY)
+                return
+            self._preview()
+
+    def _preview(self) -> None:
         yt_dlp_path = find_yt_dlp()
         if not yt_dlp_path:
             self.preview_ready.emit(False, {}, "Не найден bin/yt-dlp.exe.")
@@ -570,7 +564,10 @@ class MediaPreviewWorker(QThread):
 
         is_playlist = data.get("_type") == "playlist" or isinstance(data.get("entries"), list)
         entries = data.get("entries") if isinstance(data.get("entries"), list) else []
-        playlist_count = int(data.get("playlist_count") or len(entries) or 0)
+        count = data.get("playlist_count")
+        playlist_count = count if type(count) is int and count > 0 else 0
+        # A capped preview only establishes a lower bound, never a small playlist.
+        playlist_count = max(playlist_count, len(entries)) if playlist_count else 0
         title = str(data.get("title") or "").strip()
         uploader = str(data.get("uploader") or data.get("channel") or data.get("creator") or "").strip()
         duration = data.get("duration")
@@ -604,7 +601,7 @@ class MediaPreviewWorker(QThread):
             "uploader": uploader,
             "duration": float(duration) if isinstance(duration, (int, float)) and duration > 0 else 0.0,
             "extractor": str(data.get("extractor_key") or data.get("extractor") or "").strip(),
-            "is_playlist": is_playlist and playlist_count > 1,
+            "is_playlist": is_playlist,
             "playlist_count": playlist_count,
             "thumb_bytes": thumb_bytes,
             "cookie_fallback": cookie_fallback,
@@ -624,10 +621,12 @@ def build_yt_dlp_command(
     cookies_browser: str = "none",
     cookies_file: str = "",
     download_playlist: bool = False,
+    playlist_pause: int = 10,
+    playlist_limit: int | None = None,
 ) -> list[str]:
     """Build a reliable multi-service yt-dlp CLI command for video (MP4) or audio (MP3) download."""
     cmd = [
-        str(yt_dlp_path),
+        str(yt_dlp_path), *GUARDS,
         "--newline",
         "--no-color",
         "--encoding",
@@ -663,10 +662,15 @@ def build_yt_dlp_command(
         cmd.extend(["--js-runtimes", f"{rt_name}:{rt_path}"])
 
     if download_playlist:
+        cmd.extend(["--sleep-interval", str(max(10, playlist_pause))])
+        if playlist_limit is not None:
+            cmd.extend(["--playlist-end", str(max(1, playlist_limit))])
         out_template = str(
             Path(output_dir) / "%(playlist_title,Playlist).80s" / "%(playlist_index)02d - %(title).130s.%(ext)s"
         )
     else:
+        # --no-playlist by itself does not limit a playlist-only URL.
+        cmd.extend(["--playlist-end", "1"])
         out_template = str(Path(output_dir) / "%(title).160s.%(ext)s")
     cmd.extend(["-o", out_template])
 
@@ -757,6 +761,9 @@ class YouTubeDownloadWorker(QThread):
         cookies_file: str = "",
         download_playlist: bool = False,
         parent=None,
+        *,
+        playlist_pause: int = 10,
+        playlist_limit: int | None = None,
     ) -> None:
         super().__init__(parent)
         self.url = url.strip()
@@ -768,6 +775,8 @@ class YouTubeDownloadWorker(QThread):
         self.cookies_browser = cookies_browser
         self.cookies_file = (cookies_file or "").strip()
         self.download_playlist = download_playlist
+        self.playlist_pause = playlist_pause
+        self.playlist_limit = playlist_limit
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
         self._process: Optional[subprocess.Popen] = None
@@ -801,6 +810,8 @@ class YouTubeDownloadWorker(QThread):
             cookies_browser=cookies_browser,
             cookies_file=cookies_file,
             download_playlist=self.download_playlist,
+            playlist_pause=self.playlist_pause,
+            playlist_limit=self.playlist_limit,
         )
 
         # The full command may contain proxy credentials and signed links.
@@ -833,6 +844,7 @@ class YouTubeDownloadWorker(QThread):
         already_downloaded_path = ""
         downloaded_files: list[str] = []
         stream_index = 0
+        blocked = ""
 
         if proc.stdout is not None:
             for raw_line in proc.stdout:
@@ -887,7 +899,17 @@ class YouTubeDownloadWorker(QThread):
                     self._handle_postprocess(payload)
                     continue
 
-                # Regular yt-dlp line: save to log
+                # Never treat user-controlled titles or filenames as service errors.
+                if line.startswith(("ERROR:", "WARNING:", "[download] Got error", "[download] Got HTTP")):
+                    blocked = stop_reason(line)
+                    if blocked:
+                        self.log_line.emit(blocked)
+                        kill_process_tree(proc)
+                        break
+                if line.startswith("[download] Sleeping "):
+                    self.status_changed.emit("Пауза перед загрузкой…")
+                    self.progress_updated.emit(-1, "—", f"Пауза {self.playlist_pause} с")
+                    continue
                 collected_logs.append(line)
                 self.log_line.emit(line)
 
@@ -931,10 +953,17 @@ class YouTubeDownloadWorker(QThread):
             final_filepath,
             already_downloaded_path,
             downloaded_files,
-            None,
+            blocked or None,
         )
 
     def run(self) -> None:
+        with download_slot() as acquired:
+            if not acquired:
+                self.finished_download.emit(False, BUSY, "", False)
+                return
+            self._download()
+
+    def _download(self) -> None:
         yt_dlp_path = find_yt_dlp()
         ffmpeg_path = find_ffmpeg()
 
@@ -1091,7 +1120,7 @@ class YtDlpUpdateWorker(QThread):
             self.finished_update.emit(False, "Не найден файл bin/yt-dlp.exe.", "")
             return
 
-        cmd = [str(yt_dlp_path), "-U"]
+        cmd = [str(yt_dlp_path), *ISOLATION, "-U"]
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
@@ -1153,7 +1182,7 @@ def get_yt_dlp_version() -> str:
         return ""
     try:
         proc = subprocess.run(
-            [str(yt_dlp_path), "--version"],
+            [str(yt_dlp_path), *ISOLATION, "--version"],
             capture_output=True,
             text=True,
             encoding="utf-8",

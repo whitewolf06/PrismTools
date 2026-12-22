@@ -363,6 +363,64 @@ def run(app, work, language, mode, export):
     assert "00:17" not in yt.detail_label.text()
     assert ("Нет новых" if language == "ru" else "No progress") in yt.banner_label.text()
     yt.url_edit.clear()
+    from app.download_dialog import DownloadConfirmation
+    from PySide6.QtWidgets import QDialog
+
+    def reject_warning(dialog):
+        assert dialog.cancel.isDefault()
+        dialog.show()
+        render(dialog, "cookies-warning")
+        assert any(("block" if language == "en" else "заблокировать") in label.text()
+                   for label in dialog.findChildren(QLabel))
+        dialog.reject()
+        return QDialog.DialogCode.Rejected
+
+    yt._set_cookies_mode_quick("none")
+    window.navigate_to("settings")
+    page.focus_section("yt")
+    settle()
+    render(window, "download-safety")
+    with patch.object(DownloadConfirmation, "exec", reject_warning):
+        page.yt_cookies_combo.setCurrentIndex(page.yt_cookies_combo.findData("chrome"))
+    assert page.yt_cookies_combo.currentData() == config.load_settings().yt_cookies_browser == "none"
+    fake = work / "demo.txt"
+    fake.write_text("# dummy", encoding="utf8")
+    with patch("app.download_dialog.QFileDialog.getOpenFileName", return_value=(str(fake), "")), \
+            patch.object(DownloadConfirmation, "exec", return_value=QDialog.DialogCode.Rejected) as declined:
+        page.yt_cookies_combo.setCurrentIndex(page.yt_cookies_combo.findData("file"))
+        assert page.yt_cookies_combo.currentData() == "none"
+        yt._set_cookies_mode_quick("file")
+        yt._set_cookies_mode_quick("edge")
+        assert declined.call_count == 3 and config.load_settings().yt_cookies_browser == "none"
+    with patch.object(DownloadConfirmation, "exec", return_value=QDialog.DialogCode.Accepted) as accepted:
+        yt._set_cookies_mode_quick("firefox")
+        accepted.assert_called_once()
+    assert config.load_settings().yt_cookies_browser == "firefox"
+    page._save_general_settings()
+    assert config.load_settings().yt_cookies_browser == "firefox"
+    yt._set_cookies_mode_quick("none")
+    assert config.load_settings().yt_cookies_browser == "none"
+
+    window.navigate_to("yt")
+    yt.url_edit.setText("https://example.invalid/playlist")
+    yt._preview_context = yt._preview_signature()
+    yt._on_preview_ready(True, {"title": "Playlist", "is_playlist": True, "playlist_count": 19}, "")
+    assert not yt.playlist_cb.isChecked()
+    yt.playlist_cb.setChecked(True)
+    with patch("app.tab_youtube.YouTubeDownloadWorker") as worker, \
+            patch("app.tab_youtube.confirm_playlist", return_value=False) as confirm:
+        for count in (20, 0, 100):
+            yt._playlist_size = count
+            yt._start_download()
+            confirm.assert_called_with(yt, window.settings, count)
+        worker.assert_not_called()
+        yt._playlist_size = 19
+        yt._start_download()
+        assert confirm.call_count == 3 and worker.call_args.kwargs["playlist_limit"] == 19
+        worker.return_value.start.assert_called_once()
+        yt._on_download_thread_done()
+    yt.url_edit.clear()
+    assert not yt.playlist_cb.isChecked()
     window.navigate_to("shots")
     shots = window.screenshot_tab
     for kind in ("success", "normal", "warning", "error", "success"):

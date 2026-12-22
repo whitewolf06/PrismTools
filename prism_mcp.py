@@ -18,6 +18,7 @@ from PySide6.QtCore import QCoreApplication, Qt
 from app import config
 from app.mcp_access import SKILL_URI, folder_path, media_path, notify_library, skill_text
 from app.tab_video import VideoCompressWorker, probe_video_details
+from app.download_safety import CHALLENGE, download_slot, run_guarded, stop_reason
 from app.workers import AudioExtractWorker, AudioTrimWorker, build_yt_dlp_command
 
 mcp = FastMCP("PrismTools", instructions=(
@@ -215,14 +216,21 @@ def download_youtube(url: str, mode: Literal["video", "audio"] = "video") -> dic
     folder.mkdir(parents=True, exist_ok=True)
     cmd = build_yt_dlp_command(downloader, encoder, canonical, mode, settings.yt_quality,
                                settings.yt_audio_bitrate, str(folder), proxy=settings.yt_proxy)
-    cmd[1:1] = ["--ignore-config", "--no-plugin-dirs", "--no-overwrites", "--no-progress",
-                "--match-filter", "!is_live"]
+    cmd[cmd.index("--progress")] = "--no-progress"
+    cmd[cmd.index("--no-quiet")] = "--quiet"
+    cmd[1:1] = ["--no-overwrites", "--match-filter", "!is_live"]
     cmd[cmd.index("-o") + 1] = str(folder / "%(title).140s [%(id)s].%(ext)s")
-    try:
-        run = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
-                             errors="replace", timeout=570, creationflags=config.get_subprocess_flags())
-    except subprocess.TimeoutExpired:
-        raise ValueError("Download timed out.") from None
+    with download_slot() as acquired:
+        if not acquired:
+            raise ValueError("Another PrismTools preview or download is running. Wait for it to finish.")
+        try:
+            run = run_guarded(cmd, timeout=570)
+        except subprocess.TimeoutExpired:
+            raise ValueError("Download timed out.") from None
+    reason = stop_reason(run.stderr or "")
+    if reason:
+        detail = "CAPTCHA" if reason == CHALLENGE else "HTTP 429"
+        raise ValueError(f"Download stopped ({detail}). Do not retry automatically.")
     paths = [line.removeprefix("@@FILEPATH@@") for line in run.stdout.splitlines()
              if line.startswith("@@FILEPATH@@")]
     if run.returncode or not paths:

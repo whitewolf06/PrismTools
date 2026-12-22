@@ -52,7 +52,7 @@
       "description": "PrismTools for Windows 10 and 11. Capture your screen, compress video, extract MP3 audio and connect Codex via MCP. Free, ad-free and open source under GPL v3.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.20.3",
+      "softwareVersion": "0.20.4",
       "inLanguage": [
         "ru",
         "en"
@@ -100,6 +100,22 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "Do I need my account to download from YouTube, VK or Rutube?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Try public links without cookies. Each service decides which files are available. If you enable cookies, link checks and downloads can be tied to your account. PrismTools asks before enabling them. For Spotify and Yandex Music, use the service’s own offline mode when available. MCP downloads one public YouTube video at a time without your browser cookies."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does PrismTools handle playlists and limits?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "By default, only one item is downloaded. For full playlists, the app waits 10 seconds before each download and asks for confirmation at 20 items or when the size is unknown. Change these values in Settings → Downloader. If a site returns HTTP 429 or requests a CAPTCHA, the download stops. Wait before trying again. These precautions cannot guarantee access."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Can I modify PrismTools?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -119,7 +135,7 @@
           "name": "Which version do the screenshots show?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0."
+            "text": "The downloader shows v0.20.4. Other screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0."
           }
         },
         {
@@ -223,11 +239,11 @@
           <p class="lead">Record your screen, trim a video and save the audio as MP3. Hand repetitive tasks to an agent through <a href="#mcp">MCP</a>.</p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download for Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.4/PrismTools-v0.20.4-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <div class="release">
             <svg class="ic windows" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg> Windows 10 / 11 <span>·</span>
-            <a href="#install" data-version>v0.20.3</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a>
+            <a href="#install" data-version>v0.20.4</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a>
           </div>
           <div class="contribute">
             <strong>Developers</strong>
@@ -325,11 +341,11 @@
       <article class="tool split" id="tool-youtube">
         <div>
           <h3>YouTube, VK and more</h3>
-          <p>Paste a video, track or playlist link. Check the link, pick video or MP3 and choose a destination. On supported sites such as Rutube, the app shows the current step, elapsed time and fragment count when available. Only download content you have permission to save.</p>
-          <div class="example"><strong>Example</strong>Download your own video from a copied link. Select it in the video trimmer and save a short excerpt.</div>
+          <p>Paste a video, track or playlist link. Check availability, choose video or MP3, and follow the progress. Availability depends on the service. Only save content you have permission to download.</p>
+          <div class="example"><strong>Start without cookies</strong>PrismTools connects from your computer. The site sees your IP address. With cookies, it may link your activity to your account and block it.</div>
           <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
         </div>
-        <a class="preview" href="../assets/screen-youtube-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-youtube-en.png" width="1160" height="822" alt="Media downloader with service, video and audio options" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+        <a class="preview" href="../assets/screen-youtube-en.png?v=0.20.4" data-zoom title="Enlarge screenshot"><img src="../assets/screen-youtube-en.png?v=0.20.4" width="1160" height="822" alt="Media downloader with service, video and audio options" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
       </article>
       <article class="tool split" id="tool-images">
         <div>
@@ -405,10 +421,10 @@
         <div>
           <div class="kicker"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Windows 10 / 11 · x64</div>
           <h2>Download PrismTools</h2>
-          <p>Public release <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.3</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a></p>
+          <p>Public release <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.4</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a></p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download for Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.4/PrismTools-v0.20.4-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <p class="hint">EXE <span data-size>43 MB</span> · ZIP <span data-zipsize>174 MB</span></p>
         </div>
@@ -416,7 +432,9 @@
           <h3>Install and run</h3>
           <p>Run PrismTools-Setup.exe or extract the ZIP and open PrismTools.exe. Pick a workspace folder for your files on first launch.</p>
           <p class="notice">Screenshots show v0.20.1. Older releases may lack some features. MCP requires v0.18.0 or later. Connect Codex in Settings requires v0.20.0 or later.</p>
-          <details><summary>Can I modify PrismTools?</summary><p>Yes. PrismTools is free, ad-free and open source under GNU GPL v3. If you distribute a modified build, make its corresponding source available to recipients under GPL v3. <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">License</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></p></details>
+          <details><summary>Do I need my account to download from YouTube, VK or Rutube?</summary><p>Try public links without cookies. Each service decides which files are available. If you enable cookies, link checks and downloads can be tied to your account. PrismTools asks before enabling them. For Spotify and Yandex Music, use the service’s own offline mode when available. MCP downloads one public YouTube video at a time without your browser cookies.</p></details>
+        <details><summary>How does PrismTools handle playlists and limits?</summary><p>By default, only one item is downloaded. For full playlists, the app waits 10 seconds before each download and asks for confirmation at 20 items or when the size is unknown. Change these values in Settings → Downloader. If a site returns HTTP 429 or requests a CAPTCHA, the download stops. Wait before trying again. These precautions cannot guarantee access.</p></details>
+        <details><summary>Can I modify PrismTools?</summary><p>Yes. PrismTools is free, ad-free and open source under GNU GPL v3. If you distribute a modified build, make its corresponding source available to recipients under GPL v3. <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">License</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></p></details>
         <details><summary>What if GitHub limits update checks?</summary><p>PrismTools checks the release page if the API is unavailable. If both checks fail, open the release on GitHub from Settings → Updates or use the download links on this page.</p></details>
         <details><summary>Install with PowerShell</summary><div class="snippet"><code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code><button type="button" data-copy aria-label="Copy command" title="Copy command"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div></details>
         </div>
@@ -425,7 +443,7 @@
     <section class="section wrap faq" id="faq">
       <h2>Frequently asked questions</h2>
       <div>
-        <details><summary>Which version do the screenshots show?</summary><p>The screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0.</p></details>
+        <details><summary>Which version do the screenshots show?</summary><p>The downloader shows v0.20.4. Other screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0.</p></details>
         <details><summary>Should I use the installer or the ZIP?</summary><p>The installer downloads the components and creates shortcuts. To run PrismTools without installing it, extract the entire ZIP into a writable folder, then open PrismTools.exe. Keep the other files alongside it.</p></details>
         <details><summary>Where are the results saved?</summary><p>Quick Start links to your screenshots, recordings, images, downloads, MP3 files and clips. Change their paths in Settings. Once a job finishes, open the result or reveal it in File Explorer.</p></details>
         <details><summary>What works offline?</summary><p>Once installed, you can capture your screen, edit screenshots, process local files and use Dev Pocket offline. Media downloads and update checks need an internet connection. Your agent may have its own network requirements.</p></details>

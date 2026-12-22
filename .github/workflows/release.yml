@@ -52,6 +52,8 @@ jobs:
         run: |
           .\.venv\Scripts\python.exe scripts/check_updates.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe scripts/check_download_safety.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe scripts/check_download_progress.py
 
       - name: Build PrismTools.exe & PrismTools-Setup installer

@@ -157,13 +157,22 @@ async def check(temp, bundle):
     with patch.object(config, "get_settings_path", return_value=profile), \
             patch.object(prism_mcp, "_settings", return_value=settings), \
             patch.object(prism_mcp, "notify_library") as notify, \
-            patch("prism_mcp.subprocess.run") as process:
+            patch("prism_mcp.run_guarded") as process:
         process.return_value = subprocess.CompletedProcess([], 0, f"@@FILEPATH@@{target}\n")
         assert prism_mcp.download_youtube("https://youtu.be/abcdefghijk?list=x")["name"] == target.name
         cmd = process.call_args.args[0]
         assert cmd[-1] == "https://www.youtube.com/watch?v=abcdefghijk"
         assert "--no-playlist" in cmd and "--ignore-config" in cmd and "--cookies" not in cmd
         notify.assert_called_once_with("yt", "yt", target.name)
+        for diagnostic, code in (("WARNING: HTTP Error 429", "429"), ("ERROR: CAPTCHA", "CAPTCHA")):
+            process.return_value = subprocess.CompletedProcess([], 1, "", diagnostic)
+            try:
+                prism_mcp.download_youtube("https://youtu.be/abcdefghijk")
+            except ValueError as exc:
+                assert code in str(exc)
+            else:
+                raise AssertionError("Did not stop")
+        notify.assert_called_once()
     print("MCP passed", "bundle" if bundle else "source")
 
 

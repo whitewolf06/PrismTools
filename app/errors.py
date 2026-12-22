@@ -66,8 +66,10 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
     text = (raw_output or "").strip()
     low = text.lower()
 
-    if "http error 429" in low or "too many requests" in low:
-        return "Сервис временно ограничил запросы (429). Приостановите загрузки и попробуйте позже."
+    from .download_safety import stop_reason
+    reason = stop_reason(text)
+    if reason:
+        return reason
     if "http error 403" in low or "403: forbidden" in low:
         return "Сервис отказал в доступе (403). Проверьте доступность материала и разрешение на скачивание."
     if "yandexmusic" in low and ("failed to parse json" in low or "doctype" in low):
@@ -98,23 +100,8 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
             "Убедитесь, что браузер установлен, либо переключите cookies на «Не использовать» / «Файл cookies.txt»."
         )
 
-    if "sign in to confirm you" in low or "confirm you're not a bot" in low or "not a bot" in low:
-        return (
-            "YouTube запросил проверку аккаунта (защита от ботов). "
-            "Подключите cookies из Firefox или «Файл cookies.txt» в «Настройках → Загрузчик» (либо смените прокси)."
-        )
-
-    if "sign in to confirm your age" in low or "age-restricted" in low or "confirm your age" in low:
-        return (
-            "У видео есть возрастное ограничение. Подключите cookies (Firefox или «Файл cookies.txt») "
-            "в «Настройках → Загрузчик»."
-        )
-
-    if "private video" in low:
-        return (
-            "Это видео с ограниченным доступом (приватное). "
-            "Если у вас есть доступ, подключите cookies (Firefox или «Файл cookies.txt») в «Настройках → Загрузчик»."
-        )
+    if "age-restricted" in low or "sign in to confirm your age" in low or "private video" in low:
+        return "Доступ ограничен. Откройте материал на сайте и проверьте, разрешено ли его скачивание."
 
     if "members-only" in low or "join this channel" in low:
         return "Это видео доступно только спонсорам канала."
