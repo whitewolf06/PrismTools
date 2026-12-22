@@ -1,11 +1,11 @@
 /*
  * PrismTools Custom Theme on top of Legato UI
- * Aesthetic: Clean Neutral Graphite Retro-Futurism × Pop-Art accents
+ * Unified Tactile Retro-Futurism System (Consistent Elevation & Borders in BOTH Dark & Light)
  *
- * - Pure neutral dark graphite/obsidian surfaces (no green tint on background elements)
- * - Warm off-white text + disciplined Mint Green primary CTA (with high-contrast dark ink!)
- * - Tasteful separate spot colors (mint, amber, cyan, coral) on metrics/tags/slots — NO rainbow stripes
- * - Warm bone-cream Inspector card for high-contrast focal CTA + clean Light archival sibling
+ * 3-Tier Unified Elevation Rule:
+ *   Tier 1 (Controls: primary/secondary buttons, RU|EN toggle, theme btn, brand tile): 1.5px border + 3px 3px 0 offset
+ *   Tier 2 (Surface Cards: 4 metrics, 8 modules, ZIP card, FAQ accordion, callout):    1.5px border + 4px 4px 0 offset
+ *   Tier 3 (Showcase Frames: Hero monitor, Mini Tray, High-contrast Inspector card):   1.5px border + 6px 6px 0 offset
  */
 
 /* ========== DARK-FIRST: NEUTRAL GRAPHITE RETRO-FUTURISM ========== */
@@ -14,53 +14,53 @@
 
   /* Neutral Graphite Surfaces */
   --wl-palette-bg: #0c0f15;
-  --wl-palette-bg-raised: #131720;
-  --wl-palette-bg-soft: #1a1f2b;
-  --wl-palette-bg-hover: #222938;
+  --wl-palette-bg-raised: #141923;
+  --wl-palette-bg-soft: #1b212e;
+  --wl-palette-bg-hover: #232b3c;
 
-  /* Neutral Crisp Instrument Borders */
-  --wl-palette-border: #282f3f;
-  --wl-palette-border-2: #414c63;
+  /* Crisp Uniform Structural Borders */
+  --wl-palette-border: #333c50;
+  --wl-palette-border-2: #52607d;
 
   /* Warm Archival Off-White & Neutral Slate Ink */
   --wl-palette-text: #f1ede4;
-  --wl-palette-text-2: #9ea6b8;
-  --wl-palette-text-3: #6c7589;
+  --wl-palette-text-2: #a0a8ba;
+  --wl-palette-text-3: #6e778c;
 
-  /* Restrained Primary Mint Accent (high-contrast dark ink on green!) */
+  /* Signature Primary Mint Accent (High-contrast dark ink on green) */
   --wl-palette-accent: #2bd685;
-  --wl-palette-text-accent: #3de093;
+  --wl-palette-text-accent: #3ce093;
   --wl-palette-accent-hover: #4be69c;
   --wl-palette-action-primary-bg: #2bd685;
   --wl-palette-action-primary-hover: #4be69c;
   --wl-palette-action-primary-active: #1db96f;
   --wl-palette-action-primary-text: #06140d;
   --wl-palette-on-accent: #06140d;
-  --wl-palette-accent-soft: #182328;
-  --wl-palette-accent-soft-hover: #1f2e34;
-  --wl-palette-accent-border: #2c4a43;
+  --wl-palette-accent-soft: #172327;
+  --wl-palette-accent-soft-hover: #1f2f35;
+  --wl-palette-accent-border: #2c4c44;
   --wl-palette-accent-border-hover: #2bd685;
 
-  /* Distinct Functional Spot Accents */
+  /* 4 Signature Spot Accents */
   --wl-palette-success: #2bd685;
-  --wl-palette-success-soft: #142420;
-  --wl-palette-success-border: #2a5547;
+  --wl-palette-success-soft: #142520;
+  --wl-palette-success-border: #2b594a;
   --wl-palette-ok-text: #6de8ac;
 
   --wl-palette-warn: #f2bf38;
-  --wl-palette-warn-soft: #262015;
-  --wl-palette-warn-border: #5e4c21;
+  --wl-palette-warn-soft: #272115;
+  --wl-palette-warn-border: #634f21;
   --wl-palette-warn-text: #f7cf62;
 
   --wl-palette-danger: #f05a54;
   --wl-palette-danger-hover: #f77570;
-  --wl-palette-danger-soft: #28171a;
-  --wl-palette-danger-soft-hover: #361e22;
-  --wl-palette-danger-border: #6c2d31;
+  --wl-palette-danger-soft: #29181b;
+  --wl-palette-danger-soft-hover: #381f23;
+  --wl-palette-danger-border: #702f33;
   --wl-palette-err-text: #ff8e89;
 
   --wl-palette-accent-warm: #f2bf38;
-  --wl-palette-accent-warm-soft: #262015;
+  --wl-palette-accent-warm-soft: #272115;
 
   /* Crisp Industrial Radii */
   --wl-radius-sm: 4px;
@@ -68,27 +68,29 @@
   --wl-radius-lg: 8px;
   --wl-radius-xl: 10px;
 
-  /* Clean Subtle Tactile Shadows */
-  --wl-shadow-card: 0 2px 0 rgba(0, 0, 0, 0.45), 0 10px 26px rgba(0, 0, 0, 0.28);
-  --wl-shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.55), 0 20px 44px rgba(0, 0, 0, 0.48);
+  /* Visible Tactile Offset Shadows on Dark Background (Elevated Slate Plates — NOT invisible black!) */
+  --pt-shadow-color: #262f42;
+  --pt-shadow-primary: #146942;
+  --pt-shadow-btn-border: #68f0af;
+  --wl-shadow-card: 4px 4px 0 var(--pt-shadow-color);
+  --wl-shadow-pop: 6px 6px 0 var(--pt-shadow-color);
   --wl-metric-segmented-shadow: none;
 
   /* Custom PrismTools Tokens */
   --pt-border-w: 1.5px;
-  --pt-ink: #06080c;
   --pt-cream: #f3ecde;
   --pt-cream-2: #e6ddcb;
   --pt-cream-ink: #111620;
   --pt-cream-muted: #4c5464;
   --pt-cream-border: #cdc2ac;
-  --pt-spot-coral: #f05a54;
-  --pt-spot-amber: #f2bf38;
   --pt-spot-green: #2bd685;
+  --pt-spot-amber: #f2bf38;
   --pt-spot-cyan: #38bdf8;
-  --pt-grid-dot: rgba(241, 237, 228, 0.055);
-  --pt-tint: #0f121a;
-  --pt-rule: #222836;
-  --pt-bezel-bg: #161b26;
+  --pt-spot-coral: #f05a54;
+  --pt-grid-dot: rgba(241, 237, 228, 0.06);
+  --pt-tint: #0f131b;
+  --pt-rule: #252c3c;
+  --pt-bezel-bg: #171d29;
   --pt-keycap-bg: #f1ede4;
   --pt-keycap-text: #0d1118;
 }
@@ -97,161 +99,216 @@
 [data-wl-theme="legato"] {
   color-scheme: light;
 
-  /* Warm Archival Bone Paper + Neutral Graphite Ink */
+  /* Warm Archival Bone Paper + Crisp Charcoal Ink */
   --wl-palette-bg: #f2ede1;
   --wl-palette-bg-raised: #faf7f0;
-  --wl-palette-bg-soft: #e7e1d3;
-  --wl-palette-bg-hover: #dcd5c5;
+  --wl-palette-bg-soft: #ebe5d7;
+  --wl-palette-bg-hover: #e1d9c8;
 
-  /* Neutral Graphite Borders */
-  --wl-palette-border: #c6bfb0;
-  --wl-palette-border-2: #1c2230;
+  /* Uniform Crisp Print Ink Borders */
+  --wl-palette-border: #1a212e;
+  --wl-palette-border-2: #121722;
 
   /* Crisp Graphite Typography */
   --wl-palette-text: #121620;
-  --wl-palette-text-2: #485062;
-  --wl-palette-text-3: #6c7488;
+  --wl-palette-text-2: #464e60;
+  --wl-palette-text-3: #687084;
 
-  /* Disciplined Emerald Accent (dark ink on vibrant mint button) */
-  --wl-palette-accent: #20c978;
-  --wl-palette-text-accent: #0f824d;
-  --wl-palette-accent-hover: #31d988;
-  --wl-palette-action-primary-bg: #20c978;
-  --wl-palette-action-primary-hover: #31d988;
-  --wl-palette-action-primary-active: #15ad64;
+  /* Signature Primary Mint Accent */
+  --wl-palette-accent: #22cc7a;
+  --wl-palette-text-accent: #0f804b;
+  --wl-palette-accent-hover: #33dc8b;
+  --wl-palette-action-primary-bg: #22cc7a;
+  --wl-palette-action-primary-hover: #33dc8b;
+  --wl-palette-action-primary-active: #16b066;
   --wl-palette-action-primary-text: #06150d;
   --wl-palette-on-accent: #06150d;
   --wl-palette-accent-soft: #e3ebe6;
   --wl-palette-accent-soft-hover: #d4e3da;
-  --wl-palette-accent-border: #9cb3a6;
-  --wl-palette-accent-border-hover: #121620;
+  --wl-palette-accent-border: #1a212e;
+  --wl-palette-accent-border-hover: #121722;
 
-  /* Distinct Spot Accents */
-  --wl-palette-success: #0f824d;
+  /* 4 Signature Spot Accents */
+  --wl-palette-success: #0f804b;
   --wl-palette-success-soft: #dcf2e6;
-  --wl-palette-success-border: #8ec7a9;
+  --wl-palette-success-border: #1a212e;
   --wl-palette-ok-text: #0a6b3e;
 
   --wl-palette-warn: #c98f06;
   --wl-palette-warn-soft: #faefcb;
-  --wl-palette-warn-border: #dcc06a;
+  --wl-palette-warn-border: #1a212e;
   --wl-palette-warn-text: #745000;
 
   --wl-palette-danger: #d9433d;
   --wl-palette-danger-hover: #bf322c;
   --wl-palette-danger-soft: #f9dfde;
   --wl-palette-danger-soft-hover: #f4ccc9;
-  --wl-palette-danger-border: #df9a97;
+  --wl-palette-danger-border: #1a212e;
   --wl-palette-err-text: #9a241f;
 
   --wl-palette-accent-warm: #d9a014;
   --wl-palette-accent-warm-soft: #fbf0ca;
 
-  /* Crisp Radii */
+  /* Crisp Industrial Radii */
   --wl-radius-sm: 4px;
   --wl-radius: 6px;
   --wl-radius-lg: 8px;
   --wl-radius-xl: 10px;
 
-  /* Clean Print Elevation */
-  --wl-shadow-card: 3px 3px 0 #181d29;
-  --wl-shadow-pop: 6px 6px 0 #181d29;
+  /* Matching Print Ink Offset Shadows (Exact same geometry as Dark!) */
+  --pt-shadow-color: #161c28;
+  --pt-shadow-primary: #161c28;
+  --pt-shadow-btn-border: #161c28;
+  --wl-shadow-card: 4px 4px 0 var(--pt-shadow-color);
+  --wl-shadow-pop: 6px 6px 0 var(--pt-shadow-color);
   --wl-metric-segmented-shadow: none;
 
   /* Light: High-Contrast Charcoal Inspector Card */
   --pt-border-w: 1.5px;
-  --pt-ink: #121620;
   --pt-cream: #151a25;
-  --pt-cream-2: #1d2433;
+  --pt-cream-2: #1e2535;
   --pt-cream-ink: #f3eee2;
   --pt-cream-muted: #9ea7ba;
   --pt-cream-border: #2e364a;
-  --pt-spot-coral: #d9433d;
-  --pt-spot-amber: #dca210;
   --pt-spot-green: #16b569;
+  --pt-spot-amber: #dca210;
   --pt-spot-cyan: #0e96c9;
-  --pt-grid-dot: rgba(18, 22, 32, 0.08);
-  --pt-tint: #eae4d6;
-  --pt-rule: #cfc8b8;
+  --pt-spot-coral: #d9433d;
+  --pt-grid-dot: rgba(18, 22, 32, 0.085);
+  --pt-tint: #e9e3d5;
+  --pt-rule: #cfc7b6;
   --pt-bezel-bg: #151923;
   --pt-keycap-bg: #151a25;
   --pt-keycap-text: #f3eee2;
 }
 
-/* ========== LEGATO UI COMPONENT OVERRIDES (GUARANTEED HIGH CONTRAST) ========== */
+/* ========== UNIFIED TACTILE LEGATO UI COMPONENTS (IDENTICAL STYLE ACROSS ALL BUTTONS & CARDS) ========== */
 
 .wl-btn,
 a.wl-btn {
+  position: relative;
+  overflow: hidden;
   border-width: var(--pt-border-w);
+  border-style: solid;
+  border-color: var(--wl-palette-border);
+  background: var(--wl-palette-bg-raised);
+  color: var(--wl-palette-text);
   font-weight: 650;
   letter-spacing: 0.005em;
   text-decoration: none;
+  box-shadow: 3px 3px 0 var(--pt-shadow-color);
   transition:
-    transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.12s ease,
-    background 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease;
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
+.wl-btn:hover,
+a.wl-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--pt-shadow-color);
+  border-color: var(--wl-palette-border-2);
+  background: var(--wl-palette-bg-soft);
+}
+
+.wl-btn:active,
+a.wl-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pt-shadow-color);
+}
+
+/* Primary CTA Button — Same physical geometry + sheen sweep on hover */
 .wl-btn--primary,
 a.wl-btn--primary {
   background: var(--wl-palette-action-primary-bg);
-  border-color: var(--wl-palette-action-primary-bg);
+  border-color: var(--pt-shadow-btn-border);
   color: var(--wl-palette-action-primary-text);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: 3px 3px 0 var(--pt-shadow-primary);
 }
 
-[data-wl-theme="legato"] .wl-btn--primary,
-[data-wl-theme="legato"] a.wl-btn--primary {
-  border-color: var(--pt-ink);
-  box-shadow: 3px 3px 0 var(--pt-ink);
+.wl-btn--primary::after,
+a.wl-btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.34) 48%, transparent 72%);
+  transform: translateX(-130%);
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .wl-btn--primary:hover,
 a.wl-btn--primary:hover {
   background: var(--wl-palette-action-primary-hover);
-  border-color: var(--wl-palette-action-primary-hover);
+  border-color: var(--pt-shadow-btn-border);
   color: var(--wl-palette-action-primary-text);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(43, 214, 133, 0.22), 0 3px 0 rgba(0, 0, 0, 0.45);
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--pt-shadow-primary);
 }
 
-[data-wl-theme="legato"] .wl-btn--primary:hover,
-[data-wl-theme="legato"] a.wl-btn--primary:hover {
-  border-color: var(--pt-ink);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--pt-ink);
+.wl-btn--primary:hover::after,
+a.wl-btn--primary:hover::after {
+  transform: translateX(130%);
 }
 
 .wl-btn--primary:active,
 a.wl-btn--primary:active {
   background: var(--wl-palette-action-primary-active);
   color: var(--wl-palette-action-primary-text);
-  transform: translateY(1px);
-  box-shadow: none;
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pt-shadow-primary);
 }
 
+/* Secondary Button ("Код на GitHub", "Скачать ZIP") — EXACT twin of Primary in tactile structure! */
 .wl-btn--soft,
 a.wl-btn--soft {
-  background: var(--wl-palette-bg-soft);
-  border-color: var(--wl-palette-border-2);
+  background: var(--wl-palette-bg-raised);
+  border-color: var(--wl-palette-border);
   color: var(--wl-palette-text);
+  box-shadow: 3px 3px 0 var(--pt-shadow-color);
 }
 
 .wl-btn--soft:hover,
 a.wl-btn--soft:hover {
-  background: var(--wl-palette-bg-hover);
+  background: var(--wl-palette-bg-soft);
   border-color: var(--wl-palette-text);
   color: var(--wl-palette-text);
-  transform: translateY(-1px);
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--pt-shadow-color);
 }
 
+.wl-btn--soft:active,
+a.wl-btn--soft:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--pt-shadow-color);
+}
+
+/* Micro-motion for icons inside buttons */
+.wl-btn .pt-icon,
+a.wl-btn .pt-icon {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wl-btn--primary:hover .pt-icon,
+a.wl-btn--primary:hover .pt-icon {
+  transform: translateY(2px);
+}
+
+.wl-btn--soft:hover .pt-icon,
+a.wl-btn--soft:hover .pt-icon {
+  transform: translate(2px, -2px);
+}
+
+/* Cards */
 .wl-card {
   border-width: var(--pt-border-w);
+  border-color: var(--wl-palette-border);
   box-shadow: var(--wl-shadow-card);
 }
 
+/* Inline Metadata Tags (Intentionally flat inset chips for clear hierarchy) */
 .wl-tag {
   border-width: 1px;
   font-weight: 600;
@@ -263,9 +320,13 @@ a.wl-btn--soft:hover {
   color: var(--wl-palette-text-2);
 }
 
+[data-wl-theme="legato"] .wl-tag {
+  border-color: #c2b9a7;
+}
+
 .wl-tag--blue {
-  background: rgba(43, 214, 133, 0.11);
-  border-color: rgba(43, 214, 133, 0.36);
+  background: rgba(43, 214, 133, 0.12);
+  border-color: rgba(43, 214, 133, 0.42);
   color: var(--wl-palette-text-accent);
 }
 
@@ -275,17 +336,28 @@ a.wl-btn--soft:hover {
   color: var(--wl-palette-warn-text);
 }
 
+[data-wl-theme="legato"] .wl-tag--amber {
+  border-color: #d6b656;
+}
+
 .wl-tag--cyan {
-  background: rgba(56, 189, 248, 0.11);
-  border-color: rgba(56, 189, 248, 0.34);
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
   color: var(--pt-spot-cyan);
 }
 
+[data-wl-theme="legato"] .wl-tag--cyan {
+  border-color: #6bc2e2;
+  color: #08729c;
+}
+
+/* Segmented Control (RU | EN) — Matches Tier-1 Tactile System */
 .wl-segmented {
-  border: 1.5px solid var(--wl-palette-border);
+  border: var(--pt-border-w) solid var(--wl-palette-border);
   background: var(--wl-palette-bg-raised);
   padding: 3px;
-  border-radius: var(--wl-radius-full);
+  border-radius: var(--wl-radius);
+  box-shadow: 2px 2px 0 var(--pt-shadow-color);
 }
 
 .wl-segmented__item,
@@ -294,10 +366,11 @@ a.wl-segmented__item {
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  border-radius: var(--wl-radius-full);
+  border-radius: var(--wl-radius-sm);
   padding-inline: 10px;
   color: var(--wl-palette-text-2);
   text-decoration: none;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .wl-segmented__item:hover,
@@ -312,11 +385,14 @@ a.wl-segmented__item[aria-pressed="true"] {
   box-shadow: none;
 }
 
+/* Accordion (FAQ) — Matches Tier-2 Surface Cards */
 .wl-acc {
   border-width: var(--pt-border-w);
+  border-color: var(--wl-palette-border);
   box-shadow: var(--wl-shadow-card);
 }
 
 .wl-acc__item + .wl-acc__item {
   border-top-width: 1px;
+  border-top-color: var(--pt-rule);
 }
