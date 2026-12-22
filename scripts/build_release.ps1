@@ -41,6 +41,13 @@ if (-not $SkipAppBuild) {
         --onedir `
         --name "PrismTools" `
         --icon "assets\icon.ico" `
+        --exclude-module "PySide6.QtQml" `
+        --exclude-module "PySide6.QtQuick" `
+        --exclude-module "PySide6.QtSql" `
+        --exclude-module "PySide6.QtPdf" `
+        --exclude-module "PySide6.QtOpenGL" `
+        --exclude-module "PySide6.QtWebEngineCore" `
+        --exclude-module "PySide6.QtWebEngineWidgets" `
         main.py
 
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of PrismTools failed." }

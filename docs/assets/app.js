@@ -148,6 +148,94 @@
     });
   });
 
+  // 4c. Live Single-Source Changelog modal (reads ./assets/changelog.json or ../assets/changelog.json)
+  var clTriggers = document.querySelectorAll("[data-open-changelog]");
+  if (clTriggers.length) {
+    var isEnCl = (root.lang || "").toLowerCase().indexOf("en") === 0;
+    var clJsonUrl = isEnCl ? "../assets/changelog.json" : "./assets/changelog.json";
+    var clDlg = document.createElement("dialog");
+    clDlg.className = "pt-changelog-dlg";
+    clDlg.setAttribute("aria-label", isEnCl ? "Changelog" : "История изменений");
+    clDlg.innerHTML =
+      '<div class="pt-lb-bar">' +
+      '  <span class="pt-lb-title">' + (isEnCl ? "PrismTools — Release History" : "PrismTools — История изменений") + "</span>" +
+      '  <div class="pt-lb-actions">' +
+      '    <a class="pt-lb-btn" href="https://github.com/' + REPO + '/blob/main/CHANGELOG.md" target="_blank" rel="noopener">GitHub ↗</a>' +
+      '    <button type="button" class="pt-lb-btn" data-cl-close aria-label="' + (isEnCl ? "Close" : "Закрыть") + '">✕</button>' +
+      "  </div>" +
+      "</div>" +
+      '<div class="pt-cl-body" data-cl-body><p style="margin:0;color:var(--wl-text-2);">' +
+      (isEnCl ? "Loading changelog…" : "Загрузка истории изменений…") +
+      "</p></div>";
+    document.body.appendChild(clDlg);
+
+    var clBody = clDlg.querySelector("[data-cl-body]");
+    var clLoaded = false;
+
+    function escHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+    }
+
+    function openChangelogModal(ev) {
+      ev.preventDefault();
+      trackGoal("open_changelog");
+      if (typeof clDlg.showModal === "function") {
+        clDlg.showModal();
+      } else {
+        clDlg.setAttribute("open", "");
+      }
+      if (clLoaded) return;
+      clLoaded = true;
+      fetch(clJsonUrl)
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          var rels = Array.isArray(data.releases) ? data.releases.slice(0, 12) : [];
+          if (!rels.length) throw new Error("empty");
+          clBody.innerHTML = rels
+            .map(function (rel) {
+              var items = (rel.items || [])
+                .map(function (it) {
+                  var cls = it && it.sub ? ' class="is-sub"' : "";
+                  var txt = it && typeof it === "object" ? it.text : it;
+                  return "<li" + cls + ">" + escHtml(txt) + "</li>";
+                })
+                .join("");
+              return (
+                '<article class="pt-cl-release">' +
+                '  <div class="pt-cl-head"><span class="pt-cl-ver">v' + escHtml(rel.version) + '</span><span class="pt-cl-date">' + escHtml(rel.date) + "</span></div>" +
+                '  <ul class="pt-cl-list">' + items + "</ul>" +
+                "</article>"
+              );
+            })
+            .join("");
+        })
+        .catch(function () {
+          clBody.innerHTML =
+            '<p style="margin:0;color:var(--wl-text-2);">' +
+            (isEnCl ? "Could not load local changelog. Open full history on GitHub." : "Не удалось загрузить историю. Откройте полный список на GitHub.") +
+            "</p>";
+        });
+    }
+
+    clTriggers.forEach(function (el) {
+      el.addEventListener("click", openChangelogModal);
+    });
+    clDlg.querySelector("[data-cl-close]").addEventListener("click", function () {
+      clDlg.close();
+    });
+    clDlg.addEventListener("click", function (ev) {
+      if (ev.target === clDlg) clDlg.close();
+    });
+  }
+
   // 5. Live GitHub Releases API fetch (non-blocking)
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
     headers: { Accept: "application/vnd.github+json" }

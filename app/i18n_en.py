@@ -60,6 +60,33 @@ EN_EXACT: dict[str, str] = {
         "Open «Settings → Updates» to download and install."
     ),
     "Закрыть": "Close",
+    "Готово": "Done",
+    "+ Модули": "+ Modules",
+    "Включить или скрыть инструменты в меню и мини-трее": "Show or hide tools in sidebar and mini tray",
+    "Скрыть из меню": "Hide from menu",
+    "Настроить модули...": "Customize modules...",
+    "Модуль скрыт": "Module hidden",
+    "Вернуть его можно через «+ Модули» в боковом меню.": "You can restore it anytime via «+ Modules» in the sidebar.",
+    "Скрыт модуль": "Module hidden",
+    "Модули и инструменты": "Modules & Tools",
+    "Скрытые инструменты исчезают из меню, «Обзора» и мини-трея, а их глобальные горячие клавиши освобождаются. Вернуть любой модуль можно в любой момент.": (
+        "Hidden tools are removed from the sidebar, Overview, and Mini Tray, and their global hotkeys are freed. You can re-enable any module anytime."
+    ),
+    "Всё включено": "All enabled",
+    "Только экран": "Screen capture only",
+    "Без Dev-кармана": "Without Dev Pocket",
+    "Захват области и экрана, аннотации, библиотека": "Region & screen capture, annotations, library",
+    "Запись со звуком WASAPI, GIF, сжатие под Telegram": "WASAPI audio recording, GIF, Telegram compression",
+    "WebP, JPG, PNG, ICO 16..256, очистка EXIF": "WebP, JPG, PNG, ICO 16..256, EXIF strip",
+    "YouTube, VK, Rutube, SoundCloud, Twitch, TikTok": "YouTube, VK, Rutube, SoundCloud, Twitch, TikTok",
+    "Пакетное извлечение аудио через FFmpeg": "Batch audio extraction via FFmpeg",
+    "Живой плеер со звуковой волной и экспортом клипов": "Live waveform player and accurate clip export",
+    "Офлайн Diff, JSON, JWT/Base64, пароли, хеши": "Offline Diff, JSON, JWT/Base64, passwords, hashes",
+    "Мультимониторная лупа 11×11 и копирование HEX/RGB": "Multi-monitor 11×11 loupe & HEX/RGB copy",
+    "История изменений": "Changelog",
+    "Открыть историю изменений": "Open changelog",
+    "Все релизы на GitHub": "All releases on GitHub",
+    "Файл истории изменений не найден.": "Changelog file not found.",
 
     # ---------- Mini Tray Popover ----------
     "Все инструменты, библиотека и настройки": "All tools, media library & settings",
@@ -1366,6 +1393,11 @@ EN_PATTERNS: list[tuple[re.Pattern[str], object]] = [
     (re.compile(r"^Ошибка установки: (.+)$"), r"Installation error: \1"),
     (re.compile(r"^Ошибка удаления: (.+)$"), r"Uninstall error: \1"),
     (re.compile(r"^Копирование: (.+)$"), r"Copying: \1"),
+    (re.compile(r"^\+ Модули \((\d+)/(\d+)\)$"), r"+ Modules (\1/\2)"),
+    (re.compile(r"^Активно модулей: (\d+) из (\d+)$"), r"Active modules: \1 of \2"),
+    (re.compile(r"^Модули — (.+)$"), r"Modules — \1"),
+    (re.compile(r"^История изменений — (.+)$"), r"Changelog — \1"),
+    (re.compile(r"^История изменений (.+)$"), r"\1 Changelog"),
 ]
 
 

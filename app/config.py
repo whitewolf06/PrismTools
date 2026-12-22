@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.14.8"
+APP_VERSION = "0.15.0"
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
@@ -23,6 +23,20 @@ WORKSPACE_SUBDIRS: dict[str, str] = {
     "mp3": "MP3",
     "trim": "Clips",
 }
+
+# Toggleable optional modules: (key, icon_name, Russian title, short description)
+OPTIONAL_MODULES: tuple[tuple[str, str, str, str], ...] = (
+    ("shots", "shots", "Скриншоты и редактор", "Захват области и экрана, аннотации, библиотека"),
+    ("video", "record", "Запись экрана и видео", "Запись со звуком WASAPI, GIF, сжатие под Telegram"),
+    ("images", "images", "Конвертер изображений", "WebP, JPG, PNG, ICO 16..256, очистка EXIF"),
+    ("yt", "youtube", "Мультисервисный загрузчик", "YouTube, VK, Rutube, SoundCloud, Twitch, TikTok"),
+    ("mp3", "mp3", "Видео → MP3", "Пакетное извлечение аудио через FFmpeg"),
+    ("trim", "trim", "Нарезка аудио", "Живой плеер со звуковой волной и экспортом клипов"),
+    ("dev", "dev", "Dev-карман", "Офлайн Diff, JSON, JWT/Base64, пароли, хеши"),
+    ("pipette", "pipette", "Пипетка цвета", "Мультимониторная лупа 11×11 и копирование HEX/RGB"),
+)
+
+OPTIONAL_MODULE_KEYS: frozenset[str] = frozenset(m[0] for m in OPTIONAL_MODULES)
 
 SHOT_FORMAT_OPTIONS = [
     ("png", "PNG (без потерь)"),
@@ -431,6 +445,29 @@ class AppSettings:
     # Auto-updater (GitHub Releases "owner/repo")
     update_repo: str = DEFAULT_UPDATE_REPO
     update_auto_check: bool = True
+
+    # Optional module visibility (empty = all 8 modules enabled by default)
+    disabled_modules: list[str] = field(default_factory=list)
+
+    def is_module_enabled(self, key: str) -> bool:
+        if key not in OPTIONAL_MODULE_KEYS:
+            return True
+        return key not in self.disabled_modules
+
+    def set_module_enabled(self, key: str, enabled: bool) -> None:
+        if key not in OPTIONAL_MODULE_KEYS:
+            return
+        cur = [k for k in self.disabled_modules if k in OPTIONAL_MODULE_KEYS]
+        if enabled:
+            cur = [k for k in cur if k != key]
+        elif key not in cur:
+            cur.append(key)
+        self.disabled_modules = cur
+
+    def set_enabled_modules(self, enabled_keys: set[str]) -> None:
+        self.disabled_modules = [
+            m[0] for m in OPTIONAL_MODULES if m[0] not in enabled_keys
+        ]
 
     # ---------- Resolved Effective Tool Directories ----------
     @staticmethod

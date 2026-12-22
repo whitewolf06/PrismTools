@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QSize, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
@@ -108,6 +108,8 @@ class SettingsPage(QWidget):
     storage_paths_changed = Signal()
     yt_dlp_version_changed = Signal(str)
     quit_for_update_requested = Signal()
+    open_changelog_requested = Signal()
+    open_modules_requested = Signal()
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -124,7 +126,8 @@ class SettingsPage(QWidget):
 
         self._build_ui()
         self._load_from_settings()
-        self._check_yt_dlp_version_async()
+        # Defer yt-dlp --version subprocess so startup stays snappy with zero disk/CPU contention
+        QTimer.singleShot(1600, self._check_yt_dlp_version_async)
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
@@ -1030,6 +1033,18 @@ class SettingsPage(QWidget):
         self.open_release_btn.clicked.connect(self._open_latest_release_page)
         self.open_release_btn.setVisible(False)
         upd_btn_row.addWidget(self.open_release_btn)
+
+        self.changelog_btn = QPushButton("История изменений")
+        self.changelog_btn.setObjectName("GhostButton")
+        self.changelog_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.changelog_btn.clicked.connect(self.open_changelog_requested.emit)
+        upd_btn_row.addWidget(self.changelog_btn)
+
+        self.manage_modules_btn = QPushButton("Настроить модули...")
+        self.manage_modules_btn.setObjectName("GhostButton")
+        self.manage_modules_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.manage_modules_btn.clicked.connect(self.open_modules_requested.emit)
+        upd_btn_row.addWidget(self.manage_modules_btn)
         uc.addLayout(upd_btn_row)
 
         self.app_upd_progress = QProgressBar()

@@ -52,15 +52,15 @@ class _PopoverActionRow(QFrame):
         self.title_lbl.setObjectName("TrayRowTitleDanger" if danger else "TrayRowTitle")
         lay.addWidget(self.title_lbl, stretch=1)
 
-        self.meta_lbl = QLabel("")
+        self.meta_lbl = QLabel("", self)
         self.meta_lbl.setObjectName("TrayRowMeta")
-        self.meta_lbl.setVisible(False)
         lay.addWidget(self.meta_lbl)
+        self.meta_lbl.setVisible(False)
 
-        self.trail_lbl = QLabel(trailing)
+        self.trail_lbl = QLabel(trailing, self)
         self.trail_lbl.setObjectName("TrayRowTrail")
-        self.trail_lbl.setVisible(bool(trailing))
         lay.addWidget(self.trail_lbl)
+        self.trail_lbl.setVisible(bool(trailing))
 
     def set_meta(self, text: str) -> None:
         self.meta_lbl.setText(text)
@@ -214,9 +214,9 @@ class TrayPopoverWidget(QWidget):
         lay.addLayout(head)
 
         # 2. ShiftApp-style 2-button segmented quick-capture bar
-        mode_box = QFrame()
-        mode_box.setObjectName("TrayModeBox")
-        mb = QHBoxLayout(mode_box)
+        self.mode_box = QFrame()
+        self.mode_box.setObjectName("TrayModeBox")
+        mb = QHBoxLayout(self.mode_box)
         mb.setContentsMargins(4, 4, 4, 4)
         mb.setSpacing(4)
 
@@ -233,7 +233,7 @@ class TrayPopoverWidget(QWidget):
         self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.full_btn.clicked.connect(lambda: self._emit_capture("full"))
         mb.addWidget(self.full_btn, stretch=1)
-        lay.addWidget(mode_box)
+        lay.addWidget(self.mode_box)
 
         # 3. Compact status line (live dot + ready / last shot info)
         st_row = QHBoxLayout()
@@ -250,9 +250,9 @@ class TrayPopoverWidget(QWidget):
         lay.addLayout(st_row)
 
         # 4. Main global hotkeys cheatsheet box (compact, clean, no CPU/RAM)
-        hk_box = QFrame()
-        hk_box.setObjectName("TrayHotkeyBox")
-        hk_v = QVBoxLayout(hk_box)
+        self.hk_box = QFrame()
+        self.hk_box.setObjectName("TrayHotkeyBox")
+        hk_v = QVBoxLayout(self.hk_box)
         hk_v.setContentsMargins(10, 8, 10, 8)
         hk_v.setSpacing(6)
 
@@ -260,7 +260,10 @@ class TrayPopoverWidget(QWidget):
         hk_head.setObjectName("TraySubHeader")
         hk_v.addWidget(hk_head)
 
-        r1 = QHBoxLayout()
+        self._hk_row_area = QWidget()
+        self._hk_row_area.setStyleSheet("background: transparent;")
+        r1 = QHBoxLayout(self._hk_row_area)
+        r1.setContentsMargins(0, 0, 0, 0)
         r1.setSpacing(8)
         l1 = QLabel("Скриншот области")
         l1.setObjectName("TrayHkLabel")
@@ -269,9 +272,12 @@ class TrayPopoverWidget(QWidget):
         self.area_hk_pill = QLabel("Alt + Shift + S")
         self.area_hk_pill.setObjectName("TrayKbd")
         r1.addWidget(self.area_hk_pill)
-        hk_v.addLayout(r1)
+        hk_v.addWidget(self._hk_row_area)
 
-        r2 = QHBoxLayout()
+        self._hk_row_full = QWidget()
+        self._hk_row_full.setStyleSheet("background: transparent;")
+        r2 = QHBoxLayout(self._hk_row_full)
+        r2.setContentsMargins(0, 0, 0, 0)
         r2.setSpacing(8)
         l2 = QLabel("Весь экран")
         l2.setObjectName("TrayHkLabel")
@@ -280,9 +286,12 @@ class TrayPopoverWidget(QWidget):
         self.full_hk_pill = QLabel("Alt + Shift + F")
         self.full_hk_pill.setObjectName("TrayKbd")
         r2.addWidget(self.full_hk_pill)
-        hk_v.addLayout(r2)
+        hk_v.addWidget(self._hk_row_full)
 
-        r3 = QHBoxLayout()
+        self._hk_row_rec = QWidget()
+        self._hk_row_rec.setStyleSheet("background: transparent;")
+        r3 = QHBoxLayout(self._hk_row_rec)
+        r3.setContentsMargins(0, 0, 0, 0)
         r3.setSpacing(8)
         l3 = QLabel("Запись области")
         l3.setObjectName("TrayHkLabel")
@@ -291,9 +300,12 @@ class TrayPopoverWidget(QWidget):
         self.rec_hk_pill = QLabel("Alt + Shift + R")
         self.rec_hk_pill.setObjectName("TrayKbd")
         r3.addWidget(self.rec_hk_pill)
-        hk_v.addLayout(r3)
+        hk_v.addWidget(self._hk_row_rec)
 
-        r4 = QHBoxLayout()
+        self._hk_row_pick = QWidget()
+        self._hk_row_pick.setStyleSheet("background: transparent;")
+        r4 = QHBoxLayout(self._hk_row_pick)
+        r4.setContentsMargins(0, 0, 0, 0)
         r4.setSpacing(8)
         l4 = QLabel("Пипетка цвета")
         l4.setObjectName("TrayHkLabel")
@@ -302,9 +314,9 @@ class TrayPopoverWidget(QWidget):
         self.pick_hk_pill = QLabel("Alt + Shift + C")
         self.pick_hk_pill.setObjectName("TrayKbd")
         r4.addWidget(self.pick_hk_pill)
-        hk_v.addLayout(r4)
+        hk_v.addWidget(self._hk_row_pick)
 
-        lay.addWidget(hk_box)
+        lay.addWidget(self.hk_box)
 
         # 5. Prominent Open-App Hero CTA (clearly separated BEFORE the quick tools list)
         self.open_app_btn = _OpenAppHeroButton()
@@ -382,6 +394,35 @@ class TrayPopoverWidget(QWidget):
 
         outer.addWidget(self.card)
         self.setFixedWidth(382)
+
+    def apply_enabled_modules(self) -> None:
+        shots_on = self.settings.is_module_enabled("shots")
+        video_on = self.settings.is_module_enabled("video")
+        pick_on = self.settings.is_module_enabled("pipette")
+        yt_on = self.settings.is_module_enabled("yt")
+        mp3_on = self.settings.is_module_enabled("mp3")
+
+        self.mode_box.setVisible(shots_on)
+        self._hk_row_area.setVisible(shots_on)
+        self._hk_row_full.setVisible(shots_on)
+        self._hk_row_rec.setVisible(video_on)
+        self._hk_row_pick.setVisible(pick_on)
+        self.hk_box.setVisible(shots_on or video_on or pick_on)
+
+        self.rec_row.setVisible(video_on)
+        self.picker_row.setVisible(pick_on)
+        self.edit_last_row.setVisible(shots_on)
+        self.yt_clip_row.setVisible(yt_on)
+
+        if "shots" in self._folder_chips:
+            self._folder_chips["shots"].setVisible(shots_on)
+        if "rec" in self._folder_chips:
+            self._folder_chips["rec"].setVisible(video_on)
+        if "yt" in self._folder_chips:
+            self._folder_chips["yt"].setVisible(yt_on)
+        if "mp3" in self._folder_chips:
+            self._folder_chips["mp3"].setVisible(mp3_on)
+        self.adjustSize()
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self._theme_name = theme_name

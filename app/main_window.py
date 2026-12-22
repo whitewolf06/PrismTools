@@ -22,10 +22,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .changelog_dialog import ChangelogDialog
 from .color_picker import ColorPickedToast, MultiScreenColorPicker, format_color_formats
 from .config import (
     APP_NAME,
     APP_VERSION,
+    OPTIONAL_MODULES,
     ensure_and_open_dir,
     find_ffmpeg,
     find_ffprobe,
@@ -40,6 +42,7 @@ from .hotkeys import GlobalHotkeyManager, get_hotkey_label
 from .i18n import install_qt_i18n_hooks, set_language
 from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
 from .media_library import MediaLibraryService
+from .modules_dialog import ModulesDialog
 from .styles import (
     WhiteKitBrandMark,
     apply_windows_titlebar_theme,
@@ -214,11 +217,13 @@ class MainWindow(QMainWindow):
         # Global Windows hotkeys (0% idle CPU)
         self.hotkeys = GlobalHotkeyManager(self)
         self.hotkeys.triggered.connect(self._on_global_hotkey)
-        self._sync_global_hotkeys()
 
         # System tray icon
         if enable_tray and QSystemTrayIcon.isSystemTrayAvailable():
             self._setup_tray()
+
+        # Apply optional module visibility (all 8 enabled by default) & sync hotkeys
+        self._apply_enabled_modules()
 
         # Initial library badge & tray info sync
         self._on_shots_library_changed(self.screenshot_tab.get_latest_shot_summary()[2])
@@ -267,8 +272,13 @@ class MainWindow(QMainWindow):
         brand_name.setObjectName("BrandName")
         brand_row.addWidget(brand_name)
 
-        brand_ver = QLabel(f"v{APP_VERSION}")
+        brand_ver = QPushButton(f"v{APP_VERSION}")
         brand_ver.setObjectName("BrandVer")
+        brand_ver.setFlat(True)
+        brand_ver.setCursor(Qt.CursorShape.PointingHandCursor)
+        brand_ver.setToolTip("Открыть историю изменений")
+        brand_ver.setStyleSheet("padding: 1px 4px; border: none; background: transparent;")
+        brand_ver.clicked.connect(self.open_changelog_dialog)
         brand_row.addWidget(brand_ver, alignment=Qt.AlignmentFlag.AlignBottom)
         brand_row.addStretch()
         sb.addLayout(brand_row)
@@ -282,7 +292,20 @@ class MainWindow(QMainWindow):
         sb.addWidget(grp)
 
         for key in ("shots", "video", "images", "yt", "mp3", "trim", "dev"):
-            sb.addWidget(self._make_nav_button(key))
+            btn = self._make_nav_button(key)
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(
+                lambda pos, k=key, b=btn: self._show_nav_context_menu(k, b, pos)
+            )
+            sb.addWidget(btn)
+
+        self.modules_btn = QPushButton("+ Модули")
+        self.modules_btn.setObjectName("GhostButton")
+        self.modules_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.modules_btn.setToolTip("Включить или скрыть инструменты в меню и мини-трее")
+        self.modules_btn.setStyleSheet("text-align: left; padding: 6px 12px; font-size: 12px;")
+        self.modules_btn.clicked.connect(self.open_modules_dialog)
+        sb.addWidget(self.modules_btn)
 
         sb.addStretch(1)
         sb.addWidget(make_divider())
@@ -458,6 +481,8 @@ class MainWindow(QMainWindow):
         self.settings_page.language_changed.connect(self._on_language_changed)
         self.settings_page.hotkeys_changed.connect(self._sync_global_hotkeys)
         self.settings_page.settings_updated.connect(self._on_settings_updated)
+        self.settings_page.open_changelog_requested.connect(self.open_changelog_dialog)
+        self.settings_page.open_modules_requested.connect(self.open_modules_dialog)
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
         self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
         self.settings_page.yt_dlp_version_changed.connect(self.overview_page.set_yt_dlp_version)
@@ -706,12 +731,103 @@ class MainWindow(QMainWindow):
         target = self.settings.get_category_dir(category)
         ensure_and_open_dir(target)
 
+    # ---------- Optional Modules & Changelog ----------
+    def open_modules_dialog(self) -> None:
+        dlg = ModulesDialog(self.settings, self)
+        dlg.modules_changed.connect(self._apply_enabled_modules)
+        dlg.exec()
+
+    def open_changelog_dialog(self) -> None:
+        dlg = ChangelogDialog(
+            theme_name=self.settings.ui_theme,
+            accent_name=self.settings.ui_accent,
+            repo=self.settings.update_repo,
+            parent=self,
+        )
+        dlg.exec()
+
+    def _show_nav_context_menu(self, key: str, btn: QPushButton, pos) -> None:
+        menu = QMenu(btn)
+        hide_act = QAction("Скрыть из меню", menu)
+        hide_act.triggered.connect(lambda: self._hide_module_quick(key))
+        menu.addAction(hide_act)
+
+        cfg_act = QAction("Настроить модули...", menu)
+        cfg_act.triggered.connect(self.open_modules_dialog)
+        menu.addAction(cfg_act)
+        menu.exec(btn.mapToGlobal(pos))
+
+    def _hide_module_quick(self, key: str) -> None:
+        self.settings.set_module_enabled(key, False)
+        save_settings(self.settings)
+        self._apply_enabled_modules()
+        self.toasts.show_toast(
+            "Модуль скрыт",
+            "Вернуть его можно через «+ Модули» в боковом меню.",
+            kind="info",
+            duration_ms=3400,
+        )
+
+    def _apply_enabled_modules(self) -> None:
+        for key in ("shots", "video", "images", "yt", "mp3", "trim", "dev"):
+            btn = self._nav_buttons.get(key)
+            if btn is not None:
+                btn.setVisible(self.settings.is_module_enabled(key))
+
+        # Top header quick buttons
+        self.quick_shot_btn.setVisible(self.settings.is_module_enabled("shots"))
+        self.quick_rec_btn.setVisible(self.settings.is_module_enabled("video"))
+        self.quick_picker_btn.setVisible(self.settings.is_module_enabled("pipette"))
+
+        # Update "+ Модули" subtle counter when any tool is hidden
+        total = len(OPTIONAL_MODULES)
+        active = sum(1 for m in OPTIONAL_MODULES if self.settings.is_module_enabled(m[0]))
+        if active < total:
+            self.modules_btn.setText(f"+ Модули ({active}/{total})")
+        else:
+            self.modules_btn.setText("+ Модули")
+
+        # If currently viewing a module that was just hidden, return to Overview
+        if self._current_page not in ("overview", "settings") and not self.settings.is_module_enabled(
+            self._current_page
+        ):
+            self.navigate_to("overview")
+
+        # Sync Overview cards & Mini Tray & system tray context menu
+        self.overview_page.apply_enabled_modules()
+        self.tray_popover.apply_enabled_modules()
+        if self._tray is not None:
+            self._tray_area_action.setVisible(self.settings.is_module_enabled("shots"))
+            self._tray_full_action.setVisible(self.settings.is_module_enabled("shots"))
+            self._tray_rec_action.setVisible(self.settings.is_module_enabled("video"))
+            self._tray_picker_action.setVisible(self.settings.is_module_enabled("pipette"))
+
+        # Sync global hotkeys (automatically frees hotkeys of disabled modules!)
+        self._sync_global_hotkeys()
+
     # ---------- Global Hotkeys & Color Picker ----------
     def _sync_global_hotkeys(self) -> None:
-        a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
-        f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
-        r_ok, r_txt = self.hotkeys.register_action("rec", self.settings.rec_hotkey)
-        p_ok, p_txt = self.hotkeys.register_action("picker", self.settings.picker_hotkey)
+        if self.settings.is_module_enabled("shots"):
+            a_ok, a_txt = self.hotkeys.register_action("area", self.settings.shot_hotkey_area)
+            f_ok, f_txt = self.hotkeys.register_action("full", self.settings.shot_hotkey_full)
+        else:
+            self.hotkeys.unregister_action("area")
+            self.hotkeys.unregister_action("full")
+            a_ok, a_txt = True, "Скрыт модуль"
+            f_ok, f_txt = True, "Скрыт модуль"
+
+        if self.settings.is_module_enabled("video"):
+            r_ok, r_txt = self.hotkeys.register_action("rec", self.settings.rec_hotkey)
+        else:
+            self.hotkeys.unregister_action("rec")
+            r_ok, r_txt = True, "Скрыт модуль"
+
+        if self.settings.is_module_enabled("pipette"):
+            p_ok, p_txt = self.hotkeys.register_action("picker", self.settings.picker_hotkey)
+        else:
+            self.hotkeys.unregister_action("picker")
+            p_ok, p_txt = True, "Скрыт модуль"
+
         self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt, p_ok, p_txt, r_ok, r_txt)
         self.screenshot_tab.sync_from_settings()
         self.video_tab.sync_from_settings()

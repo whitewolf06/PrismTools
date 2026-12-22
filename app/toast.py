@@ -96,11 +96,11 @@ class ToastCard(QFrame):
         self.title_lbl.setWordWrap(True)
         text_col.addWidget(self.title_lbl)
 
-        self.msg_lbl = QLabel(message)
+        self.msg_lbl = QLabel(message, self)
         self.msg_lbl.setObjectName("ToastMessage")
         self.msg_lbl.setWordWrap(True)
-        self.msg_lbl.setVisible(bool(message.strip()))
         text_col.addWidget(self.msg_lbl)
+        self.msg_lbl.setVisible(bool(message.strip()))
         text_col.addStretch(1)
         root.addLayout(text_col, stretch=1)
 

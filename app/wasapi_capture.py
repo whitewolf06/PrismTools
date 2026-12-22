@@ -73,8 +73,17 @@ class _WAVEFORMATEXTENSIBLE(ctypes.Structure):
     ]
 
 
-def list_microphones() -> list[tuple[str, str]]:
-    """Return [(device_id, display_name), ...] starting with 'default' (system default mic)."""
+_MIC_CACHE: list[tuple[str, str]] = []
+_MIC_CACHE_TS: float = 0.0
+
+
+def list_microphones(force_refresh: bool = False) -> list[tuple[str, str]]:
+    """Return [(device_id, display_name), ...] starting with 'default' (cached briefly to speed up startup)."""
+    global _MIC_CACHE, _MIC_CACHE_TS
+    now = time.monotonic()
+    if not force_refresh and _MIC_CACHE and (now - _MIC_CACHE_TS) < 6.0:
+        return list(_MIC_CACHE)
+
     default_desc = ""
     try:
         default_dev = QMediaDevices.defaultAudioInput()
@@ -96,6 +105,8 @@ def list_microphones() -> list[tuple[str, str]]:
                 items.append((dev_id, desc))
     except Exception:
         pass
+    _MIC_CACHE = list(items)
+    _MIC_CACHE_TS = now
     return items
 
 

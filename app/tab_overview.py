@@ -262,21 +262,21 @@ class OverviewPage(QWidget):
         self.hero_full_btn.clicked.connect(lambda: self.capture_requested.emit("full"))
         cta_row.addWidget(self.hero_full_btn)
 
-        pick_quick = QPushButton("Пипетка")
-        pick_quick.setObjectName("GhostButton")
-        pick_quick.setCursor(Qt.CursorShape.PointingHandCursor)
-        pick_quick.clicked.connect(self.pick_color_requested.emit)
-        cta_row.addWidget(pick_quick)
+        self.pick_quick_btn = QPushButton("Пипетка")
+        self.pick_quick_btn.setObjectName("GhostButton")
+        self.pick_quick_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.pick_quick_btn.clicked.connect(self.pick_color_requested.emit)
+        cta_row.addWidget(self.pick_quick_btn)
 
-        dev_quick = QPushButton("Dev-карман")
-        dev_quick.setObjectName("GhostButton")
-        dev_quick.setCursor(Qt.CursorShape.PointingHandCursor)
-        dev_quick.clicked.connect(lambda: self.navigate_requested.emit("dev"))
-        cta_row.addWidget(dev_quick)
+        self.dev_quick_btn = QPushButton("Dev-карман")
+        self.dev_quick_btn.setObjectName("GhostButton")
+        self.dev_quick_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.dev_quick_btn.clicked.connect(lambda: self.navigate_requested.emit("dev"))
+        cta_row.addWidget(self.dev_quick_btn)
         hl.addLayout(cta_row)
         root.addWidget(self.hero)
 
-        # 2. Quick-Launch Modules (2x2 Grid)
+        # 2. Quick-Launch Modules (Dynamic 2-Col Grid)
         mod_head = QHBoxLayout()
         mod_lbl = QLabel("Инструменты")
         mod_lbl.setObjectName("DropTitle")
@@ -290,9 +290,9 @@ class OverviewPage(QWidget):
         mod_head.addWidget(cfg_link)
         root.addLayout(mod_head)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(12)
+        self._mod_grid = QGridLayout()
+        self._mod_grid.setHorizontalSpacing(12)
+        self._mod_grid.setVerticalSpacing(12)
 
         self.card_shots = _ModuleQuickCard(
             "shots",
@@ -300,7 +300,6 @@ class OverviewPage(QWidget):
             "Область или весь экран, мгновенный буфер, разметка и библиотека скринов.",
         )
         self.card_shots.clicked.connect(lambda: self.navigate_requested.emit("shots"))
-        grid.addWidget(self.card_shots, 0, 0)
 
         self.card_video = _ModuleQuickCard(
             "record",
@@ -308,7 +307,6 @@ class OverviewPage(QWidget):
             "Запись области в MP4/GIF, сжатие под Telegram < 20 МБ, обрезка и удаление звука.",
         )
         self.card_video.clicked.connect(lambda: self.navigate_requested.emit("video"))
-        grid.addWidget(self.card_video, 0, 1)
 
         self.card_images = _ModuleQuickCard(
             "images",
@@ -316,7 +314,6 @@ class OverviewPage(QWidget):
             "Пакетно: WebP, JPG, PNG, сборка ICO (16..256), ресайз и очистка EXIF.",
         )
         self.card_images.clicked.connect(lambda: self.navigate_requested.emit("images"))
-        grid.addWidget(self.card_images, 1, 0)
 
         self.card_yt = _ModuleQuickCard(
             "youtube",
@@ -324,7 +321,6 @@ class OverviewPage(QWidget):
             "YouTube, YT Music, VK, Rutube, SoundCloud, Twitch, Bandcamp, TikTok · превью и плейлисты.",
         )
         self.card_yt.clicked.connect(lambda: self.navigate_requested.emit("yt"))
-        grid.addWidget(self.card_yt, 1, 1)
 
         self.card_mp3 = _ModuleQuickCard(
             "mp3",
@@ -332,7 +328,6 @@ class OverviewPage(QWidget):
             "Пакетное извлечение звука из MP4, MKV, MOV, AVI и WebM перетаскиванием.",
         )
         self.card_mp3.clicked.connect(lambda: self.navigate_requested.emit("mp3"))
-        grid.addWidget(self.card_mp3, 2, 0)
 
         self.card_trim = _ModuleQuickCard(
             "trim",
@@ -340,7 +335,6 @@ class OverviewPage(QWidget):
             "Прослушивание в реальном времени, звуковая волна и точное сохранение фрагментов.",
         )
         self.card_trim.clicked.connect(lambda: self.navigate_requested.emit("trim"))
-        grid.addWidget(self.card_trim, 2, 1)
 
         self.card_dev = _ModuleQuickCard(
             "dev",
@@ -348,11 +342,20 @@ class OverviewPage(QWidget):
             "100% локально: сравнение Diff, JSON-форматтер, декодер Base64/JWT, пароли/хеши, Timestamp и лупа 11×11.",
         )
         self.card_dev.clicked.connect(lambda: self.navigate_requested.emit("dev"))
-        grid.addWidget(self.card_dev, 3, 0, 1, 2)
 
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-        root.addLayout(grid)
+        self._module_cards: list[tuple[str, _ModuleQuickCard]] = [
+            ("shots", self.card_shots),
+            ("video", self.card_video),
+            ("images", self.card_images),
+            ("yt", self.card_yt),
+            ("mp3", self.card_mp3),
+            ("trim", self.card_trim),
+            ("dev", self.card_dev),
+        ]
+        self._mod_grid.setColumnStretch(0, 1)
+        self._mod_grid.setColumnStretch(1, 1)
+        root.addLayout(self._mod_grid)
+        self.apply_enabled_modules()
 
         # 3. Recent Activity Card
         act_head = QHBoxLayout()
@@ -382,6 +385,41 @@ class OverviewPage(QWidget):
 
         root.addWidget(self.activity_card)
         root.addStretch(1)
+
+    def apply_enabled_modules(self) -> None:
+        """Show only enabled modules in hero CTAs and reflow the 2-column card grid cleanly."""
+        shots_on = self.settings.is_module_enabled("shots")
+        video_on = self.settings.is_module_enabled("video")
+        pipette_on = self.settings.is_module_enabled("pipette")
+        dev_on = self.settings.is_module_enabled("dev")
+
+        self.hero_area_btn.setVisible(shots_on)
+        self.hero_full_btn.setVisible(shots_on)
+        self.hero_rec_btn.setVisible(video_on)
+        self.pick_quick_btn.setVisible(pipette_on)
+        self.dev_quick_btn.setVisible(dev_on)
+
+        # Clear grid positions without deleting cards, then re-pack visible ones cleanly
+        while self._mod_grid.count():
+            self._mod_grid.takeAt(0)
+
+        visible_cards: list[_ModuleQuickCard] = []
+        for key, card in self._module_cards:
+            if self.settings.is_module_enabled(key):
+                visible_cards.append(card)
+            else:
+                card.setVisible(False)
+
+        total = len(visible_cards)
+        for idx, card in enumerate(visible_cards):
+            row = idx // 2
+            col = idx % 2
+            is_last_odd = (idx == total - 1) and (total % 2 == 1)
+            if is_last_odd:
+                self._mod_grid.addWidget(card, row, 0, 1, 2)
+            else:
+                self._mod_grid.addWidget(card, row, col)
+            card.setVisible(True)
 
     def apply_theme(self, theme_name: str, accent_name: str) -> None:
         self.hero.set_theme(theme_name, accent_name)

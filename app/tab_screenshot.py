@@ -178,12 +178,12 @@ class ScreenshotTab(QWidget):
         self.full_btn.clicked.connect(lambda: self.trigger_capture("full", from_ui=True))
         btn_row.addWidget(self.full_btn)
 
-        self.all_screens_btn = QPushButton("Все экраны")
+        self.all_screens_btn = QPushButton("Все экраны", self)
         self.all_screens_btn.setToolTip("Захватить сразу все подключённые мониторы")
         self.all_screens_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.all_screens_btn.clicked.connect(lambda: self.trigger_capture("all", from_ui=True))
-        self.all_screens_btn.setVisible(len(QGuiApplication.screens()) > 1)
         btn_row.addWidget(self.all_screens_btn)
+        self.all_screens_btn.setVisible(len(QGuiApplication.screens()) > 1)
 
         self.open_dir_btn = QPushButton(" Папка")
         bind_icon(self.open_dir_btn, "folder", 22)
