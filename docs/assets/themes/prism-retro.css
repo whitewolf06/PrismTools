@@ -1,251 +1,249 @@
 /*
  * PrismTools Custom Theme on top of Legato UI
- * Aesthetic: Dark-First Green Retro-Futurism × Pop-Art (with Vintage Print Light mode)
+ * Aesthetic: Cassette Futurism × Pop-Art (ARC Raiders / TDK VHS inspired)
  *
- * Inherits all structural spacing, typography & component metrics from official Legato UI
- * (`legato-dark.css` / `legato.css`), overriding semantic palette, radii, shadows & tactile borders.
+ * - Neutral deep charcoal/obsidian surfaces (zero green cast on background objects)
+ * - Warm archival cream typography + restrained surgical Mint Green primary accent
+ * - Iconic warm-bone inspector card surface & diagonal 4-band Prism/VHS spectrum accents
  */
 
-/* ========== DARK-FIRST: PHOSPHOR RETRO-POP ========== */
+/* ========== DARK-FIRST: CASSETTE FUTURISM (NEUTRAL OBSIDIAN) ========== */
 [data-wl-theme="legato-dark"] {
   color-scheme: dark;
 
-  /* Surfaces: Deep CRT Obsidian-Forest */
-  --wl-palette-bg: #090e0c;
-  --wl-palette-bg-raised: #101915;
-  --wl-palette-bg-soft: #15221c;
-  --wl-palette-bg-hover: #1d2f27;
+  /* Neutral Obsidian / Cool Charcoal Surfaces */
+  --wl-palette-bg: #0b0d12;
+  --wl-palette-bg-raised: #12151d;
+  --wl-palette-bg-soft: #181c26;
+  --wl-palette-bg-hover: #202533;
 
-  /* Crisp Graphic Borders */
-  --wl-palette-border: #2b473b;
-  --wl-palette-border-2: #34d399;
+  /* Neutral Crisp Instrument Borders */
+  --wl-palette-border: #262c3a;
+  --wl-palette-border-2: #414b61;
 
-  /* Typography Ink */
-  --wl-palette-text: #eef8f3;
-  --wl-palette-text-2: #a9c4b7;
-  --wl-palette-text-3: #749485;
+  /* Warm Archival Cream & Cool Neutral Typography */
+  --wl-palette-text: #f2ede2;
+  --wl-palette-text-2: #9ba3b4;
+  --wl-palette-text-3: #697285;
 
-  /* Primary Accent: App Signature Mint / Phosphor Green */
-  --wl-palette-accent: #34d399;
-  --wl-palette-text-accent: #42e8aa;
-  --wl-palette-accent-hover: #5bf0b8;
-  --wl-palette-action-primary-bg: #34d399;
-  --wl-palette-action-primary-hover: #5bf0b8;
-  --wl-palette-action-primary-active: #1fb87f;
-  --wl-palette-action-primary-text: #051610;
-  --wl-palette-on-accent: #051610;
-  --wl-palette-accent-soft: #102a20;
-  --wl-palette-accent-soft-hover: #173c2d;
-  --wl-palette-accent-border: #2d7d5e;
-  --wl-palette-accent-border-hover: #34d399;
+  /* Restrained Surgical Green Accent (Buttons & Active Focus Only) */
+  --wl-palette-accent: #2bd685;
+  --wl-palette-text-accent: #3be394;
+  --wl-palette-accent-hover: #4ae89e;
+  --wl-palette-action-primary-bg: #2bd685;
+  --wl-palette-action-primary-hover: #4ae89e;
+  --wl-palette-action-primary-active: #1db86e;
+  --wl-palette-action-primary-text: #08120d;
+  --wl-palette-on-accent: #08120d;
+  --wl-palette-accent-soft: #172124;
+  --wl-palette-accent-soft-hover: #1e2c30;
+  --wl-palette-accent-border: #2c4c42;
+  --wl-palette-accent-border-hover: #2bd685;
 
-  /* Status & Pop-Art Spot Accents */
-  --wl-palette-success: #34d399;
-  --wl-palette-success-soft: #0f2920;
-  --wl-palette-success-border: #2b7b5c;
-  --wl-palette-ok-text: #6ef3bf;
+  /* Status & Spectrum Spot Colors (TDK / ARC Raiders Palette) */
+  --wl-palette-success: #2bd685;
+  --wl-palette-success-soft: #14241e;
+  --wl-palette-success-border: #295745;
+  --wl-palette-ok-text: #6de8ac;
 
-  --wl-palette-warn: #ffd23f;
-  --wl-palette-warn-soft: #2e260f;
-  --wl-palette-warn-border: #8c7019;
-  --wl-palette-warn-text: #ffe070;
+  --wl-palette-warn: #f5c332;
+  --wl-palette-warn-soft: #241f14;
+  --wl-palette-warn-border: #5c4c22;
+  --wl-palette-warn-text: #f7d263;
 
-  --wl-palette-danger: #ff5e5b;
-  --wl-palette-danger-hover: #ff7c7a;
-  --wl-palette-danger-soft: #311718;
-  --wl-palette-danger-soft-hover: #421e20;
-  --wl-palette-danger-border: #943636;
-  --wl-palette-err-text: #ff8f8d;
+  --wl-palette-danger: #eb4438;
+  --wl-palette-danger-hover: #f55f54;
+  --wl-palette-danger-soft: #261618;
+  --wl-palette-danger-soft-hover: #331c1f;
+  --wl-palette-danger-border: #692c2d;
+  --wl-palette-err-text: #ff867d;
 
-  --wl-palette-accent-warm: #ffd23f;
-  --wl-palette-accent-warm-soft: #2d2510;
+  --wl-palette-accent-warm: #f5c332;
+  --wl-palette-accent-warm-soft: #241f14;
 
-  /* Sharper Retro-Futurist Radii */
+  /* Sharp Industrial Radii */
   --wl-radius-sm: 3px;
   --wl-radius: 5px;
   --wl-radius-lg: 6px;
   --wl-radius-xl: 8px;
 
-  /* Hard Pop-Art Offset Shadows */
-  --wl-shadow-card: 5px 5px 0 #030705;
-  --wl-shadow-pop: 8px 8px 0 #18573f;
-  --wl-metric-segmented-shadow: 2px 2px 0 #030705;
+  /* Crisp Dark Elevation (Subtle Architectural Shadow, Not Heavy Neon) */
+  --wl-shadow-card: 0 2px 0 rgba(0, 0, 0, 0.55), 0 10px 28px rgba(0, 0, 0, 0.32);
+  --wl-shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.65), 0 22px 48px rgba(0, 0, 0, 0.52);
+  --wl-metric-segmented-shadow: none;
 
-  /* PrismTools Retro-Pop Custom Tokens */
-  --pt-border-w: 2px;
-  --pt-ink: #030705;
-  --pt-shadow-accent: #1d6b4d;
-  --pt-shadow-accent-bright: #34d399;
-  --pt-pop-yellow: #ffd23f;
-  --pt-pop-yellow-soft: #2a220d;
-  --pt-pop-coral: #ff5e5b;
-  --pt-pop-coral-soft: #301618;
-  --pt-pop-cyan: #2de2e6;
-  --pt-pop-cyan-soft: #0f292c;
-  --pt-grid-dot: rgba(52, 211, 153, 0.14);
-  --pt-halftone: rgba(52, 211, 153, 0.16);
-  --pt-halftone-strong: rgba(52, 211, 153, 0.28);
-  --pt-tint: #0d1713;
-  --pt-rule: #21382e;
-  --pt-bezel-bg: #14221c;
-  --pt-sticker-bg: #ffd23f;
-  --pt-sticker-text: #07140e;
+  /* PrismTools Cassette-Futurism Custom Tokens */
+  --pt-border-w: 1.5px;
+  --pt-ink: #05070a;
+  --pt-cream: #f4ecdc;
+  --pt-cream-2: #e6dcc8;
+  --pt-cream-ink: #11151d;
+  --pt-cream-muted: #525968;
+  --pt-cream-border: #cfc4ae;
+  --pt-spec-red: #ea3f36;
+  --pt-spec-yellow: #f5c332;
+  --pt-spec-green: #2bd685;
+  --pt-spec-cyan: #2ab8e6;
+  --pt-grid-dot: rgba(242, 237, 226, 0.055);
+  --pt-grid-line: rgba(242, 237, 226, 0.04);
+  --pt-tint: #0e1118;
+  --pt-rule: #212633;
+  --pt-bezel-bg: #151923;
+  --pt-keycap-bg: #f2ede2;
+  --pt-keycap-text: #0d1017;
 }
 
-/* ========== LIGHT COUNTERPART: VINTAGE PRINT RETRO-POP ========== */
+/* ========== LIGHT COUNTERPART: ARCHIVAL MANUAL / TDK PRINT ========== */
 [data-wl-theme="legato"] {
   color-scheme: light;
 
-  /* Surfaces: Warm Archival Poster Paper */
-  --wl-palette-bg: #f3efe2;
-  --wl-palette-bg-raised: #fbf8ef;
-  --wl-palette-bg-soft: #e7e1cf;
-  --wl-palette-bg-hover: #ddd6c0;
+  /* Warm Archival Bone Paper + Neutral Graphite Surfaces */
+  --wl-palette-bg: #f2ede0;
+  --wl-palette-bg-raised: #faf7ef;
+  --wl-palette-bg-soft: #e6e0d1;
+  --wl-palette-bg-hover: #dcd5c4;
 
-  /* Bold Print Ink Borders */
-  --wl-palette-border: #13241c;
-  --wl-palette-border-2: #009960;
+  /* Neutral Graphite Borders */
+  --wl-palette-border: #c5beae;
+  --wl-palette-border-2: #1c2230;
 
-  /* Typography Ink */
-  --wl-palette-text: #0f1e17;
-  --wl-palette-text-2: #344a3f;
-  --wl-palette-text-3: #577063;
+  /* Crisp Graphite Ink */
+  --wl-palette-text: #121620;
+  --wl-palette-text-2: #485061;
+  --wl-palette-text-3: #6c7487;
 
-  /* Primary Accent: Silkscreen Mint Emerald */
-  --wl-palette-accent: #1cd188;
-  --wl-palette-text-accent: #06784b;
-  --wl-palette-accent-hover: #35df9a;
-  --wl-palette-action-primary-bg: #1cd188;
-  --wl-palette-action-primary-hover: #35df9a;
-  --wl-palette-action-primary-active: #10b371;
-  --wl-palette-action-primary-text: #061910;
-  --wl-palette-on-accent: #061910;
-  --wl-palette-accent-soft: #d7f5e7;
-  --wl-palette-accent-soft-hover: #c1eed9;
-  --wl-palette-accent-border: #13241c;
-  --wl-palette-accent-border-hover: #06784b;
+  /* Restrained Emerald Green Accent */
+  --wl-palette-accent: #1ec978;
+  --wl-palette-text-accent: #0f8a52;
+  --wl-palette-accent-hover: #2fd988;
+  --wl-palette-action-primary-bg: #1ec978;
+  --wl-palette-action-primary-hover: #2fd988;
+  --wl-palette-action-primary-active: #14ad65;
+  --wl-palette-action-primary-text: #07140d;
+  --wl-palette-on-accent: #07140d;
+  --wl-palette-accent-soft: #e5ece6;
+  --wl-palette-accent-soft-hover: #d8e5db;
+  --wl-palette-accent-border: #9fb8a8;
+  --wl-palette-accent-border-hover: #121620;
 
-  /* Status & Pop-Art Spot Accents */
-  --wl-palette-success: #06784b;
-  --wl-palette-success-soft: #d5f4e5;
-  --wl-palette-success-border: #13241c;
-  --wl-palette-ok-text: #05613c;
+  /* Status & Spectrum Spot Colors */
+  --wl-palette-success: #0f8a52;
+  --wl-palette-success-soft: #dff2e7;
+  --wl-palette-success-border: #8ec9ab;
+  --wl-palette-ok-text: #0a6e40;
 
-  --wl-palette-warn: #d49600;
-  --wl-palette-warn-soft: #fff0bd;
-  --wl-palette-warn-border: #13241c;
-  --wl-palette-warn-text: #7a5200;
+  --wl-palette-warn: #d49b08;
+  --wl-palette-warn-soft: #fbf0cd;
+  --wl-palette-warn-border: #dec068;
+  --wl-palette-warn-text: #7d5700;
 
-  --wl-palette-danger: #e2433e;
-  --wl-palette-danger-hover: #c9332e;
-  --wl-palette-danger-soft: #ffd9d7;
-  --wl-palette-danger-soft-hover: #ffc5c2;
-  --wl-palette-danger-border: #13241c;
-  --wl-palette-err-text: #a1201c;
+  --wl-palette-danger: #d9382e;
+  --wl-palette-danger-hover: #bf2a21;
+  --wl-palette-danger-soft: #fae0de;
+  --wl-palette-danger-soft-hover: #f5cdca;
+  --wl-palette-danger-border: #e39a95;
+  --wl-palette-err-text: #9c2019;
 
-  --wl-palette-accent-warm: #f2b705;
-  --wl-palette-accent-warm-soft: #fff2c2;
+  --wl-palette-accent-warm: #e5af17;
+  --wl-palette-accent-warm-soft: #fcf0c8;
 
-  /* Sharper Retro-Futurist Radii */
+  /* Sharp Industrial Radii */
   --wl-radius-sm: 3px;
   --wl-radius: 5px;
   --wl-radius-lg: 6px;
   --wl-radius-xl: 8px;
 
-  /* Crisp Ink Offset Shadows (Pop-Art Print Style) */
-  --wl-shadow-card: 5px 5px 0 #13241c;
-  --wl-shadow-pop: 8px 8px 0 #13241c;
-  --wl-metric-segmented-shadow: 2px 2px 0 #13241c;
+  /* Clean Print Elevation */
+  --wl-shadow-card: 3px 3px 0 #181d29;
+  --wl-shadow-pop: 6px 6px 0 #181d29;
+  --wl-metric-segmented-shadow: none;
 
-  /* PrismTools Retro-Pop Custom Tokens */
-  --pt-border-w: 2px;
-  --pt-ink: #13241c;
-  --pt-shadow-accent: #13241c;
-  --pt-shadow-accent-bright: #009960;
-  --pt-pop-yellow: #f4be21;
-  --pt-pop-yellow-soft: #fff1bf;
-  --pt-pop-coral: #e54742;
-  --pt-pop-coral-soft: #ffdcd9;
-  --pt-pop-cyan: #0099b0;
-  --pt-pop-cyan-soft: #d4f4f8;
-  --pt-grid-dot: rgba(19, 36, 28, 0.12);
-  --pt-halftone: rgba(19, 36, 28, 0.11);
-  --pt-halftone-strong: rgba(0, 153, 96, 0.22);
-  --pt-tint: #e8f1e4;
-  --pt-rule: #13241c;
-  --pt-bezel-bg: #13241c;
-  --pt-sticker-bg: #f4be21;
-  --pt-sticker-text: #0f1e17;
+  /* PrismTools Custom Tokens (Light: Inverted Charcoal Inspector Card!) */
+  --pt-border-w: 1.5px;
+  --pt-ink: #121620;
+  --pt-cream: #151924;
+  --pt-cream-2: #1d2332;
+  --pt-cream-ink: #f4efe3;
+  --pt-cream-muted: #9aa3b5;
+  --pt-cream-border: #2c3447;
+  --pt-spec-red: #de372e;
+  --pt-spec-yellow: #eab41c;
+  --pt-spec-green: #18b86b;
+  --pt-spec-cyan: #149ec9;
+  --pt-grid-dot: rgba(18, 22, 32, 0.085);
+  --pt-grid-line: rgba(18, 22, 32, 0.05);
+  --pt-tint: #eae4d6;
+  --pt-rule: #cfc8b8;
+  --pt-bezel-bg: #151923;
+  --pt-keycap-bg: #151923;
+  --pt-keycap-text: #f4efe3;
 }
 
-/* ========== LEGATO UI COMPONENT SKIN OVERRIDES (RETRO-POP) ========== */
-/* Elevates official .wl-btn, .wl-card, .wl-tag, .wl-segmented, .wl-acc with tactile print edges & offset shadows */
+/* ========== LEGATO UI COMPONENT OVERRIDES (CASSETTE-FUTURIST INDUSTRIAL) ========== */
 
 .wl-btn {
   border-width: var(--pt-border-w);
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.01em;
   transition:
     transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.12s ease,
     background 0.12s ease,
-    border-color 0.12s ease;
+    border-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .wl-btn--primary {
+  border-color: transparent;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+
+[data-wl-theme="legato"] .wl-btn--primary {
   border-color: var(--pt-ink);
-  box-shadow: 4px 4px 0 var(--pt-shadow-accent);
-}
-
-[data-wl-theme="legato-dark"] .wl-btn--primary {
-  border-color: #6df5c1;
-  box-shadow: 4px 4px 0 #14593f;
-}
-
-.wl-btn--primary:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--pt-shadow-accent);
-}
-
-[data-wl-theme="legato-dark"] .wl-btn--primary:hover {
-  box-shadow: 6px 6px 0 #1d7a57;
-}
-
-.wl-btn--primary:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--pt-shadow-accent);
-}
-
-.wl-btn--soft {
-  border-width: var(--pt-border-w);
-  box-shadow: 4px 4px 0 var(--pt-ink);
-}
-
-.wl-btn--soft:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--pt-ink);
-}
-
-.wl-btn--soft:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--pt-ink);
-}
-
-.wl-btn--sm {
   box-shadow: 3px 3px 0 var(--pt-ink);
 }
 
-[data-wl-theme="legato-dark"] .wl-btn--primary.wl-btn--sm {
-  box-shadow: 3px 3px 0 #14593f;
+.wl-btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(43, 214, 133, 0.24), 0 3px 0 rgba(0, 0, 0, 0.45);
 }
 
-.wl-btn--sm:hover {
+[data-wl-theme="legato"] .wl-btn--primary:hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--pt-ink);
 }
 
-[data-wl-theme="legato-dark"] .wl-btn--primary.wl-btn--sm:hover {
-  box-shadow: 4px 4px 0 #1d7a57;
+.wl-btn--primary:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Neutral Secondary / Outline Button (ARC Raiders style: cream-white border on dark charcoal) */
+.wl-btn--soft {
+  background: var(--wl-bg-soft);
+  border-color: var(--wl-border-2);
+  color: var(--wl-text);
+}
+
+.wl-btn--soft:hover {
+  background: var(--wl-bg-hover);
+  border-color: var(--wl-text);
+  color: var(--wl-text);
+  transform: translateY(-1px);
+}
+
+/* Warm-Cream Highlight Action Button (like ARC Raiders "READY UP" / bright CTA) */
+.pt-btn-amber {
+  background: var(--pt-spec-yellow);
+  border-color: var(--pt-spec-yellow);
+  color: #11141c;
+}
+
+.pt-btn-amber:hover {
+  background: #ffd357;
+  border-color: #ffd357;
+  color: #11141c;
+  transform: translateY(-1px);
 }
 
 .wl-card {
@@ -254,57 +252,53 @@
 }
 
 .wl-tag {
-  border-width: 1.5px;
+  border-width: 1px;
   font-weight: 600;
   height: auto;
-  min-height: 24px;
-  padding: 2px 8px;
+  min-height: 22px;
+  padding: 2px 7px;
+  background: var(--wl-bg-soft);
+  border-color: var(--wl-border);
+  color: var(--wl-text-2);
 }
 
 .wl-tag--blue {
-  background: var(--wl-accent-soft);
-  border-color: var(--wl-accent-border);
+  background: rgba(43, 214, 133, 0.11);
+  border-color: rgba(43, 214, 133, 0.36);
   color: var(--wl-text-accent);
 }
 
 .wl-tag--amber {
-  background: var(--pt-pop-yellow-soft);
-  border-color: var(--pt-pop-yellow);
+  background: var(--wl-warn-soft);
+  border-color: var(--wl-warn-border);
   color: var(--wl-warn-text);
 }
 
-[data-wl-theme="legato"] .wl-tag--amber {
-  border-color: var(--pt-ink);
-  color: #543800;
-}
-
 .wl-tag--cyan {
-  background: var(--pt-pop-cyan-soft);
-  border-color: var(--pt-pop-cyan);
-  color: var(--pt-pop-cyan);
-}
-
-[data-wl-theme="legato"] .wl-tag--cyan {
-  border-color: var(--pt-ink);
-  color: #005b6b;
+  background: rgba(42, 184, 230, 0.12);
+  border-color: rgba(42, 184, 230, 0.35);
+  color: var(--pt-spec-cyan);
 }
 
 .wl-segmented {
-  border: var(--pt-border-w) solid var(--wl-border);
-  background: var(--wl-bg-soft);
+  border: 1.5px solid var(--wl-border);
+  background: var(--wl-bg-raised);
   padding: 3px;
+  border-radius: var(--wl-radius-full);
 }
 
 .wl-segmented__item {
   font-family: var(--wl-mono);
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  border-radius: var(--wl-radius-sm);
+  letter-spacing: 0.06em;
+  border-radius: var(--wl-radius-full);
+  padding-inline: 10px;
 }
 
 .wl-segmented__item[aria-pressed="true"] {
-  background: var(--wl-accent);
-  color: var(--wl-on-accent);
+  background: var(--wl-text);
+  color: var(--wl-bg);
   box-shadow: none;
 }
 
@@ -314,5 +308,5 @@
 }
 
 .wl-acc__item + .wl-acc__item {
-  border-top-width: var(--pt-border-w);
+  border-top-width: 1px;
 }

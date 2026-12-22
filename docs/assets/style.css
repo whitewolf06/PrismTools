@@ -1,11 +1,11 @@
-/* PrismTools Landing Layout — Custom Retro-Futurism × Pop-Art on top of Legato UI */
+/* PrismTools Landing Layout — Cassette Futurism × Pop-Art (ARC Raiders inspired) on Legato UI */
 :root {
   --pt-gutter: clamp(1.25rem, 4.5vw, 4rem);
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 5.75rem;
+  scroll-padding-top: 5.5rem;
 }
 
 body {
@@ -15,8 +15,9 @@ body {
   line-height: 1.56;
   color: var(--wl-text);
   background-color: var(--wl-bg);
-  background-image: radial-gradient(var(--pt-grid-dot) 1.25px, transparent 1.25px);
-  background-size: 24px 24px;
+  background-image:
+    radial-gradient(var(--pt-grid-dot) 1.2px, transparent 1.2px);
+  background-size: 26px 26px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -27,6 +28,7 @@ a {
 
 img {
   max-width: 100%;
+  height: auto;
   display: block;
 }
 
@@ -38,40 +40,51 @@ img {
 .pt-icon {
   display: inline-block;
   flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.1rem;
+  height: 1.1rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* ---------- Pop-Art Signal Tricolor Top Bar ---------- */
-.pt-signal-bar {
-  height: 4px;
-  background: linear-gradient(
-    90deg,
-    var(--wl-accent) 0% 56%,
-    var(--pt-pop-yellow) 56% 78%,
-    var(--pt-pop-coral) 78% 90%,
-    var(--pt-pop-cyan) 90% 100%
-  );
-}
-
-/* ---------- Masthead ---------- */
+/* ---------- Masthead with Iconic Corner Diagonal Prism/TDK Ribbon ---------- */
 .pt-masthead {
   position: sticky;
   top: 0;
   z-index: 40;
+  overflow: hidden;
   background: color-mix(in srgb, var(--wl-bg) 92%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: var(--pt-border-w) solid var(--pt-rule);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--pt-rule);
+}
+
+/* Diagonal 4-band Cassette/Prism Ribbon in top-left corner (ARC Raiders HUD signature) */
+.pt-corner-ribbon {
+  position: absolute;
+  top: -12px;
+  left: -18px;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    transparent 0 26%,
+    var(--pt-spec-red) 26% 32%,
+    var(--pt-spec-yellow) 32% 38%,
+    var(--pt-spec-green) 38% 44%,
+    var(--pt-spec-cyan) 44% 50%,
+    transparent 50%
+  );
+  opacity: 0.92;
 }
 
 .pt-masthead-inner {
-  min-height: 4.5rem;
+  position: relative;
+  z-index: 1;
+  min-height: 4.45rem;
   display: flex;
   align-items: center;
   gap: clamp(1rem, 2.5vw, 2.25rem);
@@ -82,26 +95,26 @@ img {
   align-items: center;
   gap: 0.72rem;
   font-weight: 700;
-  font-size: 1.1rem;
-  letter-spacing: -0.025em;
+  font-size: 1.06rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--wl-text);
   flex: none;
 }
 
 .pt-brand-tile {
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: var(--wl-radius);
   background: var(--wl-bg-raised);
-  border: var(--pt-border-w) solid var(--wl-border-2);
-  box-shadow: 3px 3px 0 var(--pt-shadow-accent);
+  border: 1.5px solid var(--wl-border-2);
   display: grid;
   place-items: center;
 }
 
 .pt-brand-tile img {
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.55rem;
+  height: 1.55rem;
   object-fit: contain;
 }
 
@@ -109,66 +122,63 @@ img {
   font-family: var(--wl-mono);
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2px 6px;
+  letter-spacing: 0.09em;
+  padding: 2px 7px;
   border-radius: var(--wl-radius-sm);
-  background: var(--wl-accent-soft);
-  border: 1.5px solid var(--wl-accent-border);
-  color: var(--wl-text-accent);
-  text-transform: uppercase;
+  background: var(--wl-bg-soft);
+  border: 1px solid var(--wl-border);
+  color: var(--wl-text-2);
 }
 
+/* ARC Raiders Pill-Outline Navigation Links */
 .pt-nav {
   display: flex;
   align-items: center;
-  gap: clamp(1rem, 2vw, 1.8rem);
+  gap: 0.45rem;
   margin-inline-start: auto;
 }
 
 .pt-nav a {
   color: var(--wl-text-2);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  padding: 0.25rem 0.1rem;
-  border-bottom: 2px solid transparent;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--wl-radius-full);
+  border: 1px solid transparent;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .pt-nav a:hover {
-  color: var(--wl-text-accent);
-  border-bottom-color: var(--wl-accent);
+  color: var(--wl-text);
+  border-color: var(--wl-border-2);
+  background: var(--wl-bg-raised);
 }
 
 .pt-tools {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 
 .pt-theme-btn {
   display: inline-grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: var(--wl-radius);
-  border: var(--pt-border-w) solid var(--wl-border);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--wl-radius-full);
+  border: 1.5px solid var(--wl-border);
   background: var(--wl-bg-raised);
-  color: var(--wl-text);
-  box-shadow: 3px 3px 0 var(--pt-ink);
+  color: var(--wl-text-2);
   cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
 }
 
 .pt-theme-btn:hover {
-  transform: translate(-1px, -1px);
-  border-color: var(--wl-accent);
-  color: var(--wl-text-accent);
-  box-shadow: 4px 4px 0 var(--pt-shadow-accent);
-}
-
-.pt-theme-btn:active {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 var(--pt-ink);
+  border-color: var(--wl-text);
+  color: var(--wl-text);
+  background: var(--wl-bg-soft);
 }
 
 [data-wl-theme="legato"] .pt-for-dark,
@@ -176,45 +186,82 @@ img {
   display: none;
 }
 
-/* ---------- Retro-Futurist Split Hero ---------- */
+/* ---------- HUD Compass Divider Ruler ---------- */
+.pt-compass-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.55rem;
+  font-family: var(--wl-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wl-text-3);
+  border-bottom: 1px solid var(--pt-rule);
+  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+.pt-compass-ticks {
+  flex: 1;
+  height: 7px;
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--wl-border-2) 0 1px,
+    transparent 1px 14px
+  );
+}
+
+/* ---------- Split Hero (Neutral Charcoal + Diagonal Prism Beam) ---------- */
 .pt-hero {
   position: relative;
   overflow: hidden;
-  padding-block: clamp(3rem, 5.2vw, 5rem) clamp(3.2rem, 5.2vw, 4.8rem);
-  background:
-    radial-gradient(ellipse 56% 52% at 78% 38%, color-mix(in srgb, var(--wl-accent) 16%, transparent), transparent 70%),
-    radial-gradient(ellipse 40% 42% at 14% 85%, color-mix(in srgb, var(--pt-pop-yellow) 9%, transparent), transparent 72%);
+  padding-block: clamp(3rem, 5vw, 4.9rem) clamp(3.2rem, 5vw, 4.8rem);
 }
 
-/* Pop-Art Halftone Corner Block in Hero */
-.pt-hero::after {
-  content: "";
+/* Subtle Diagonal TDK / Prism Spectrum Beam sweeping behind the right side (like ARC Raiders Companion & VHS poster) */
+.pt-hero-beam {
   position: absolute;
-  top: 1.5rem;
-  right: max(1rem, calc((100% - 76rem) / 2 - 2rem));
-  width: 14rem;
-  height: 14rem;
-  background-image: radial-gradient(var(--pt-halftone-strong) 2px, transparent 2px);
-  background-size: 10px 10px;
+  top: -12%;
+  right: 8%;
+  width: 34rem;
+  height: 140%;
+  transform: rotate(22deg);
   pointer-events: none;
-  opacity: 0.7;
   z-index: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0% 34%,
+    rgba(234, 63, 54, 0.22) 34% 40%,
+    rgba(245, 195, 50, 0.2) 40% 46%,
+    rgba(43, 214, 133, 0.22) 46% 52%,
+    rgba(42, 184, 230, 0.18) 52% 58%,
+    transparent 58%
+  );
+  filter: blur(18px);
+}
+
+[data-wl-theme="legato"] .pt-hero-beam {
+  opacity: 0.55;
+  filter: blur(2px);
 }
 
 .pt-hero-grid {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.16fr);
   align-items: center;
-  gap: clamp(2.2rem, 4.5vw, 4rem);
+  gap: clamp(2rem, 4vw, 3.6rem);
 }
 
 .pt-hero-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1.1rem;
+  gap: 1.05rem;
 }
 
 .pt-hero-eyebrow {
@@ -226,50 +273,36 @@ img {
 
 .pt-hero-eyebrow .wl-tag {
   font-family: var(--wl-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.03em;
-  box-shadow: 3px 3px 0 var(--pt-ink);
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
 }
 
 .pt-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: var(--wl-accent);
-  box-shadow: 0 0 8px var(--wl-accent);
+  box-shadow: 0 0 8px rgba(43, 214, 133, 0.6);
 }
 
 .pt-hero h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 4.1vw, 3.5rem);
+  font-size: clamp(2.15rem, 4vw, 3.4rem);
   font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.04em;
+  line-height: 1.07;
+  letter-spacing: -0.038em;
   color: var(--wl-text);
   text-wrap: balance;
 }
 
-/* Pop-Art Highlight Accent on Hero Headline */
-.pt-hero h1 .pt-pop-highlight {
-  display: inline;
+.pt-hero h1 .pt-accent-word {
   color: var(--wl-text-accent);
-  text-decoration: underline;
-  text-decoration-color: var(--pt-pop-yellow);
-  text-decoration-thickness: 4px;
-  text-underline-offset: 6px;
-}
-
-[data-wl-theme="legato"] .pt-hero h1 .pt-pop-highlight {
-  color: #056b43;
-  background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--wl-accent) 42%, transparent) 58%);
-  text-decoration: none;
-  padding-inline: 2px;
 }
 
 .pt-hero-lead {
   margin: 0;
   max-width: 34rem;
-  font-size: clamp(1rem, 1.25vw, 1.1rem);
+  font-size: clamp(0.98rem, 1.2vw, 1.08rem);
   line-height: 1.6;
   color: var(--wl-text-2);
   text-wrap: pretty;
@@ -279,7 +312,7 @@ img {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.75rem;
   margin-top: 0.25rem;
 }
 
@@ -290,7 +323,7 @@ img {
 
 .pt-hero-meta {
   font-family: var(--wl-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--wl-text-3);
   display: flex;
   flex-wrap: wrap;
@@ -299,44 +332,46 @@ img {
 }
 
 .pt-hero-meta a {
-  color: var(--wl-text-accent);
+  color: var(--wl-text);
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 0.25em;
+  text-decoration-color: var(--wl-border-2);
+  text-underline-offset: 0.28em;
+}
+
+.pt-hero-meta a:hover {
+  color: var(--wl-text-accent);
+  text-decoration-color: var(--wl-accent);
 }
 
 .pt-hero-meta code {
   font-family: var(--wl-mono);
-  font-size: 0.78rem;
-  color: var(--wl-text);
+  font-size: 0.76rem;
+  color: var(--wl-text-2);
   background: var(--wl-bg-soft);
-  border: 1.5px solid var(--wl-border);
-  padding: 0.08rem 0.4rem;
+  border: 1px solid var(--wl-border);
+  padding: 0.06rem 0.38rem;
   border-radius: var(--wl-radius-sm);
 }
 
-/* ---------- Retro-Futurist CRT Console Monitor Frame ---------- */
+/* ---------- Neutral Industrial Console Frame for Hero Screenshot ---------- */
 .pt-window-stage {
   position: relative;
 }
 
-/* Pop-Art Offset Halftone Backing Plate */
-.pt-window-stage::before {
-  content: "";
+/* Vertical Cassette Catalog Code on the right margin (ARC Raiders VHS poster nod) */
+.pt-catalog-stamp {
   position: absolute;
-  inset: 14px -14px -14px 14px;
-  border-radius: var(--wl-radius-xl);
-  border: var(--pt-border-w) solid var(--wl-accent-border);
-  background-color: var(--wl-accent-soft);
-  background-image: radial-gradient(var(--pt-halftone-strong) 1.6px, transparent 1.6px);
-  background-size: 8px 8px;
-  z-index: 0;
-}
-
-[data-wl-theme="legato"] .pt-window-stage::before {
-  border-color: var(--pt-ink);
-  background-color: var(--wl-accent);
-  background-image: radial-gradient(rgba(19, 36, 28, 0.24) 1.6px, transparent 1.6px);
+  top: 0.4rem;
+  right: -1.75rem;
+  writing-mode: vertical-rl;
+  font-family: var(--wl-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--wl-text-3);
+  text-transform: uppercase;
+  user-select: none;
 }
 
 .pt-window-frame {
@@ -346,12 +381,7 @@ img {
   overflow: hidden;
   background: var(--wl-bg-raised);
   border: var(--pt-border-w) solid var(--wl-border-2);
-  box-shadow: 6px 6px 0 var(--pt-ink);
-}
-
-[data-wl-theme="legato"] .pt-window-frame {
-  border-color: var(--pt-ink);
-  box-shadow: 6px 6px 0 var(--pt-ink);
+  box-shadow: var(--wl-shadow-pop);
 }
 
 .pt-bezel-bar {
@@ -359,84 +389,104 @@ img {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.52rem 0.85rem;
+  padding: 0.5rem 0.85rem;
   background: var(--pt-bezel-bg);
-  border-bottom: var(--pt-border-w) solid var(--wl-border);
+  border-bottom: 1px solid var(--wl-border);
   font-family: var(--wl-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  color: #a9c4b7;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #9ba3b4;
   text-transform: uppercase;
 }
 
-.pt-bezel-leds {
+/* Miniature 4-color Cassette Spectrum Pill inside bezel */
+.pt-spectrum-bars {
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 3px;
 }
 
-.pt-led {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(0, 0, 0, 0.45);
+.pt-spectrum-bars i {
+  display: block;
+  width: 12px;
+  height: 4px;
+  border-radius: 1px;
 }
 
-.pt-led--coral { background: var(--pt-pop-coral); }
-.pt-led--yellow { background: var(--pt-pop-yellow); }
-.pt-led--mint { background: var(--wl-accent); }
+.pt-spectrum-bars i:nth-child(1) { background: var(--pt-spec-red); }
+.pt-spectrum-bars i:nth-child(2) { background: var(--pt-spec-yellow); }
+.pt-spectrum-bars i:nth-child(3) { background: var(--pt-spec-green); }
+.pt-spectrum-bars i:nth-child(4) { background: var(--pt-spec-cyan); }
 
 .pt-bezel-pill {
   padding: 1px 7px;
   border-radius: 3px;
-  background: var(--wl-accent);
-  color: #051610;
-  font-size: 0.66rem;
-  font-weight: 800;
+  background: rgba(242, 237, 226, 0.1);
+  border: 1px solid rgba(242, 237, 226, 0.22);
+  color: #f2ede2;
+  font-size: 0.65rem;
+  font-weight: 700;
 }
 
 .pt-window-frame img {
   width: 100%;
+  height: auto;
   display: block;
 }
 
-/* ---------- Retro Instrument Telemetry Strip ---------- */
+/* ---------- HUD Telemetry Plates (ARC Raiders Squad-Bar Style) ---------- */
 .pt-metrics {
-  border-top: var(--pt-border-w) solid var(--pt-rule);
-  padding-block: 2.25rem;
-  background: color-mix(in srgb, var(--wl-bg-raised) 70%, var(--wl-bg));
+  border-top: 1px solid var(--pt-rule);
+  padding-block: 2rem;
+  background: var(--pt-tint);
 }
 
 .pt-metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: 1rem;
 }
 
 .pt-metric {
   position: relative;
-  padding: 1.05rem 1.1rem 1.1rem;
+  padding: 1rem 1.1rem;
   background: var(--wl-bg-raised);
-  border: var(--pt-border-w) solid var(--wl-border);
+  border: 1px solid var(--wl-border);
   border-radius: var(--wl-radius-lg);
-  box-shadow: 4px 4px 0 var(--pt-ink);
-  overflow: hidden;
 }
 
-.pt-metric::before {
+/* ARC Raiders dual vertical HUD color bar (`||`) */
+.pt-metric-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.pt-hud-bars {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+
+.pt-hud-bars::before,
+.pt-hud-bars::after {
   content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--wl-accent);
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--pt-spec-green);
 }
 
-.pt-metric:nth-child(2)::before { background: var(--pt-pop-yellow); }
-.pt-metric:nth-child(3)::before { background: var(--pt-pop-cyan); }
-.pt-metric:nth-child(4)::before { background: var(--pt-pop-coral); }
+.pt-metric:nth-child(2) .pt-hud-bars::before,
+.pt-metric:nth-child(2) .pt-hud-bars::after { background: var(--pt-spec-yellow); }
+
+.pt-metric:nth-child(3) .pt-hud-bars::before,
+.pt-metric:nth-child(3) .pt-hud-bars::after { background: var(--pt-spec-cyan); }
+
+.pt-metric:nth-child(4) .pt-hud-bars::before,
+.pt-metric:nth-child(4) .pt-hud-bars::after { background: var(--pt-spec-red); }
 
 .pt-metric-code {
   font-family: var(--wl-mono);
@@ -445,40 +495,41 @@ img {
   letter-spacing: 0.09em;
   color: var(--wl-text-3);
   text-transform: uppercase;
-  margin-bottom: 0.35rem;
 }
 
 .pt-metric-val {
-  font-size: 1.65rem;
+  font-size: 1.55rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.12;
+  line-height: 1.14;
   color: var(--wl-text);
   font-variant-numeric: tabular-nums;
 }
 
 .pt-metric-val b {
-  color: var(--wl-text-accent);
+  color: var(--wl-text);
   font-weight: 700;
+}
+
+.pt-metric:first-child .pt-metric-val b {
+  color: var(--wl-text-accent);
 }
 
 .pt-metric-lbl {
   margin-top: 0.35rem;
-  font-size: 0.855rem;
+  font-size: 0.85rem;
   color: var(--wl-text-2);
   line-height: 1.45;
 }
 
 /* ---------- Sections ---------- */
 .pt-section {
-  padding-block: clamp(3.2rem, 5.4vw, 5.2rem);
-  border-top: var(--pt-border-w) solid var(--pt-rule);
+  padding-block: clamp(3rem, 5.2vw, 4.9rem);
+  border-top: 1px solid var(--pt-rule);
 }
 
 .pt-section--tinted {
-  background-color: var(--pt-tint);
-  background-image: radial-gradient(var(--pt-halftone) 1.5px, transparent 1.5px);
-  background-size: 14px 14px;
+  background: var(--pt-tint);
 }
 
 .pt-section-head {
@@ -486,72 +537,70 @@ img {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1.5rem;
-  margin-bottom: clamp(1.9rem, 3vw, 2.7rem);
+  margin-bottom: clamp(1.75rem, 3vw, 2.4rem);
 }
 
 .pt-section-head h2,
 .pt-tray-title {
   margin: 0;
-  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
   font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+  letter-spacing: -0.038em;
+  line-height: 1.12;
   color: var(--wl-text);
 }
 
 .pt-section-head p {
-  margin: 0.55rem 0 0;
+  margin: 0.5rem 0 0;
   max-width: 39rem;
   color: var(--wl-text-2);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
 }
 
 .pt-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  margin-bottom: 0.6rem;
-  padding: 2px 9px;
-  border-radius: var(--wl-radius-sm);
-  background: var(--wl-accent-soft);
-  border: 1.5px solid var(--wl-accent-border);
+  margin-bottom: 0.55rem;
   font-family: var(--wl-mono);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--wl-text-accent);
+  color: var(--wl-text-3);
 }
 
 .pt-text-link {
-  color: var(--wl-text-accent);
-  font-size: 0.92rem;
+  color: var(--wl-text);
+  font-size: 0.9rem;
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.25em;
+  text-decoration-color: var(--wl-border-2);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.28em;
   white-space: nowrap;
 }
 
 .pt-text-link:hover {
-  color: var(--wl-accent-hover);
+  color: var(--wl-text-accent);
+  text-decoration-color: var(--wl-accent);
 }
 
-/* ---------- 8-Module Retro-Pop Cards ---------- */
+/* ---------- 8-Module Grid (ARC Raiders Inventory Tile Aesthetics) ---------- */
 .pt-modules-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .pt-mod-card {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 1.05rem;
-  padding: 1.35rem;
+  gap: 1rem;
+  padding: 1.25rem;
   background: var(--wl-bg-raised);
-  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+  transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
 }
 
 .pt-mod-card.wl-card--hoverable {
@@ -559,14 +608,9 @@ img {
 }
 
 .pt-mod-card.wl-card--hoverable:hover {
-  transform: translate(-3px, -3px);
-  border-color: var(--wl-accent);
-  box-shadow: 7px 7px 0 var(--pt-shadow-accent-bright);
-}
-
-[data-wl-theme="legato"] .pt-mod-card.wl-card--hoverable:hover {
-  border-color: var(--pt-ink);
-  box-shadow: 7px 7px 0 var(--wl-accent);
+  transform: translateY(-2px);
+  border-color: var(--wl-text);
+  background: color-mix(in srgb, var(--wl-bg-soft) 55%, var(--wl-bg-raised));
 }
 
 .pt-mod-num {
@@ -574,39 +618,48 @@ img {
   top: 0.85rem;
   right: 0.95rem;
   font-family: var(--wl-mono);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.68rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--wl-text-3);
-  padding: 1px 6px;
-  border-radius: 3px;
-  border: 1.5px solid var(--wl-border);
-  background: var(--wl-bg-soft);
 }
 
-.pt-mod-card:hover .pt-mod-num {
-  background: var(--wl-accent);
-  border-color: var(--pt-ink);
-  color: var(--wl-on-accent);
-}
-
+/* Inventory Slot Icon Tile with ARC Raiders Bottom-Left Rarity Triangle */
 .pt-mod-icon {
-  flex: 0 0 3.6rem;
-  width: 3.6rem;
-  height: 3.6rem;
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 3.7rem;
+  width: 3.7rem;
+  height: 3.7rem;
   border-radius: var(--wl-radius);
-  background-color: var(--wl-bg-soft);
-  background-image: radial-gradient(var(--pt-halftone) 1.2px, transparent 1.2px);
-  background-size: 7px 7px;
-  border: var(--pt-border-w) solid var(--wl-border);
-  box-shadow: 3px 3px 0 var(--pt-ink);
+  background: var(--wl-bg-soft);
+  border: 1px solid var(--wl-border);
   display: grid;
   place-items: center;
 }
 
+.pt-mod-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--pt-slot-color, var(--pt-spec-green));
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  opacity: 0.9;
+}
+
+.pt-mod-icon--green { --pt-slot-color: var(--pt-spec-green); }
+.pt-mod-icon--cyan  { --pt-slot-color: var(--pt-spec-cyan); }
+.pt-mod-icon--amber { --pt-slot-color: var(--pt-spec-yellow); }
+.pt-mod-icon--red   { --pt-slot-color: var(--pt-spec-red); }
+
 .pt-mod-icon img {
-  width: 2.45rem;
-  height: 2.45rem;
+  position: relative;
+  z-index: 1;
+  width: 2.35rem;
+  height: 2.35rem;
   object-fit: contain;
 }
 
@@ -614,21 +667,21 @@ img {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding-inline-end: 3.6rem;
+  gap: 0.42rem;
+  padding-inline-end: 3.1rem;
 }
 
 .pt-mod-body h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   color: var(--wl-text);
 }
 
 .pt-mod-body p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   color: var(--wl-text-2);
   line-height: 1.54;
 }
@@ -636,25 +689,42 @@ img {
 .pt-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.42rem;
-  margin-top: 0.3rem;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
 }
 
 .pt-tags .wl-tag {
   font-family: var(--wl-mono);
-  font-size: 0.72rem;
+  font-size: 0.71rem;
 }
 
-/* ---------- Mini Tray Retro-Pop Spotlight ---------- */
+/* Crisp ARC Raiders Square Keycap Badge (like `[H]` `[F]` `[Q]` in HUD screenshot) */
+.pt-keycap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--pt-keycap-bg);
+  color: var(--pt-keycap-text);
+  font-family: var(--wl-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+}
+
+/* ---------- Mini Tray Spotlight ---------- */
 .pt-tray-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   align-items: center;
-  gap: clamp(2.2rem, 5vw, 4.5rem);
+  gap: clamp(2rem, 5vw, 4.5rem);
 }
 
 .pt-tray-lead {
-  margin: 0.8rem 0 0;
+  margin: 0.75rem 0 0;
   color: var(--wl-text-2);
   max-width: 35rem;
 }
@@ -662,33 +732,26 @@ img {
 .pt-checklist {
   list-style: none;
   padding: 0;
-  margin: 1.5rem 0 0;
+  margin: 1.45rem 0 0;
   display: grid;
-  gap: 0.78rem;
+  gap: 0.72rem;
 }
 
 .pt-checklist li {
   display: flex;
   align-items: flex-start;
-  gap: 0.72rem;
-  font-size: 0.95rem;
+  gap: 0.7rem;
+  font-size: 0.94rem;
   color: var(--wl-text);
 }
 
 .pt-checklist li::before {
-  content: "✓";
-  flex: 0 0 1.45rem;
-  height: 1.45rem;
-  border-radius: var(--wl-radius-sm);
+  content: "";
+  flex: 0 0 8px;
+  height: 8px;
+  margin-top: 0.48rem;
+  border-radius: 2px;
   background: var(--wl-accent);
-  border: 1.5px solid var(--pt-ink);
-  box-shadow: 2px 2px 0 var(--pt-ink);
-  color: var(--wl-on-accent);
-  display: grid;
-  place-items: center;
-  font-size: 0.78rem;
-  font-weight: 800;
-  margin-top: 0.1rem;
 }
 
 .pt-checklist code {
@@ -698,85 +761,42 @@ img {
 }
 
 .pt-tray-media {
-  position: relative;
   display: flex;
   justify-content: center;
 }
 
 .pt-tray-stage {
   position: relative;
-  max-width: 22rem;
+  max-width: 21.5rem;
   width: 100%;
-}
-
-.pt-tray-stage::before {
-  content: "";
-  position: absolute;
-  inset: 12px -12px -12px 12px;
-  border-radius: var(--wl-radius-xl);
-  border: var(--pt-border-w) solid var(--wl-accent-border);
-  background-color: var(--pt-pop-yellow-soft);
-  background-image: radial-gradient(var(--pt-halftone-strong) 1.5px, transparent 1.5px);
-  background-size: 8px 8px;
-  z-index: 0;
-}
-
-[data-wl-theme="legato"] .pt-tray-stage::before {
-  border-color: var(--pt-ink);
-  background-color: var(--pt-pop-yellow);
 }
 
 .pt-tray-stage img {
-  position: relative;
-  z-index: 1;
   width: 100%;
+  height: auto;
   border-radius: var(--wl-radius-xl);
   border: var(--pt-border-w) solid var(--wl-border-2);
-  box-shadow: 6px 6px 0 var(--pt-ink);
+  box-shadow: var(--wl-shadow-pop);
 }
 
-[data-wl-theme="legato"] .pt-tray-stage img {
-  border-color: var(--pt-ink);
-}
-
-/* Pop-Art Angled Sticker Stamp */
-.pt-pop-sticker {
-  position: absolute;
-  top: -0.9rem;
-  right: -0.85rem;
-  z-index: 2;
-  padding: 0.35rem 0.72rem;
-  border-radius: var(--wl-radius-sm);
-  background: var(--pt-sticker-bg);
-  color: var(--pt-sticker-text);
-  border: var(--pt-border-w) solid var(--pt-ink);
-  box-shadow: 3px 3px 0 var(--pt-ink);
-  font-family: var(--wl-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transform: rotate(3.5deg);
-}
-
-/* ---------- Install / Distribution Band ---------- */
+/* ---------- Install Band + Iconic Warm-Cream ARC Raiders Inspector Card! ---------- */
 .pt-install-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: start;
-  gap: clamp(2rem, 5vw, 4rem);
+  gap: clamp(2rem, 4.5vw, 4rem);
 }
 
 .pt-install-copy h2 {
   margin: 0 0 0.75rem;
-  font-size: clamp(1.75rem, 2.9vw, 2.45rem);
+  font-size: clamp(1.7rem, 2.8vw, 2.35rem);
   font-weight: 700;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.038em;
   line-height: 1.12;
 }
 
 .pt-install-copy p {
-  margin: 0 0 1.35rem;
+  margin: 0 0 1.3rem;
   color: var(--wl-text-2);
   max-width: 32rem;
 }
@@ -784,72 +804,160 @@ img {
 .pt-install-copy code {
   font-family: var(--wl-mono);
   font-size: 0.86em;
-  color: var(--wl-text-accent);
+  color: var(--wl-text);
+  background: var(--wl-bg-soft);
+  padding: 0.06rem 0.35rem;
+  border-radius: 3px;
 }
 
 .pt-command {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.55rem 0.6rem 0.55rem 1rem;
-  min-height: 3.4rem;
-  border: var(--pt-border-w) solid var(--wl-border-2);
+  padding: 0.5rem 0.55rem 0.5rem 0.95rem;
+  min-height: 3.25rem;
+  border: 1.5px solid var(--wl-border);
   border-radius: var(--wl-radius);
   background: var(--wl-bg-raised);
-  box-shadow: 5px 5px 0 var(--pt-ink);
-}
-
-[data-wl-theme="legato"] .pt-command {
-  border-color: var(--pt-ink);
 }
 
 .pt-command code {
   font-family: var(--wl-mono);
-  font-size: 0.82rem;
-  color: var(--wl-text);
+  font-size: 0.8rem;
+  color: var(--wl-text-2);
+  background: none;
+  padding: 0;
   overflow-wrap: anywhere;
   flex: 1;
 }
 
 .pt-command .pt-prompt {
-  color: var(--pt-pop-yellow);
+  color: var(--pt-spec-yellow);
   font-family: var(--wl-mono);
   font-weight: 800;
   user-select: none;
 }
 
-[data-wl-theme="legato"] .pt-command .pt-prompt {
-  color: #06784b;
-}
-
 .pt-install-cards {
   display: grid;
-  gap: 1.05rem;
+  gap: 1rem;
 }
 
-.pt-dist-card {
+/* Iconic High-Contrast Warm Cream Inspector Card (Exact ARC Raiders "COOLANT" Card Vibe!) */
+.pt-inspector-card {
   position: relative;
-  padding: 1.25rem 1.3rem 1.25rem 1.5rem;
+  border-radius: var(--wl-radius-lg);
+  background: var(--pt-cream);
+  color: var(--pt-cream-ink);
+  border: 1.5px solid var(--pt-cream-border);
+  box-shadow: var(--wl-shadow-pop);
+  overflow: hidden;
+}
+
+.pt-inspector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 1.2rem;
+  background: var(--pt-cream-2);
+  border-bottom: 1px solid var(--pt-cream-border);
+  font-family: var(--wl-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pt-cream-ink);
+}
+
+.pt-inspector-body {
+  padding: 1.2rem 1.2rem 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.pt-inspector-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+
+.pt-inspector-pill {
+  font-family: var(--wl-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--pt-spec-green);
+  color: #07140d;
+}
+
+.pt-inspector-pill--alt {
+  background: var(--pt-spec-cyan);
+  color: #07141a;
+}
+
+.pt-inspector-card h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--pt-cream-ink);
+}
+
+.pt-inspector-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--pt-cream-muted);
+}
+
+.pt-inspector-card .wl-btn--primary {
+  flex: none;
+  background: var(--pt-cream-ink);
+  color: var(--pt-cream);
+  border-color: var(--pt-cream-ink);
+  box-shadow: none;
+}
+
+.pt-inspector-card .wl-btn--primary:hover {
+  background: var(--pt-spec-green);
+  color: #07140d;
+  border-color: var(--pt-spec-green);
+}
+
+/* 3-Column Divided Bottom Spec Footer (Exact nod to `1/3 | 2 KG | 640` in ARC Raiders!) */
+.pt-inspector-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--pt-cream-border);
+  font-family: var(--wl-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--pt-cream-ink);
+}
+
+.pt-inspector-specs span {
+  padding: 0.55rem 0.75rem;
+  text-align: center;
+}
+
+.pt-inspector-specs span + span {
+  border-left: 1px solid var(--pt-cream-border);
+}
+
+/* Neutral Secondary Distribution Card (Portable ZIP) */
+.pt-dist-card {
+  padding: 1.15rem 1.25rem;
   background: var(--wl-bg-raised);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  overflow: hidden;
-}
-
-.pt-dist-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 6px;
-  background: var(--wl-accent);
-}
-
-.pt-dist-card--alt::before {
-  background: var(--pt-pop-cyan);
 }
 
 .pt-dist-head {
@@ -857,28 +965,22 @@ img {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .pt-dist-card h3 {
   margin: 0;
-  font-size: 1.04rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
 .pt-dist-card p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--wl-text-2);
 }
 
-.pt-dist-card code {
-  font-family: var(--wl-mono);
-  font-size: 0.84em;
-  color: var(--wl-text-accent);
-}
-
-/* ---------- FAQ (Official Legato .wl-acc in Retro-Pop Frame) ---------- */
+/* ---------- FAQ (Official Legato .wl-acc) ---------- */
 .pt-faq-wrap {
   max-width: 52rem;
 }
@@ -891,41 +993,44 @@ img {
 .pt-faq-wrap .wl-acc__summary {
   cursor: pointer;
   justify-content: flex-start;
-  font-weight: 650;
-  font-size: 0.98rem;
+  font-weight: 600;
+  font-size: 0.96rem;
   color: var(--wl-text);
-  padding-block: 1rem;
+  padding-block: 0.95rem;
 }
 
 .pt-faq-idx {
   font-family: var(--wl-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
   border-radius: 3px;
-  background: var(--wl-accent-soft);
-  border: 1.5px solid var(--wl-accent-border);
-  color: var(--wl-text-accent);
+  background: var(--wl-bg-soft);
+  border: 1px solid var(--wl-border);
+  color: var(--wl-text-2);
   flex: none;
 }
 
 .wl-acc__item[open] .pt-faq-idx {
-  background: var(--wl-accent);
-  border-color: var(--pt-ink);
-  color: var(--wl-on-accent);
+  background: var(--wl-text);
+  border-color: var(--wl-text);
+  color: var(--wl-bg);
 }
 
 .pt-faq-wrap .wl-acc__body {
   color: var(--wl-text-2);
-  font-size: 0.93rem;
+  font-size: 0.92rem;
   line-height: 1.62;
-  padding-inline-start: 3.35rem;
+  padding-inline-start: 3.2rem;
 }
 
 .pt-faq-wrap code {
   font-family: var(--wl-mono);
   font-size: 0.85em;
-  color: var(--wl-text-accent);
+  color: var(--wl-text);
+  background: var(--wl-bg-soft);
+  padding: 0.05rem 0.35rem;
+  border-radius: 3px;
 }
 
 .wl-acc__chevron {
@@ -938,56 +1043,60 @@ details[open] .wl-acc__chevron {
   transform: rotate(180deg);
 }
 
-/* ---------- Closing Pop-Art Callout ---------- */
+/* ---------- Closing Cassette Poster Callout ---------- */
 .pt-author-note {
   position: relative;
-  padding: clamp(1.6rem, 3vw, 2.4rem);
+  padding: clamp(1.6rem, 3vw, 2.5rem);
   border-radius: var(--wl-radius-xl);
-  border: var(--pt-border-w) solid var(--wl-border-2);
-  background-color: var(--wl-bg-raised);
-  background-image: radial-gradient(var(--pt-halftone) 1.3px, transparent 1.3px);
-  background-size: 16px 16px;
-  box-shadow: 7px 7px 0 var(--pt-shadow-accent);
-  max-width: 52rem;
+  border: 1.5px solid var(--wl-border);
+  background: var(--wl-bg-raised);
+  max-width: 56rem;
   overflow: hidden;
 }
 
-[data-wl-theme="legato"] .pt-author-note {
-  border-color: var(--pt-ink);
-  box-shadow: 7px 7px 0 var(--pt-ink);
-}
-
-.pt-author-note::before {
+/* Diagonal TDK Ribbon Accent inside bottom-right of closing poster */
+.pt-author-note::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 7px;
-  background: linear-gradient(180deg, var(--wl-accent) 0% 55%, var(--pt-pop-yellow) 55% 82%, var(--pt-pop-coral) 82% 100%);
+  right: -28px;
+  bottom: -28px;
+  width: 170px;
+  height: 170px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    transparent 0 42%,
+    var(--pt-spec-red) 42% 48%,
+    var(--pt-spec-yellow) 48% 54%,
+    var(--pt-spec-green) 54% 60%,
+    var(--pt-spec-cyan) 60% 66%,
+    transparent 66%
+  );
+  opacity: 0.85;
 }
 
 .pt-author-note h2 {
-  margin: 0 0 0.7rem;
-  font-size: clamp(1.5rem, 2.5vw, 2.15rem);
+  margin: 0 0 0.65rem;
+  font-size: clamp(1.45rem, 2.4vw, 2.1rem);
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.15;
+  max-width: 38rem;
 }
 
 .pt-author-note p {
-  margin: 0 0 1.35rem;
+  margin: 0 0 1.3rem;
   color: var(--wl-text-2);
-  max-width: 40rem;
+  max-width: 38rem;
 }
 
 /* ---------- Footer ---------- */
 .pt-footer {
-  border-top: var(--pt-border-w) solid var(--pt-rule);
-  padding-block: 2rem 2.7rem;
-  font-size: 0.88rem;
+  border-top: 1px solid var(--pt-rule);
+  padding-block: 1.85rem 2.5rem;
+  font-size: 0.86rem;
   color: var(--wl-text-3);
-  background: var(--wl-bg-raised);
+  background: var(--wl-bg);
 }
 
 .pt-footer-inner {
@@ -1002,7 +1111,7 @@ details[open] .wl-acc__chevron {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
+  gap: 0.5rem 1.4rem;
 }
 
 .pt-footer nav a {
@@ -1012,11 +1121,17 @@ details[open] .wl-acc__chevron {
 }
 
 .pt-footer nav a:hover {
-  color: var(--wl-text-accent);
+  color: var(--wl-text);
   text-decoration: underline;
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 64rem) {
+  .pt-catalog-stamp {
+    display: none;
+  }
+}
+
 @media (max-width: 60rem) {
   .pt-hero-grid,
   .pt-tray-grid,
@@ -1033,9 +1148,6 @@ details[open] .wl-acc__chevron {
     flex-direction: column;
     align-items: flex-start;
   }
-  .pt-window-stage::before {
-    inset: 10px -8px -10px 10px;
-  }
 }
 
 @media (max-width: 44rem) {
@@ -1046,6 +1158,7 @@ details[open] .wl-acc__chevron {
   .pt-metrics-grid {
     grid-template-columns: 1fr;
   }
+  .pt-inspector-body,
   .pt-dist-card {
     flex-direction: column;
     align-items: flex-start;
@@ -1059,7 +1172,6 @@ details[open] .wl-acc__chevron {
   .pt-mod-num {
     position: static;
     align-self: flex-start;
-    margin-bottom: 0.25rem;
   }
   .pt-faq-wrap .wl-acc__body {
     padding-inline-start: var(--wl-accordion-padding-inline);
