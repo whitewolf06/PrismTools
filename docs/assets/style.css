@@ -83,13 +83,13 @@ img {
   height: 2.45rem;
   display: grid;
   place-items: center;
-  filter: drop-shadow(2px 2px 0 var(--pt-shadow-color));
+  filter: drop-shadow(1.5px 1.5px 0 var(--pt-shadow-color));
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
 }
 
 .pt-brand:hover .pt-brand-tile {
   transform: translate(-1px, -1px) rotate(-3deg);
-  filter: drop-shadow(3px 3px 0 var(--pt-spot-green));
+  filter: drop-shadow(2.5px 2.5px 0 var(--pt-spot-green));
 }
 
 .pt-brand-tile img {
@@ -170,7 +170,7 @@ img {
   border: var(--pt-border-w) solid var(--wl-palette-border);
   background: var(--wl-bg-raised);
   color: var(--wl-text-2);
-  box-shadow: 2px 2px 0 var(--pt-shadow-color);
+  box-shadow: 1.5px 1.5px 0 var(--pt-shadow-color);
   cursor: pointer;
   transition:
     transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
@@ -185,7 +185,7 @@ img {
   color: var(--wl-text);
   background: var(--wl-bg-soft);
   transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--pt-shadow-color);
+  box-shadow: 2.5px 2.5px 0 var(--pt-shadow-color);
 }
 
 .pt-theme-btn:hover .pt-icon {
@@ -198,7 +198,59 @@ img {
 
 .pt-theme-btn:active {
   transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 var(--pt-shadow-color);
+  box-shadow: 0 0 0 var(--pt-shadow-color);
+}
+
+/* Dedicated Tactile GitHub External Link Button (Right of Download CTA) */
+.pt-gh-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--wl-radius);
+  border: var(--pt-border-w) solid var(--wl-palette-border);
+  background: var(--wl-bg-raised);
+  color: var(--wl-text);
+  box-shadow: 1.5px 1.5px 0 var(--pt-shadow-color);
+  text-decoration: none;
+  position: relative;
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    background 0.14s ease;
+}
+
+.pt-gh-btn svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pt-gh-btn:hover {
+  border-color: var(--wl-text);
+  background: var(--wl-bg-soft);
+  color: var(--wl-text);
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--pt-shadow-color);
+}
+
+.pt-gh-btn:hover svg {
+  transform: scale(1.08);
+}
+
+.pt-gh-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--pt-shadow-color);
+}
+
+.pt-gh-mark {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+  flex: none;
 }
 
 [data-wl-theme="legato"] .pt-for-dark,
@@ -391,8 +443,8 @@ img {
 }
 
 .pt-window-frame:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 var(--pt-shadow-color);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--pt-shadow-color);
 }
 
 .pt-bezel-bar {
@@ -478,8 +530,8 @@ img {
 .pt-metric:nth-child(4) { --pt-card-accent: var(--pt-spot-coral); }
 
 .pt-metric:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--pt-card-accent);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--pt-card-accent);
   border-color: var(--pt-card-accent);
 }
 
@@ -650,9 +702,9 @@ img {
 }
 
 .pt-mod-card.wl-card--hoverable:hover {
-  transform: translate(-2px, -2px);
+  transform: translate(-1px, -1px);
   border-color: var(--pt-card-accent);
-  box-shadow: 6px 6px 0 var(--pt-card-accent);
+  box-shadow: 3px 3px 0 var(--pt-card-accent);
 }
 
 [data-wl-theme="legato"] .pt-mod-card.wl-card--hoverable:hover {
@@ -837,8 +889,8 @@ img {
 }
 
 .pt-tray-stage img:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 var(--pt-shadow-color);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--pt-shadow-color);
 }
 
 /* ---------- Install Band + High-Contrast Warm Cream Inspector Card ---------- */
@@ -919,16 +971,16 @@ img {
 }
 
 .pt-inspector-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 var(--pt-spot-green);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--pt-spot-green);
 }
 
 [data-wl-theme="legato"] .pt-inspector-card {
-  box-shadow: 6px 6px 0 var(--pt-spot-green);
+  box-shadow: 3px 3px 0 var(--pt-spot-green);
 }
 
 [data-wl-theme="legato"] .pt-inspector-card:hover {
-  box-shadow: 8px 8px 0 var(--pt-spot-green);
+  box-shadow: 4px 4px 0 var(--pt-spot-green);
 }
 
 .pt-inspector-top {
@@ -997,21 +1049,21 @@ img {
   background: var(--pt-cream-ink);
   color: var(--pt-cream);
   border-color: var(--pt-cream-ink);
-  box-shadow: 3px 3px 0 rgba(17, 22, 32, 0.28);
+  box-shadow: 2px 2px 0 rgba(17, 22, 32, 0.28);
 }
 
 [data-wl-theme="legato"] .pt-inspector-card a.wl-btn--primary {
   background: var(--pt-spot-green);
   color: #06140d;
   border-color: var(--pt-spot-green);
-  box-shadow: 3px 3px 0 #090c12;
+  box-shadow: 2px 2px 0 #090c12;
 }
 
 .pt-inspector-card a.wl-btn--primary:hover {
   background: var(--pt-spot-green);
   color: #06140d;
   border-color: var(--pt-cream-ink);
-  box-shadow: 5px 5px 0 rgba(17, 22, 32, 0.35);
+  box-shadow: 3px 3px 0 rgba(17, 22, 32, 0.35);
 }
 
 .pt-inspector-specs {
@@ -1045,8 +1097,8 @@ img {
 }
 
 .pt-dist-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--pt-spot-cyan);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--pt-spot-cyan);
 }
 
 .pt-dist-head {

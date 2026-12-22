@@ -68,12 +68,12 @@
   --wl-radius-lg: 8px;
   --wl-radius-xl: 10px;
 
-  /* Visible Tactile Offset Shadows on Dark Background (Elevated Slate Plates — NOT invisible black!) */
+  /* Visible Refined Tactile Offset Shadows on Dark Background (2x slimmer) */
   --pt-shadow-color: #262f42;
   --pt-shadow-primary: #146942;
   --pt-shadow-btn-border: #68f0af;
-  --wl-shadow-card: 4px 4px 0 var(--pt-shadow-color);
-  --wl-shadow-pop: 6px 6px 0 var(--pt-shadow-color);
+  --wl-shadow-card: 2px 2px 0 var(--pt-shadow-color);
+  --wl-shadow-pop: 3px 3px 0 var(--pt-shadow-color);
   --wl-metric-segmented-shadow: none;
 
   /* Custom PrismTools Tokens */
@@ -155,12 +155,12 @@
   --wl-radius-lg: 8px;
   --wl-radius-xl: 10px;
 
-  /* Matching Print Ink Offset Shadows (Exact same geometry as Dark!) */
+  /* Matching Refined Print Ink Offset Shadows (Exact same geometry as Dark!) */
   --pt-shadow-color: #161c28;
   --pt-shadow-primary: #161c28;
   --pt-shadow-btn-border: #161c28;
-  --wl-shadow-card: 4px 4px 0 var(--pt-shadow-color);
-  --wl-shadow-pop: 6px 6px 0 var(--pt-shadow-color);
+  --wl-shadow-card: 2px 2px 0 var(--pt-shadow-color);
+  --wl-shadow-pop: 3px 3px 0 var(--pt-shadow-color);
   --wl-metric-segmented-shadow: none;
 
   /* Light: High-Contrast Charcoal Inspector Card */
@@ -196,7 +196,7 @@ a.wl-btn {
   font-weight: 650;
   letter-spacing: 0.005em;
   text-decoration: none;
-  box-shadow: 3px 3px 0 var(--pt-shadow-color);
+  box-shadow: 2px 2px 0 var(--pt-shadow-color);
   transition:
     transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
@@ -207,16 +207,16 @@ a.wl-btn {
 
 .wl-btn:hover,
 a.wl-btn:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--pt-shadow-color);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--pt-shadow-color);
   border-color: var(--wl-palette-border-2);
   background: var(--wl-palette-bg-soft);
 }
 
 .wl-btn:active,
 a.wl-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--pt-shadow-color);
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--pt-shadow-color);
 }
 
 /* Primary CTA Button — Same physical geometry + sheen sweep on hover */
@@ -225,7 +225,7 @@ a.wl-btn--primary {
   background: var(--wl-palette-action-primary-bg);
   border-color: var(--pt-shadow-btn-border);
   color: var(--wl-palette-action-primary-text);
-  box-shadow: 3px 3px 0 var(--pt-shadow-primary);
+  box-shadow: 2px 2px 0 var(--pt-shadow-primary);
 }
 
 .wl-btn--primary::after,
@@ -244,8 +244,8 @@ a.wl-btn--primary:hover {
   background: var(--wl-palette-action-primary-hover);
   border-color: var(--pt-shadow-btn-border);
   color: var(--wl-palette-action-primary-text);
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--pt-shadow-primary);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--pt-shadow-primary);
 }
 
 .wl-btn--primary:hover::after,
@@ -257,8 +257,8 @@ a.wl-btn--primary:hover::after {
 a.wl-btn--primary:active {
   background: var(--wl-palette-action-primary-active);
   color: var(--wl-palette-action-primary-text);
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--pt-shadow-primary);
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--pt-shadow-primary);
 }
 
 /* Secondary Button ("Код на GitHub", "Скачать ZIP") — EXACT twin of Primary in tactile structure! */
@@ -267,7 +267,7 @@ a.wl-btn--soft {
   background: var(--wl-palette-bg-raised);
   border-color: var(--wl-palette-border);
   color: var(--wl-palette-text);
-  box-shadow: 3px 3px 0 var(--pt-shadow-color);
+  box-shadow: 2px 2px 0 var(--pt-shadow-color);
 }
 
 .wl-btn--soft:hover,
@@ -275,14 +275,14 @@ a.wl-btn--soft:hover {
   background: var(--wl-palette-bg-soft);
   border-color: var(--wl-palette-text);
   color: var(--wl-palette-text);
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--pt-shadow-color);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--pt-shadow-color);
 }
 
 .wl-btn--soft:active,
 a.wl-btn--soft:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--pt-shadow-color);
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--pt-shadow-color);
 }
 
 /* Micro-motion for icons inside buttons */
@@ -357,7 +357,7 @@ a.wl-btn--soft:hover .pt-icon {
   background: var(--wl-palette-bg-raised);
   padding: 3px;
   border-radius: var(--wl-radius);
-  box-shadow: 2px 2px 0 var(--pt-shadow-color);
+  box-shadow: 1.5px 1.5px 0 var(--pt-shadow-color);
 }
 
 .wl-segmented__item,
