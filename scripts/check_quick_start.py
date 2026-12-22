@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
@@ -383,10 +383,42 @@ def run(app, work, language, mode, export):
     editor = ScreenshotEditorWindow(home.grab(), str(work), mode, "cyan", parent=window)
     editor.show()
     render(editor, "editor")
+    canvas = editor.canvas
+    buttons = editor._tool_buttons
+    assert canvas._tool == "pen" and buttons["pen"].isChecked()
     editor._set_status("Скопировано в буфер обмена ✓  Можно вставлять (Ctrl+V)", "success")
     render(editor, "editor-copied")
     assert editor.status_lbl.contentsMargins().left() >= 12
     assert all(not b.icon().isNull() for b in editor._tool_buttons.values())
+    editor.resize(780, 500)
+    settle()
+    editor._fit_canvas()
+    render(editor, "editor-small")
+    for digit, kind in enumerate(("arrow", "rect", "highlight", "pen", "text", "blur", "crop"), 1):
+        btn = buttons[kind]
+        assert btn.cap.isVisible() and btn.cap.text() == str(digit)
+        assert btn.rect().contains(btn.cap.geometry())
+        QTest.keyClick(editor, Qt.Key(Qt.Key.Key_0 + digit))
+        assert canvas._tool == kind and [k for k, b in buttons.items() if b.isChecked()] == [kind]
+    QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
+    QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=QPoint(150, 120))
+    render(editor, "editor-crop")
+    assert editor.apply_crop_btn.isVisible()
+    QTest.keyClick(editor, Qt.Key.Key_5)
+    assert not canvas.has_pending_crop() and not editor.apply_crop_btn.isVisible()
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton)
+    edit = canvas._text_input
+    assert edit and edit.hasFocus()
+    QTest.keyClicks(edit, "1234567")
+    assert edit.text() == "1234567" and canvas._tool == "text"
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+    assert canvas._items[-1].text == "1234567"
+    QTest.keyClick(editor, Qt.Key.Key_2, Qt.KeyboardModifier.KeypadModifier)
+    assert canvas._tool == "rect"
+    buttons["pen"].click()
+    assert canvas._tool == "pen" and buttons["pen"].isChecked()
+    assert editor.width() == 780 and all(b.width() >= b.sizeHint().width() for b in buttons.values()), [
+        (b.text(), b.width(), b.sizeHint().width()) for b in buttons.values()]
     editor.close()
     home.key_box.findChild(QPushButton).click()
     settle()

@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .config import get_assets_dir, open_in_explorer, safe_is_dir, safe_is_file
+from .i18n import tr
 from .icons import bind_icon
 from .screenshot_capture import (
     copy_pixmap_to_clipboard,
@@ -70,6 +71,7 @@ THICKNESS_PRESETS: list[tuple[str, float]] = [
     ("L", 8.0),
 ]
 
+DEFAULT_TOOL = "pen"
 TOOL_DEFS: list[tuple[str, str, str, str]] = [
     ("arrow", "Стрелка", "Стрелка (1) — Shift фиксирует угол", "1"),
     ("rect", "Рамка", "Прямоугольник (2)", "2"),
@@ -257,7 +259,7 @@ class EditorCanvas(QWidget):
         self._theme = get_theme(theme_name, accent_name)
         self._font_family = load_legato_fonts()
 
-        self._tool: str = "arrow"
+        self._tool = DEFAULT_TOOL
         self._color: str = EDITOR_COLORS[0][0]
         self._width: float = THICKNESS_PRESETS[1][1]
         self._zoom: float = 1.0
@@ -467,6 +469,7 @@ class EditorCanvas(QWidget):
 
     def _cancel_inline_text(self) -> None:
         if self._text_input is not None:
+            self._text_input.hide()
             self._text_input.deleteLater()
             self._text_input = None
         self._text_anchor_img = None
@@ -476,9 +479,7 @@ class EditorCanvas(QWidget):
             return
         text = self._text_input.text().strip()
         anchor = self._text_anchor_img
-        self._text_input.deleteLater()
-        self._text_input = None
-        self._text_anchor_img = None
+        self._cancel_inline_text()
         if text and anchor is not None:
             self._push_undo_state()
             self._items.append(
@@ -649,6 +650,29 @@ class _EditorScrollArea(QScrollArea):
         super().wheelEvent(event)
 
 
+class _ToolButton(QPushButton):
+    """Show the key even when the pointer is over the canvas."""
+
+    def __init__(self, key: str, label: str, tip: str, digit: str) -> None:
+        super().__init__(" " + tr(label))
+        self.setObjectName("EditorTool")
+        self.setCheckable(True)
+        self.setAutoExclusive(True)
+        self.setAccessibleName(f"{tr(label)} ({digit})")
+        bind_icon(self, key, 16, variant="action")
+        self.setToolTip(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cap = QLabel(digit, self)
+        self.cap.setObjectName("EditorKey")
+        self.cap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.cap.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cap.setFixedSize(17, 19)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.cap.move(self.width() - self.cap.width() - 5, (self.height() - self.cap.height()) // 2)
+
+
 class ScreenshotEditorWindow(QMainWindow):
     """Fast Legato-styled editor window with 1-click Copy, Copy & Close, and Save."""
 
@@ -694,7 +718,7 @@ class ScreenshotEditorWindow(QMainWindow):
 
         self._build_ui(pixmap)
         self._register_shortcuts()
-        self._select_tool("arrow")
+        self._select_tool(DEFAULT_TOOL)
         self._select_color(EDITOR_COLORS[0][0])
         self._select_thickness("M")
         self._update_toolbar_state()
@@ -713,34 +737,23 @@ class ScreenshotEditorWindow(QMainWindow):
         tb_v.setSpacing(8)
 
         row1 = QHBoxLayout()
-        row1.setSpacing(5)
-        for key, label, tip, _shortcut in TOOL_DEFS:
-            btn = QPushButton(label)
-            bind_icon(btn, key, 16, variant="action")
-            btn.setObjectName("SmallButton")
-            btn.setToolTip(tip)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        row1.setSpacing(4)
+        for key, label, tip, digit in TOOL_DEFS:
+            btn = _ToolButton(key, label, tip, digit)
             btn.clicked.connect(lambda _c=False, k=key: self._select_tool(k))
             row1.addWidget(btn)
             self._tool_buttons[key] = btn
-
-        self.apply_crop_btn = QPushButton("Применить обрезку")
-        bind_icon(self.apply_crop_btn, "check", 16, variant="on_accent")
-        self.apply_crop_btn.setObjectName("SuccessButton")
-        self.apply_crop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.apply_crop_btn.clicked.connect(self._on_apply_crop)
-        self.apply_crop_btn.setVisible(False)
-        row1.addWidget(self.apply_crop_btn)
-
         row1.addStretch()
+        tb_v.addLayout(row1)
 
+        row2 = QHBoxLayout()
+        row2.setSpacing(5)
         self.undo_btn = QPushButton()
         bind_icon(self.undo_btn, "undo", 17)
         self.undo_btn.setObjectName("SmallButton")
         self.undo_btn.setToolTip("Отменить (Ctrl+Z)")
         self.undo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.undo_btn.clicked.connect(self._on_undo)
-        row1.addWidget(self.undo_btn)
 
         self.redo_btn = QPushButton()
         bind_icon(self.redo_btn, "redo", 17)
@@ -748,20 +761,18 @@ class ScreenshotEditorWindow(QMainWindow):
         self.redo_btn.setToolTip("Повторить (Ctrl+Y)")
         self.redo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.redo_btn.clicked.connect(self._on_redo)
-        row1.addWidget(self.redo_btn)
 
-        self.clear_btn = QPushButton("Очистить")
+        self.clear_btn = QPushButton()
         bind_icon(self.clear_btn, "clear", 16)
         self.clear_btn.setObjectName("SmallButton")
         self.clear_btn.setToolTip("Убрать всю разметку")
         self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_btn.clicked.connect(self._on_clear)
-        row1.addWidget(self.clear_btn)
-        tb_v.addLayout(row1)
-
-        # Row 2: Color swatches + Thickness + Zoom controls
-        row2 = QHBoxLayout()
-        row2.setSpacing(6)
+        for btn in (self.undo_btn, self.redo_btn, self.clear_btn):
+            btn.setAccessibleName(btn.toolTip())
+            btn.setFixedWidth(32)
+            row2.addWidget(btn)
+        row2.addSpacing(10)
 
         col_lbl = QLabel("Цвет:")
         col_lbl.setObjectName("MutedLabel")
@@ -784,7 +795,7 @@ class ScreenshotEditorWindow(QMainWindow):
         for tag, _val in THICKNESS_PRESETS:
             sb = QPushButton(tag)
             sb.setObjectName("SmallButton")
-            sb.setFixedWidth(36)
+            sb.setFixedWidth(32)
             sb.setCursor(Qt.CursorShape.PointingHandCursor)
             sb.clicked.connect(lambda _c=False, t=tag: self._select_thickness(t))
             row2.addWidget(sb)
@@ -842,15 +853,27 @@ class ScreenshotEditorWindow(QMainWindow):
         # 3. Bottom fast-share bar
         footer = QFrame()
         footer.setObjectName("AppHeader")
-        f_layout = QHBoxLayout(footer)
-        f_layout.setContentsMargins(14, 10, 14, 10)
+        footer_rows = QVBoxLayout(footer)
+        footer_rows.setContentsMargins(14, 9, 14, 10)
+        footer_rows.setSpacing(8)
+        status = QHBoxLayout()
+        footer_rows.addLayout(status)
+        f_layout = QHBoxLayout()
+        footer_rows.addLayout(f_layout)
         f_layout.setSpacing(8)
 
         sz = pixmap.size()
         self.status_lbl = QLabel(f"{sz.width()} × {sz.height()} px  •  Ctrl+C копировать • Ctrl+Enter копировать и закрыть")
         self.status_lbl.setObjectName("BannerNormal")
         self.status_lbl.setWordWrap(True)
-        f_layout.addWidget(self.status_lbl, stretch=1)
+        status.addWidget(self.status_lbl, stretch=1)
+        self.apply_crop_btn = QPushButton("Применить обрезку")
+        bind_icon(self.apply_crop_btn, "check", 16, variant="action")
+        self.apply_crop_btn.setObjectName("SuccessButton")
+        self.apply_crop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.apply_crop_btn.clicked.connect(self._on_apply_crop)
+        status.addWidget(self.apply_crop_btn)
+        self.apply_crop_btn.hide()
 
         self.save_as_btn = QPushButton("Сохранить как…")
         bind_icon(self.save_as_btn, "save_as", 16)
@@ -864,6 +887,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self.reveal_btn.setEnabled(safe_is_file(self._saved_path))
         self.reveal_btn.clicked.connect(self._reveal_saved)
         f_layout.addWidget(self.reveal_btn)
+        f_layout.addStretch()
 
         self.save_btn = QPushButton("Сохранить")
         bind_icon(self.save_btn, "save", 16)
@@ -903,9 +927,9 @@ class ScreenshotEditorWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+0"), self).activated.connect(self._fit_canvas)
 
         for key, _lbl, _tip, digit in TOOL_DEFS:
-            QShortcut(QKeySequence(digit), self).activated.connect(
-                lambda k=key: self._on_digit_shortcut(k)
-            )
+            shortcut = QShortcut(QKeySequence(digit), self)
+            shortcut.setAutoRepeat(False)
+            shortcut.activated.connect(lambda k=key: self._on_digit_shortcut(k))
 
     def _on_digit_shortcut(self, key: str) -> None:
         if isinstance(self.focusWidget(), QLineEdit):
@@ -954,10 +978,7 @@ class ScreenshotEditorWindow(QMainWindow):
 
     def _select_tool(self, tool_key: str) -> None:
         self.canvas.set_tool(tool_key)
-        for k, btn in self._tool_buttons.items():
-            btn.setObjectName("SoftSmallButton" if k == tool_key else "SmallButton")
-            btn.style().unpolish(btn)
-            btn.style().polish(btn)
+        self._tool_buttons[tool_key].setChecked(True)
 
     def _select_color(self, hex_color: str) -> None:
         self._active_color = hex_color
@@ -1007,6 +1028,9 @@ class ScreenshotEditorWindow(QMainWindow):
         self.apply_crop_btn.setVisible(pending)
         if pending:
             self._set_status("Нажмите Enter или «Применить обрезку» (Esc — отменить выделение)", "normal")
+        else:
+            sz = self.canvas.image_size()
+            self._on_dims_changed(sz.width(), sz.height())
 
     def _on_apply_crop(self) -> None:
         if self.canvas.apply_crop():

@@ -1298,6 +1298,19 @@ QPushButton#TrayLink:disabled, QPushButton#QuickLink:disabled, QPushButton#Quick
 QFrame#AppHeader QPushButton#SmallButton {{
     min-height: 28px; padding: 0 10px; border-radius: 8px;
 }}
+QPushButton#EditorTool {{
+    min-height: 32px; padding: 0 26px 0 5px; border-radius: 8px;
+    font-size: 12px; font-weight: 500;
+}}
+QPushButton#EditorTool:checked {{
+    background-color: {t["accent_soft"]}; color: {t["accent"]};
+    border: 1px solid {t["accent_border"]};
+}}
+QLabel#EditorKey {{
+    background-color: {t["input_bg"]}; color: {t["text_2"]};
+    border: 1px solid {t["border_2"]}; border-radius: 4px;
+    font-size: 11px; padding: 0;
+}}
 QPushButton#QuickRow[active="true"] {{
     background: {t["accent_soft"]}; border-color: {t["accent_border"]};
 }}
