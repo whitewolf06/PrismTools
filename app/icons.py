@@ -78,6 +78,8 @@ def _render_icon_pixmap(name: str, size: int, theme_name: str, accent_name: str,
     hue, body, detail = actions.get(name, actions["open_app"])
     base = "#D1DDEA" if t["is_dark"] else "#314362"
     accent = _HUES[theme_name][hue]
+    if variant == "danger":
+        base = accent = t["err_text"]
     if variant in ("on_accent", "white", "ink"):
         base = accent = {"white": "#FFFFFF", "ink": "#211238"}.get(variant, t["on_accent"])
 

@@ -243,7 +243,7 @@ class OverviewPage(QWidget):
     def add_activity(self, icon, title, tool_label, meta="", callback=None):
         """Only tool result signals reach this slot. Navigation never adds history."""
         key = {"✂": "shots", "▶": "youtube", "♫": "mp3", "〰": "trim"}.get(icon, icon)
-        if key not in {"shots", "record", "video", "images", "youtube", "mp3", "trim", "dev", "pipette"}:
+        if key not in {"shots", "record", "video", "video_cut", "images", "youtube", "mp3", "trim", "dev", "pipette"}:
             return
         row = RowButton(title, margins=(4, 0, 5, 0), spacing=10, role="HistoryRow")
         row.setFixedHeight(38)

@@ -33,12 +33,13 @@ from .config import (
     get_assets_dir,
     open_file_default,
     open_in_explorer,
-    safe_is_dir,
+    ensure_and_open_dir,
     safe_is_file,
     save_settings,
 )
-from .icons import SkeuoIconLabel, bind_icon, get_icon
-from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card, make_divider
+from .icons import SkeuoIconLabel, bind_icon
+from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card
+from .tool_controls import icon_action
 from .toast import show_toast
 from .workers import (
     MediaPreviewWorker,
@@ -48,23 +49,12 @@ from .workers import (
 )
 
 
-def _short_path(path_str: str, max_len: int = 40) -> str:
-    if len(path_str) <= max_len:
-        return path_str
-    p = Path(path_str)
-    parts = p.parts
-    if len(parts) >= 3:
-        tail = str(Path(*parts[-2:]))
-        if len(tail) + 5 <= max_len:
-            return f"{parts[0]}…\\{tail}"
-    return "…" + path_str[-(max_len - 1) :]
-
-
 class YouTubeTab(QWidget):
     """Multi-service URL downloader with auto-detection, live preview card, and playlist support."""
 
     send_to_trim_requested = Signal(str)
     send_to_video_requested = Signal(str)
+    send_to_video_trim_requested = Signal(str)
     open_settings_requested = Signal(str)  # "yt"
     media_created = Signal(str, str)  # category, file_path
     activity_logged = Signal(str, str, str, str, object)
@@ -108,7 +98,7 @@ class YouTubeTab(QWidget):
         uc_layout.setContentsMargins(16, 14, 16, 14)
         uc_layout.setSpacing(9)
 
-        url_head = FlowLayout(h_spacing=8, v_spacing=6)
+        url_head = QHBoxLayout()
         url_label = QLabel("Ссылка на видео, трек или плейлист")
         url_label.setObjectName("SectionTitle")
         url_head.addWidget(SkeuoIconLabel("youtube", 34))
@@ -118,6 +108,12 @@ class YouTubeTab(QWidget):
         self.service_pill.hide()
         self.service_pill.setObjectName("TagNeutral")
         url_head.addWidget(self.service_pill)
+        url_head.addStretch()
+        self.open_folder_btn = icon_action("Открыть папку", "open_folder", self._open_output_folder)
+        self.settings_btn = icon_action("Папка, прокси, cookies, yt-dlp", "settings",
+                                        lambda: self.open_settings_requested.emit("yt"))
+        url_head.addWidget(self.open_folder_btn)
+        url_head.addWidget(self.settings_btn)
         uc_layout.addLayout(url_head)
 
         url_row = QHBoxLayout()
@@ -263,21 +259,7 @@ class YouTubeTab(QWidget):
         mode_row.addWidget(self.playlist_cb)
         oc_layout.addLayout(mode_row)
 
-        oc_layout.addWidget(make_divider())
-
-        # Compact Settings summary bar (Folder / Proxy / Cookies / Gear link, wraps cleanly)
-        chips_row = FlowLayout(h_spacing=8, v_spacing=6)
-
-        dir_grp = QWidget()
-        dg = QHBoxLayout(dir_grp)
-        dg.setContentsMargins(0, 0, 0, 0)
-        dg.setSpacing(6)
-        dg.addWidget(SkeuoIconLabel("folder", 24))
-        self.folder_pill = QLabel("")
-        self.folder_pill.setObjectName("TagNeutral")
-        dg.addWidget(self.folder_pill)
-        chips_row.addWidget(dir_grp)
-
+        chips_row = QHBoxLayout()
         self.proxy_pill = QLabel("")
         self.proxy_pill.setObjectName("TagNeutral")
         chips_row.addWidget(self.proxy_pill)
@@ -290,18 +272,13 @@ class YouTubeTab(QWidget):
         self.cookies_btn.clicked.connect(self._open_cookies_menu)
         chips_row.addWidget(self.cookies_btn)
 
-        self.settings_btn = QPushButton(" Папка, прокси, cookies, yt-dlp")
-        self.settings_btn.setObjectName("GhostButton")
-        bind_icon(self.settings_btn, "settings", 22)
-        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("yt"))
-        chips_row.addWidget(self.settings_btn)
+        chips_row.addStretch()
         oc_layout.addLayout(chips_row)
 
         root.addWidget(opts_card)
 
         # 3. Status & Progress card
-        status_card = make_card()
+        status_card = self.status_card = make_card()
         st_layout = QVBoxLayout(status_card)
         st_layout.setContentsMargins(16, 14, 16, 14)
         st_layout.setSpacing(8)
@@ -350,6 +327,7 @@ class YouTubeTab(QWidget):
         st_layout.addWidget(self.banner_label)
 
         root.addWidget(status_card)
+        status_card.hide()
 
         # 4. Action buttons (wraps cleanly on narrow windows)
         actions = FlowLayout(h_spacing=8, v_spacing=8)
@@ -388,12 +366,12 @@ class YouTubeTab(QWidget):
         self.compress_result_btn = QPushButton("Сжать видео…")
         bind_icon(self.compress_result_btn, "compress", 17, variant="action")
         self.compress_result_btn.setObjectName("SoftButton")
-        self.compress_result_btn.setToolTip("Открыть скачанное видео в «Запись и видео → Сжатие и обрезка»")
+        self.compress_result_btn.setToolTip("Сжатие видео")
         self.compress_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.compress_result_btn.clicked.connect(self._send_result_to_video)
         actions.addWidget(self.compress_result_btn)
 
-        self.trim_result_btn = QPushButton("Нарезать…")
+        self.trim_result_btn = QPushButton("Нарезка аудио")
         bind_icon(self.trim_result_btn, "cut", 17, variant="action")
         self.trim_result_btn.setObjectName("SoftButton")
         self.trim_result_btn.setToolTip("Открыть скачанный файл в «Нарезке аудио»")
@@ -401,21 +379,25 @@ class YouTubeTab(QWidget):
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
         actions.addWidget(self.trim_result_btn)
 
-        self.open_folder_btn = QPushButton(" Открыть папку")
-        bind_icon(self.open_folder_btn, "folder", 22)
-        self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_folder_btn.clicked.connect(self._open_output_folder)
-        actions.addWidget(self.open_folder_btn)
+        self.cut_video_btn = QPushButton("Нарезка видео")
+        self.cut_video_btn.setObjectName("SoftButton")
+        bind_icon(self.cut_video_btn, "video_cut", 18)
+        self.cut_video_btn.clicked.connect(lambda: self.send_to_video_trim_requested.emit(self._last_downloaded_file))
+        actions.addWidget(self.cut_video_btn)
 
         root.addLayout(actions)
 
         # 5. Expandable technical log
         self.tech_log = TechnicalLogSection()
         root.addWidget(self.tech_log)
+        self.tech_log.hide()
         root.addStretch(1)
 
     # ---------- URL Auto-Detection & Preview ----------
     def _on_url_changed(self, text: str) -> None:
+        self.status_card.hide()
+        self.tech_log.hide()
+        self.preview_frame.hide()
         svc_id, label, is_audio, looks_pl = detect_media_service(text)
         self._detected_service = label
         self.service_pill.setVisible(bool(svc_id))
@@ -552,8 +534,7 @@ class YouTubeTab(QWidget):
 
     def _refresh_settings_pills(self) -> None:
         yt_dir = self.settings.get_youtube_dir()
-        self.folder_pill.setText(_short_path(yt_dir))
-        self.folder_pill.setToolTip(yt_dir)
+        self.open_folder_btn.setToolTip(yt_dir)
 
         if self.settings.yt_proxy:
             self.proxy_pill.setText("Прокси: вкл.")
@@ -644,6 +625,7 @@ class YouTubeTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.status_card.show()
         self.banner_label.setText(text)
         self.banner_label.setObjectName(names.get(kind, "BannerNormal"))
         self.banner_label.style().unpolish(self.banner_label)
@@ -693,6 +675,7 @@ class YouTubeTab(QWidget):
         self._downloaded_signature = None
         self._active_download_signature = self._current_download_signature()
         self._last_title = ""
+        self.tech_log.show()
         self.tech_log.clear()
         self.video_title_label.setText("Получение данных...")
         self.stage_label.setText("Статус: получение информации...")
@@ -818,7 +801,7 @@ class YouTubeTab(QWidget):
             self._download_worker.wait(5000)
 
     def is_busy(self) -> bool:
-        return self._download_worker is not None and self._download_worker.isRunning()
+        return self._download_worker is not None
 
     def _send_result_to_trim(self) -> None:
         if safe_is_file(self._last_downloaded_file):
@@ -855,16 +838,7 @@ class YouTubeTab(QWidget):
             self._update_controls_state()
 
     def _open_output_folder(self) -> None:
-        if safe_is_file(self._last_downloaded_file):
-            open_in_explorer(self._last_downloaded_file, select_file=True)
-            return
-        folder = self.settings.get_youtube_dir()
-        try:
-            Path(folder).mkdir(parents=True, exist_ok=True)
-        except OSError:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
+        ensure_and_open_dir(self.settings.get_youtube_dir())
 
     def _update_controls_state(self) -> None:
         busy = self.is_busy()
@@ -887,13 +861,17 @@ class YouTubeTab(QWidget):
         self.open_file_btn.setEnabled(already_done)
         self.redownload_btn.setVisible(already_done)
         self.redownload_btn.setEnabled(already_done and has_url)
-        self.cancel_btn.setVisible(not already_done)
+        self.cancel_btn.setVisible(busy)
         self.cancel_btn.setEnabled(busy)
 
-        can_trim = bool(safe_is_file(self._last_downloaded_file) and not busy)
-        self.trim_result_btn.setEnabled(can_trim)
-        is_vid = can_trim and Path(self._last_downloaded_file).suffix.lower() in VIDEO_EXTENSIONS
-        self.compress_result_btn.setEnabled(is_vid)
+        self.update_result_actions()
 
         folder = self.settings.get_youtube_dir()
         self.open_folder_btn.setEnabled(bool(folder))
+
+    def update_result_actions(self):
+        ready = self._is_current_downloaded()
+        video = ready and Path(self._last_downloaded_file).suffix.lower() in VIDEO_EXTENSIONS
+        self.trim_result_btn.setVisible(ready and self.settings.is_module_enabled("trim"))
+        self.cut_video_btn.setVisible(video and self.settings.is_module_enabled("video_trim"))
+        self.compress_result_btn.setVisible(video and self.settings.is_module_enabled("compress"))

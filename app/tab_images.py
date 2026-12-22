@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QBuffer, QIODevice, QSize, Qt, QThread, Signal
+from PySide6.QtCore import QBuffer, QIODevice, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QImage, QImageReader, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
 
 from .config import (
     IMAGE_EXTENSIONS,
-    WORKSPACE_SUBDIRS,
     AppSettings,
     make_unique_path,
     open_in_explorer,
@@ -38,9 +37,10 @@ from .config import (
     safe_is_file,
     save_settings,
 )
-from .icons import SkeuoIconLabel, bind_icon, get_icon
+from .icons import SkeuoIconLabel, bind_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
-from .styles import CollapsibleSection, FlowLayout, SegmentedControl, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, make_card
+from .tool_controls import FileLabel, SourcePicker, remove_action
 from .toast import show_toast
 
 RESIZE_OPTIONS: list[tuple[int, str]] = [
@@ -188,7 +188,7 @@ class ImageConvertWorker(QThread):
             self.file_started.emit(idx, src.name)
             self.overall_progress.emit(int((idx / max(1, total)) * 100), f"Файл {idx + 1} из {total}: {src.name}")
 
-            if not src.is_file():
+            if not safe_is_file(src):
                 err_n += 1
                 self.file_finished.emit(idx, "error", "Файл не найден", "")
                 continue
@@ -259,9 +259,7 @@ class _ImageDropZone(QFrame):
         title.setObjectName("DropTitle")
         tv.addWidget(title)
 
-        sub = QLabel(
-            "PNG, JPG, WebP, BMP, TIFF, GIF → пакетная конвертация в WebP / JPG / PNG / ICO (16..256), ресайз и очистка EXIF"
-        )
+        sub = QLabel("PNG, JPG, WebP, BMP, TIFF, GIF")
         sub.setObjectName("MutedLabel")
         sub.setWordWrap(True)
         tv.addWidget(sub)
@@ -297,7 +295,7 @@ class _ImageDropZone(QFrame):
         found: list[str] = []
         for u in event.mimeData().urls():
             p = Path(u.toLocalFile())
-            if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS:
+            if safe_is_file(p) and p.suffix.lower() in IMAGE_EXTENSIONS:
                 found.append(str(p))
         if found:
             self.files_dropped.emit(found)
@@ -324,10 +322,9 @@ class ImageConverterTab(QWidget):
         self._files: list[str] = []
         self._lib_items: list[MediaItem] = []
         self._worker: Optional[ImageConvertWorker] = None
-        self._last_result_file: str = ""
         self._last_result_dir: str = ""
         self._loading = False
-        self._auto_expanded_lib = False
+        self._completed: set[int] = set()
 
         self._build_ui()
         self.sync_from_settings()
@@ -356,32 +353,22 @@ class ImageConverterTab(QWidget):
         self.drop_zone = _ImageDropZone()
         self.drop_zone.clicked.connect(self._browse_files)
         self.drop_zone.files_dropped.connect(self._add_files)
-        root.addWidget(self.drop_zone)
-
-        # 2. Cross-tool Screenshots library picker
-        self.lib_section = CollapsibleSection("Скриншоты из библиотеки PrismTools (0)", expanded=False)
+        self.source = SourcePicker(self.drop_zone, "Скриншоты")
+        self.open_folder_btn, self.settings_btn = self.source.add_output_actions(
+            self._open_result_folder, lambda: self.open_settings_requested.emit("images"))
         lib_top = QHBoxLayout()
-        lib_top.setSpacing(8)
-        hint = QLabel("Добавляйте сохранённые скриншоты в очередь оптимизации в один клик:")
-        hint.setObjectName("MutedLabel")
-        lib_top.addWidget(hint, stretch=1)
-
         self.lib_add_all_btn = QPushButton("Добавить все")
         bind_icon(self.lib_add_all_btn, "add_all", 17, variant="action")
         self.lib_add_all_btn.setObjectName("SoftSmallButton")
         self.lib_add_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lib_add_all_btn.clicked.connect(self._add_all_library)
         lib_top.addWidget(self.lib_add_all_btn)
+        lib_top.addStretch()
 
-        self.lib_refresh_btn = QPushButton()
-        self.lib_refresh_btn.setObjectName("SmallButton")
-        self.lib_refresh_btn.setFixedSize(34, 30)
-        bind_icon(self.lib_refresh_btn, "refresh", 20)
-        self.lib_refresh_btn.setToolTip("Обновить список скриншотов")
-        self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
+        self.lib_refresh_btn = self.source.make_refresh_button(
+            self.media_library, self.refresh_library_suggestions, "Обновить список скриншотов")
         lib_top.addWidget(self.lib_refresh_btn)
-        self.lib_section.content_layout.addLayout(lib_top)
+        self.source.content_layout.addLayout(lib_top)
 
         self.lib_scroll = QScrollArea()
         self.lib_scroll.setWidgetResizable(True)
@@ -395,8 +382,8 @@ class ImageConverterTab(QWidget):
         self.lib_layout.setContentsMargins(0, 0, 0, 0)
         self.lib_layout.setSpacing(6)
         self.lib_scroll.setWidget(self.lib_host)
-        self.lib_section.content_layout.addWidget(self.lib_scroll)
-        root.addWidget(self.lib_section)
+        self.source.content_layout.addWidget(self.lib_scroll)
+        root.addWidget(self.source)
 
         # 3. Queue header + table
         qh = QHBoxLayout()
@@ -405,12 +392,6 @@ class ImageConverterTab(QWidget):
         qh.addWidget(self.count_lbl)
         qh.addStretch()
 
-        self.add_btn = QPushButton("Добавить файлы…")
-        bind_icon(self.add_btn, "add_files", 17, variant="action")
-        self.add_btn.setObjectName("SmallButton")
-        self.add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.add_btn.clicked.connect(self._browse_files)
-        qh.addWidget(self.add_btn)
 
         self.clear_btn = QPushButton("Очистить список")
         bind_icon(self.clear_btn, "clear", 17, variant="action")
@@ -503,27 +484,10 @@ class ImageConverterTab(QWidget):
         r2.addWidget(self.exif_cb)
         oc.addLayout(r2)
 
-        oc.addWidget(make_divider())
-
-        r3 = QHBoxLayout()
-        r3.setSpacing(8)
-        r3.addWidget(SkeuoIconLabel("folder", 24))
-        self.folder_pill = QLabel("")
-        self.folder_pill.setObjectName("TagNeutral")
-        r3.addWidget(self.folder_pill)
-        r3.addStretch()
-
-        self.settings_btn = QPushButton(" Папка сохранения")
-        self.settings_btn.setObjectName("GhostButton")
-        bind_icon(self.settings_btn, "settings", 22)
-        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("images"))
-        r3.addWidget(self.settings_btn)
-        oc.addLayout(r3)
         root.addWidget(opts_card)
 
         # 5. Progress card
-        prog_card = make_card()
+        prog_card = self.progress_card = make_card()
         pc = QVBoxLayout(prog_card)
         pc.setContentsMargins(15, 11, 15, 12)
         pc.setSpacing(8)
@@ -545,6 +509,7 @@ class ImageConverterTab(QWidget):
         self.progress.setTextVisible(False)
         pc.addWidget(self.progress)
         root.addWidget(prog_card)
+        prog_card.hide()
 
         # 6. Action buttons
         act = QHBoxLayout()
@@ -565,11 +530,6 @@ class ImageConverterTab(QWidget):
 
         act.addStretch()
 
-        self.open_folder_btn = QPushButton(" Открыть папку")
-        bind_icon(self.open_folder_btn, "folder", 22)
-        self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_folder_btn.clicked.connect(self._open_result_folder)
-        act.addWidget(self.open_folder_btn)
         root.addLayout(act)
         root.addStretch(1)
 
@@ -585,18 +545,7 @@ class ImageConverterTab(QWidget):
             self._loading = False
         self._sync_quality_visibility()
 
-        mode = self.settings.img_output_mode
-        if mode == "source":
-            self.folder_pill.setText("Папка исходного файла")
-            self.folder_pill.setToolTip("Сохраняется рядом с исходной картинкой")
-        elif mode == "workspace":
-            self.folder_pill.setText(f"Общая (\\{WORKSPACE_SUBDIRS['img']})")
-            self.folder_pill.setToolTip(self.settings.get_images_dir())
-        else:
-            raw = self.settings.get_images_dir()
-            short = raw if len(raw) <= 38 else ("…" + raw[-37:])
-            self.folder_pill.setText(short)
-            self.folder_pill.setToolTip(raw)
+        self._update_controls()
 
     def _sync_quality_visibility(self) -> None:
         fmt = self.fmt_seg.value()
@@ -620,12 +569,6 @@ class ImageConverterTab(QWidget):
 
     def refresh_library_suggestions(self) -> None:
         self._lib_items = self.media_library.list_images_for_converter(limit=20) if self.media_library else []
-        n = len(self._lib_items)
-        self.lib_section._title = f"Скриншоты из библиотеки PrismTools ({n})"
-        self.lib_section.set_expanded(self.lib_section.is_expanded())
-        if n > 0 and not self._auto_expanded_lib:
-            self._auto_expanded_lib = True
-            self.lib_section.set_expanded(True)
 
         while self.lib_layout.count():
             child = self.lib_layout.takeAt(0)
@@ -655,7 +598,7 @@ class ImageConverterTab(QWidget):
             rl.setSpacing(8)
             rl.addWidget(SkeuoIconLabel("shots", 26))
 
-            nm = QLabel(item.name)
+            nm = FileLabel(item.name)
             nm.setObjectName("SectionTitle")
             nm.setToolTip(str(item.path))
             rl.addWidget(nm, stretch=1)
@@ -694,6 +637,9 @@ class ImageConverterTab(QWidget):
         self._add_files([str(item.path) for item in self._lib_items])
 
     def _add_files(self, paths: list[str]) -> None:
+        if self.is_busy():
+            return
+        self.progress_card.hide()
         existing = {str(Path(p).resolve()).lower() for p in self._files}
         for raw in paths:
             p = Path(raw)
@@ -713,11 +659,7 @@ class ImageConverterTab(QWidget):
             self.table.setItem(row, 1, QTableWidgetItem(format_file_size(p.stat().st_size)))
             self.table.setItem(row, 2, QTableWidgetItem("Ожидание"))
 
-            rm_btn = QPushButton("✕")
-            rm_btn.setObjectName("SmallButton")
-            rm_btn.setFixedSize(28, 24)
-            rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            rm_btn.clicked.connect(lambda _c=False, fp=str(p): self._remove_file(fp))
+            rm_btn = remove_action("Убрать из списка", lambda _c=False, fp=str(p): self._remove_file(fp))
             self.table.setCellWidget(row, 3, rm_btn)
             self.table.setRowHeight(row, 34)
 
@@ -741,6 +683,7 @@ class ImageConverterTab(QWidget):
     def _clear_files(self) -> None:
         if self.is_busy():
             return
+        self.progress_card.hide()
         self._files.clear()
         self.table.setRowCount(0)
         self.count_lbl.setText("Очередь изображений (0)")
@@ -773,6 +716,7 @@ class ImageConverterTab(QWidget):
         worker.overall_progress.connect(self._on_progress)
         worker.batch_finished.connect(self._on_batch_finished)
         worker.finished.connect(self._on_thread_done)
+        self._completed.clear()
         self._worker = worker
         self._update_controls()
         worker.start()
@@ -785,6 +729,7 @@ class ImageConverterTab(QWidget):
         if 0 <= idx < self.table.rowCount():
             self.table.setItem(idx, 2, QTableWidgetItem(msg))
         if state == "done" and out_path:
+            self._completed.add(idx)
             self.media_created.emit("img", out_path)
 
     def _on_progress(self, pct: int, text: str) -> None:
@@ -802,8 +747,6 @@ class ImageConverterTab(QWidget):
         last_file: str,
         last_dir: str,
     ) -> None:
-        if last_file:
-            self._last_result_file = last_file
         if last_dir:
             self._last_result_dir = last_dir
 
@@ -853,7 +796,15 @@ class ImageConverterTab(QWidget):
             show_toast("Ошибка конвертации изображений", f"Не удалось обработать файлы ({err_n}).", kind="error")
 
     def _on_thread_done(self) -> None:
+        # Worker signals use the original row numbers until the entire batch has finished.
+        for row in sorted(self._completed, reverse=True):
+            self._files.pop(row)
+            self.table.removeRow(row)
+        self._completed.clear()
+        self.count_lbl.setText(f"Очередь изображений ({len(self._files)})")
+        self._worker.deleteLater()
         self._worker = None
+        self.refresh_library_suggestions()
         self._update_controls()
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
@@ -863,6 +814,7 @@ class ImageConverterTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.progress_card.show()
         self.status_lbl.setText(text)
         self.status_lbl.setObjectName(mapping.get(kind, "BannerNormal"))
         self.status_lbl.style().unpolish(self.status_lbl)
@@ -873,18 +825,29 @@ class ImageConverterTab(QWidget):
         has_files = bool(self._files)
         self.convert_btn.setEnabled(has_files and not busy)
         self.cancel_btn.setEnabled(busy)
-        self.add_btn.setEnabled(not busy)
+        self.cancel_btn.setVisible(busy)
+        self.source.mode.setEnabled(not busy)
+        self.source.library.setEnabled(not busy)
+        self.drop_zone.setEnabled(not busy)
+        self.table.setVisible(has_files)
+        self.clear_btn.setVisible(has_files)
+        self.open_folder_btn.setToolTip(self._output_dir())
+        self.open_folder_btn.setEnabled(bool(self._output_dir()))
         self.clear_btn.setEnabled(has_files and not busy)
         self.fmt_seg.setEnabled(not busy)
         self.qual_slider.setEnabled(not busy)
         self.exif_cb.setEnabled(not busy)
         self._sync_quality_visibility()
 
+    def _output_dir(self):
+        if self.settings.img_output_mode == "source":
+            return str(Path(self._files[0]).parent) if self._files else self._last_result_dir
+        return self.settings.get_images_dir()
+
     def _open_result_folder(self) -> None:
-        if self._last_result_file and safe_is_file(self._last_result_file):
-            open_in_explorer(self._last_result_file, select_file=True)
+        if not self._output_dir():
             return
-        folder = Path(self._last_result_dir or self.settings.get_images_dir())
+        folder = Path(self._output_dir())
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -893,7 +856,7 @@ class ImageConverterTab(QWidget):
             open_in_explorer(folder)
 
     def is_busy(self) -> bool:
-        return self._worker is not None and self._worker.isRunning()
+        return self._worker is not None
 
     def cancel_work(self) -> None:
         if self._worker is not None and self._worker.isRunning():
@@ -903,6 +866,3 @@ class ImageConverterTab(QWidget):
         if self._worker is not None and self._worker.isRunning():
             self._worker.cancel()
             self._worker.wait(4000)
-
-    def apply_theme(self, theme_name: str, accent_name: str) -> None:
-        self.lib_refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))

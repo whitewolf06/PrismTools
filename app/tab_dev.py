@@ -187,10 +187,7 @@ class DevPocketTab(QWidget):
         self.sub_nav.changed.connect(self._on_sub_changed)
         bar.addWidget(self.sub_nav, stretch=1)
 
-        offline_badge = QLabel("100% локально")
-        offline_badge.setObjectName("TagOk")
-        offline_badge.setToolTip("Все данные обрабатываются только на вашем ПК, ничего не отправляется в интернет")
-        bar.addWidget(offline_badge, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        self.sub_nav.setToolTip("Все данные обрабатываются только на вашем ПК, ничего не отправляется в интернет")
         root.addLayout(bar)
 
         # Stacked sub-tools

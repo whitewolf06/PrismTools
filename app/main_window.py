@@ -29,7 +29,6 @@ from .config import (
     APP_NAME,
     APP_VERSION,
     DEV_MODE,
-    OPTIONAL_MODULES,
     ensure_and_open_dir,
     find_ffmpeg,
     find_ffprobe,
@@ -59,7 +58,7 @@ from .tab_overview import OverviewPage
 from .tool_sidebar import ToolSidebar
 from .tab_screenshot import ScreenshotTab
 from .tab_settings import SettingsPage
-from .tab_trim import AudioTrimTab
+from .tab_trim import AudioTrimTab, VideoTrimTab
 from .tab_video import VideoStudioTab
 from .tab_youtube import YouTubeTab
 from .toast import ToastManager
@@ -70,7 +69,9 @@ from .workspace_dialog import WorkspaceSetupDialog
 PAGE_TITLES: dict[str, str] = {
     "overview": "Быстрый старт",
     "shots": "Скриншоты",
-    "video": "Запись и видео",
+    "video": "Запись экрана",
+    "compress": "Сжатие видео",
+    "video_trim": "Нарезка видео",
     "images": "Изображения",
     "yt": "Загрузчик",
     "mp3": "Видео → MP3",
@@ -128,6 +129,7 @@ class MainWindow(QMainWindow):
         self.images_tab = ImageConverterTab(self.settings, self.media_library, self, defer_library=True)
         self.youtube_tab = YouTubeTab(self.settings, self)
         self.mp3_tab = VideoToMp3Tab(self.settings, self.media_library, self, defer_library=True)
+        self.video_trim_tab = VideoTrimTab(self.settings, self.media_library, self, defer_library=True)
         self.trim_tab = AudioTrimTab(self.settings, self.media_library, self, defer_library=True)
         self.dev_tab = DevPocketTab(self.settings, self)
         self.settings_page = SettingsPage(self.settings, self)
@@ -136,10 +138,12 @@ class MainWindow(QMainWindow):
             "overview": self.overview_page,
             "shots": self.screenshot_tab,
             "video": self.video_tab,
+            "compress": self.video_tab.compression_page,
             "images": self.images_tab,
             "yt": self.youtube_tab,
             "mp3": self.mp3_tab,
             "trim": self.trim_tab,
+            "video_trim": self.video_trim_tab,
             "dev": self.dev_tab,
             "settings": self.settings_page,
         }
@@ -227,10 +231,6 @@ class MainWindow(QMainWindow):
                                 role="QuickLink", tip="Мини-трей")
         self.mini_btn.setFixedHeight(34)
         hl.addWidget(self.mini_btn)
-        self.modules_btn = command("Модули", "modules", self.open_modules_dialog, role="SmallButton",
-                                   tip="Включить или скрыть инструменты в меню и мини-трее")
-        self.modules_btn.setFixedHeight(34)
-        hl.addWidget(self.modules_btn)
         self.to_tray_btn = command("", "tray", self._minimize_to_tray, role="QuickIcon",
                                    tip="Свернуть окно в системный трей")
         self.theme_toggle_btn = command("", "", self._toggle_dark_light, role="QuickIcon")
@@ -278,20 +278,18 @@ class MainWindow(QMainWindow):
 
     def _update_monitor_count(self) -> None:
         self._monitor_count = len(QApplication.screens())
+        self.screenshot_tab.all_screens_btn.setVisible(self._monitor_count > 1)
         self._adapt_header()
 
     def _adapt_header(self) -> None:
-        narrow = self.width() < 1090
-        tool_open = self._current_page != "overview"
+        narrow = self.width() < 980
         layout = self._header.layout()
-        layout.setSpacing(4 if narrow else 7)
-        layout.setContentsMargins(10 if narrow else 18, 10, 10 if narrow else 16, 10)
-        self.mini_btn.setText("" if narrow and tool_open else "  " + tr("Мини-трей"))
+        layout.setSpacing(5 if narrow else 9)
+        layout.setContentsMargins(12 if narrow else 18, 10, 12 if narrow else 16, 10)
+        self.mini_btn.setText("" if narrow and self._current_page != "overview" else "  " + tr("Мини-трей"))
         count = self._monitor_count
         unit = "монитор" if count == 1 else "монитора" if 2 <= count <= 4 else "мониторов"
-        description = tr(f"{count} {unit}")
-        self.monitors.setText(str(count) if self.width() < 980 and tool_open else description)
-        self.monitors.setAccessibleName(description)
+        self.monitors.setText(f"{count} {unit}")
 
     def _size_sidebar(self) -> None:
         # Base the split solely on window size. Hidden tabs must never move the sidebar.
@@ -307,7 +305,7 @@ class MainWindow(QMainWindow):
     def _refresh_navigation(self):
         home = self._current_page == "overview"
         self.sidebar.set_current_page(self._current_page)
-        self.page_title_lbl.setText("" if home else PAGE_TITLES.get(self._current_page, APP_NAME))
+        self.page_title_lbl.setText(PAGE_TITLES.get(self._current_page, APP_NAME))
         for name, btn in self.quick_buttons.items():
             btn.setVisible(not home and self.settings.is_module_enabled(name))
         self._adapt_header()
@@ -336,14 +334,18 @@ class MainWindow(QMainWindow):
         self.mp3_tab.send_to_trim_requested.connect(self._open_in_trimmer)
         self.youtube_tab.send_to_trim_requested.connect(self._open_in_trimmer)
         self.youtube_tab.send_to_video_requested.connect(self._open_in_video_studio)
+        self.youtube_tab.send_to_video_trim_requested.connect(self._open_in_video_trimmer)
+        self.video_tab.trim_video_requested.connect(self._open_in_video_trimmer)
 
         # Open Settings focused on relevant section
         self.screenshot_tab.open_settings_requested.connect(self._open_settings_section)
+        self.video_tab.compress_requested.connect(self._open_in_video_studio)
         self.video_tab.open_settings_requested.connect(self._open_settings_section)
         self.images_tab.open_settings_requested.connect(self._open_settings_section)
         self.youtube_tab.open_settings_requested.connect(self._open_settings_section)
         self.mp3_tab.open_settings_requested.connect(self._open_settings_section)
         self.trim_tab.open_settings_requested.connect(self._open_settings_section)
+        self.video_trim_tab.open_settings_requested.connect(self._open_settings_section)
 
         # Window hide/restore during capture & recording
         self.screenshot_tab.hide_main_window_requested.connect(self.hide)
@@ -362,6 +364,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab.activity_logged.connect(self.overview_page.add_activity)
         self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
         self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.video_trim_tab.activity_logged.connect(self.overview_page.add_activity)
         self.dev_tab.result_copied.connect(self._on_dev_result_copied)
 
         # Cross-tool MediaLibrary sync
@@ -371,6 +374,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab.media_created.connect(self.media_library.register_file)
         self.mp3_tab.media_created.connect(self.media_library.register_file)
         self.trim_tab.media_created.connect(self.media_library.register_file)
+        self.video_trim_tab.media_created.connect(self.media_library.register_file)
         self.media_library.library_changed.connect(self._on_media_library_changed)
 
         # Settings live propagation
@@ -433,14 +437,17 @@ class MainWindow(QMainWindow):
     def navigate_to(self, page_key: str) -> None:
         if page_key not in self._pages:
             return
+        if self._current_page in ("trim", "video_trim") and page_key != self._current_page:
+            self._pages[self._current_page].stop_playback()
         self._current_page = page_key
         self._ensure_page_themed(page_key)
         self.stack.setCurrentWidget(self._pages[page_key])
         self._refresh_navigation()
 
-        if page_key in self._dirty_settings_tabs:
-            self._dirty_settings_tabs.discard(page_key)
-            page = self._pages.get(page_key)
+        settings_key = "video" if page_key == "compress" else page_key
+        if settings_key in self._dirty_settings_tabs:
+            self._dirty_settings_tabs.discard(settings_key)
+            page = self._pages.get(settings_key)
             if page is not None and hasattr(page, "sync_from_settings"):
                 page.sync_from_settings()
 
@@ -452,13 +459,14 @@ class MainWindow(QMainWindow):
             self.screenshot_tab.ensure_library_loaded()
         elif page_key == "video":
             self.video_tab.refresh_recordings_list()
+        elif page_key == "compress":
             self.video_tab.refresh_library_suggestions()
         elif page_key == "images":
             self.images_tab.refresh_library_suggestions()
         elif page_key == "mp3":
             self.mp3_tab.refresh_library_suggestions()
-        elif page_key == "trim":
-            self.trim_tab.refresh_library_suggestions()
+        elif page_key in ("trim", "video_trim"):
+            self._pages[page_key].refresh_library_suggestions()
 
     def _open_hotkey_settings(self):
         self._open_settings_section("shots")
@@ -470,12 +478,19 @@ class MainWindow(QMainWindow):
         self.settings_page.focus_section(section_key)
 
     def _open_in_trimmer(self, file_path: str) -> None:
-        self.navigate_to("trim")
-        self.trim_tab.load_file(file_path)
+        if self.settings.is_module_enabled("trim"):
+            self.navigate_to("trim")
+            self.trim_tab.load_file(file_path)
+
+    def _open_in_video_trimmer(self, file_path: str) -> None:
+        if self.settings.is_module_enabled("video_trim"):
+            self.navigate_to("video_trim")
+            self.video_trim_tab.load_file(file_path)
 
     def _open_in_video_studio(self, file_path: str) -> None:
-        self.navigate_to("video")
-        self.video_tab.load_video_for_compress(file_path, switch_tab=True)
+        if self.settings.is_module_enabled("compress"):
+            self.navigate_to("compress")
+            self.video_tab.load_video_for_compress(file_path)
 
     # ---------- Live Counters & Settings Sync ----------
     def _on_shots_library_changed(self, count: int) -> None:
@@ -505,21 +520,22 @@ class MainWindow(QMainWindow):
         cur = self._current_page
         if cur == "video":
             self.video_tab.refresh_recordings_list()
+        elif cur == "compress":
             self.video_tab.refresh_library_suggestions()
-        elif cur == "images":
+        elif cur == "images" and not self.images_tab.is_busy():
             self.images_tab.refresh_library_suggestions()
-        elif cur == "mp3":
+        elif cur == "mp3" and not self.mp3_tab.is_busy():
             self.mp3_tab.refresh_library_suggestions()
-        elif cur == "trim":
-            self.trim_tab.refresh_library_suggestions()
+        elif cur in ("trim", "video_trim"):
+            self._pages[cur].refresh_library_suggestions()
         elif cur == "overview":
             self.overview_page.refresh_from_settings()
 
     def _on_settings_updated(self) -> None:
         self.sidebar.refresh_path()
-        sync_pages = ("shots", "video", "images", "yt", "mp3", "trim", "dev")
+        sync_pages = ("shots", "video", "images", "yt", "mp3", "trim", "video_trim", "dev")
         for key in sync_pages:
-            if key == self._current_page:
+            if key == self._current_page or (key == "video" and self._current_page == "compress"):
                 page = self._pages.get(key)
                 if page is not None and hasattr(page, "sync_from_settings"):
                     page.sync_from_settings()
@@ -718,7 +734,7 @@ class MainWindow(QMainWindow):
         self._apply_enabled_modules()
         self.toasts.show_toast(
             "Модуль скрыт",
-            "Вернуть инструмент можно кнопкой «Модули» вверху окна.",
+            "Вернуть инструмент можно кнопкой «Модули» на боковой панели.",
             kind="info",
             duration_ms=3400,
         )
@@ -726,8 +742,11 @@ class MainWindow(QMainWindow):
     def _apply_enabled_modules(self) -> None:
         self.sidebar.apply_enabled_modules()
         self._refresh_navigation()
-        active = sum(self.settings.is_module_enabled(m[0]) for m in OPTIONAL_MODULES)
-        self.modules_btn.setText("  " + tr("Модули") + f"  {active}/{len(OPTIONAL_MODULES)}")
+        if self._current_page == "video":
+            self.video_tab.refresh_recordings_list()
+        self.youtube_tab.update_result_actions()
+        self.video_tab.sync_from_settings()
+        self.mp3_tab.update_result_actions()
 
         # If currently viewing a module that was just hidden, return to Overview
         if self._current_page not in ("overview", "settings") and not self.settings.is_module_enabled(
@@ -985,6 +1004,7 @@ class MainWindow(QMainWindow):
             or self.mp3_tab.is_busy()
             or self.youtube_tab.is_busy()
             or self.trim_tab.is_busy()
+            or self.video_trim_tab.is_busy()
             or self.dev_tab.is_busy()
             or self.settings_page.is_busy()
         ):
@@ -1018,6 +1038,7 @@ class MainWindow(QMainWindow):
         self.mp3_tab.wait_for_stop()
         self.youtube_tab.wait_for_stop()
         self.trim_tab.wait_for_stop()
+        self.video_trim_tab.wait_for_stop()
         self.dev_tab.wait_for_stop()
         self.settings_page.wait_for_stop()
         event.accept()

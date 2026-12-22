@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QImageReader, QMouseEvent, QPixmap, QScreen
 from PySide6.QtWidgets import (
     QFrame,
@@ -25,7 +25,8 @@ from PySide6.QtWidgets import (
 
 from .config import AppSettings, ensure_and_open_dir, open_in_explorer, safe_is_dir, safe_is_file, save_settings
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, bind_icon, get_icon
+from .tool_controls import CaptureBar, FileLabel, icon_action, remove_action
+from .i18n import tr
 from .screenshot_capture import (
     MultiScreenAreaCapture,
     ScreenshotToast,
@@ -35,7 +36,7 @@ from .screenshot_capture import (
     save_pixmap_to_folder,
 )
 from .screenshot_editor import ScreenshotEditorWindow
-from .styles import FlowLayout, SegmentedControl, get_theme, make_card
+from .styles import SegmentedControl, get_theme, make_card
 from .toast import show_toast
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
@@ -83,17 +84,6 @@ class _ClickableThumb(QLabel):
             return
         super().mouseReleaseEvent(event)
 
-
-def _short_path(path_str: str, max_len: int = 44) -> str:
-    if len(path_str) <= max_len:
-        return path_str
-    p = Path(path_str)
-    parts = p.parts
-    if len(parts) >= 3:
-        tail = str(Path(*parts[-2:]))
-        if len(tail) + 5 <= max_len:
-            return f"{parts[0]}…\\{tail}"
-    return "…" + path_str[-(max_len - 1) :]
 
 
 def _load_disk_thumbnail(path: Path, box_w: int = 340, box_h: int = 140) -> Optional[_DiskShotItem]:
@@ -151,7 +141,7 @@ class ScreenshotTab(QWidget):
         self._thumb_cache: dict[str, tuple[float, int, _DiskShotItem]] = {}
         self._library_loaded: bool = False
         self._next_record_id = 1
-        self._last_grid_cols = 3
+        self._last_grid_cols = 0
         self._active_capture: Optional[MultiScreenAreaCapture] = None
         self._active_toast: Optional[ScreenshotToast] = None
         self._open_editors: list[ScreenshotEditorWindow] = []
@@ -179,88 +169,27 @@ class ScreenshotTab(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
-        # 1. Clean Top Action Card (no inline settings clutter!)
-        cap_card = make_card()
-        cc = QVBoxLayout(cap_card)
-        cc.setContentsMargins(15, 13, 15, 13)
-        cc.setSpacing(10)
-
-        btn_row = FlowLayout(h_spacing=8, v_spacing=8)
-
-        self.area_btn = QPushButton(" Выделить область")
-        self.area_btn.setObjectName("PrimaryButton")
-        bind_icon(self.area_btn, "area", 20, variant="on_accent")
-        self.area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.area_btn.clicked.connect(lambda: self.trigger_capture("area", from_ui=True))
-        btn_row.addWidget(self.area_btn)
-
-        self.full_btn = QPushButton(" Весь экран")
-        self.full_btn.setObjectName("SoftButton")
-        bind_icon(self.full_btn, "screen", 24)
-        self.full_btn.setToolTip("Захватить монитор под курсором мыши")
-        self.full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.full_btn.clicked.connect(lambda: self.trigger_capture("full", from_ui=True))
-        btn_row.addWidget(self.full_btn)
-
-        self.all_screens_btn = QPushButton("Все экраны", self)
-        self.all_screens_btn.setToolTip("Захватить сразу все подключённые мониторы")
-        self.all_screens_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.all_screens_btn.clicked.connect(lambda: self.trigger_capture("all", from_ui=True))
-        btn_row.addWidget(self.all_screens_btn)
+        self.capture_bar = CaptureBar(
+            lambda mode: self.trigger_capture(mode, from_ui=True),
+            self.open_screenshots_folder, lambda: self.open_settings_requested.emit("shots"))
+        root.addWidget(self.capture_bar)
+        self.area_btn = self.capture_bar.area
+        self.full_btn = self.capture_bar.full
+        self.all_screens_btn = self.capture_bar.all_screens
         self.all_screens_btn.setVisible(len(QGuiApplication.screens()) > 1)
-
-        self.open_dir_btn = QPushButton(" Папка")
-        bind_icon(self.open_dir_btn, "folder", 22)
-        self.open_dir_btn.setToolTip("Открыть папку хранения скриншотов в Проводнике")
-        self.open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_dir_btn.clicked.connect(self.open_screenshots_folder)
-        btn_row.addWidget(self.open_dir_btn)
-
-        self.settings_btn = QPushButton(" Настройки")
-        self.settings_btn.setObjectName("GhostButton")
-        bind_icon(self.settings_btn, "settings", 22)
-        self.settings_btn.setToolTip("Папка хранения, формат, шаблон имени и горячие клавиши")
-        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("shots"))
-        btn_row.addWidget(self.settings_btn)
-        cc.addLayout(btn_row)
-
-        # Compact status / rule pills row
-        meta_row = FlowLayout(h_spacing=8, v_spacing=6)
-        self.hk_pill = QLabel("")
-        self.hk_pill.setObjectName("KbdPill")
-        meta_row.addWidget(self.hk_pill)
-
-        dir_grp = QWidget()
-        dg = QHBoxLayout(dir_grp)
-        dg.setContentsMargins(0, 0, 0, 0)
-        dg.setSpacing(6)
-        dg.addWidget(SkeuoIconLabel("folder", 24))
-        self.folder_pill = QLabel("")
-        self.folder_pill.setObjectName("TagNeutral")
-        dg.addWidget(self.folder_pill)
-        meta_row.addWidget(dir_grp)
-
-        self.rule_pill = QLabel("")
-        self.rule_pill.setObjectName("TagNeutral")
-        meta_row.addWidget(self.rule_pill)
-        cc.addLayout(meta_row)
-
-        self.status_banner = QLabel(
-            "Скриншот мгновенно копируется в буфер (Ctrl+V) и появляется в библиотеке ниже."
-        )
-        self._default_status = self.status_banner.text()
-        self.status_banner.setObjectName("BannerNormal")
+        self.open_dir_btn = self.capture_bar.folder
+        self.hk_pill = self.capture_bar.hotkey
+        self.status_banner = QLabel()
         self.status_banner.setWordWrap(True)
-        cc.addWidget(self.status_banner)
+        root.addWidget(self.status_banner)
+        self.status_banner.hide()
 
-        root.addWidget(cap_card)
-
-        # 2. Screenshots Library Header + View Mode Switcher + Grid
-        lib_head = FlowLayout(h_spacing=8, v_spacing=6)
+        lib_head = QHBoxLayout()
+        lib_head.setSpacing(6)
         self.library_title = QLabel("Библиотека скриншотов (0)")
         self.library_title.setObjectName("DropTitle")
         lib_head.addWidget(self.library_title)
+        lib_head.addStretch()
 
         self.view_mode_seg = SegmentedControl(
             [("list", "Список"), ("grid", "Плитка"), ("large", "Крупно")]
@@ -269,20 +198,13 @@ class ScreenshotTab(QWidget):
         self.view_mode_seg.changed.connect(self._on_view_mode_changed)
         lib_head.addWidget(self.view_mode_seg)
 
-        self.refresh_btn = QPushButton(" Обновить")
-        self.refresh_btn.setObjectName("SmallButton")
-        bind_icon(self.refresh_btn, "refresh", 20)
-        self.refresh_btn.setToolTip("Пересканировать папку скриншотов")
-        self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.refresh_btn.clicked.connect(self.reload_library)
+        self.refresh_btn = icon_action("Пересканировать папку скриншотов", "refresh", self.reload_library)
         lib_head.addWidget(self.refresh_btn)
-
-        self.clear_session_btn = QPushButton("Убрать несохранённые")
-        self.clear_session_btn.setObjectName("SmallButton")
-        self.clear_session_btn.setToolTip("Очистить временные скриншоты из памяти (файлы на диске не удаляются)")
-        self.clear_session_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.clear_session_btn.clicked.connect(self._clear_unsaved_session)
+        self.clear_session_btn = icon_action(
+            "Очистить временные скриншоты из памяти (файлы на диске не удаляются)",
+            "clear", self._clear_unsaved_session)
         lib_head.addWidget(self.clear_session_btn)
+        self.clear_session_btn.hide()
         root.addLayout(lib_head)
 
         self.grid_host = QWidget()
@@ -292,6 +214,8 @@ class ScreenshotTab(QWidget):
         self.grid_layout.setHorizontalSpacing(12)
         self.grid_layout.setVerticalSpacing(12)
         root.addWidget(self.grid_host)
+        self._viewport = scroll.viewport()
+        self._viewport.installEventFilter(self)
 
         root.addStretch(1)
 
@@ -301,9 +225,7 @@ class ScreenshotTab(QWidget):
         self.view_mode_seg.set_value(mode, emit=False)
         area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
         full_hk = get_hotkey_label(self.settings.shot_hotkey_full)
-        self.area_btn.setText(" Выделить область")
         self.area_btn.setToolTip(f"Скриншот области ({area_hk})" if area_hk else "Скриншот области")
-        self.full_btn.setText(" Весь экран")
         self.full_btn.setToolTip(f"Весь экран ({full_hk})" if full_hk else "Весь экран")
         if area_hk:
             self.hk_pill.setText(area_hk)
@@ -314,14 +236,7 @@ class ScreenshotTab(QWidget):
         else:
             self.hk_pill.setVisible(False)
 
-        shots_dir = self.settings.get_shots_dir()
-        self.folder_pill.setText(_short_path(shots_dir, max_len=36))
-        self.folder_pill.setToolTip(shots_dir)
-
-        mode_str = "Автосохранение" if self.settings.shot_auto_save else "По кнопке"
-        after_str = "Редактор" if self.settings.shot_after_capture == "editor" else "Уведомление"
-        delay_str = f" · {self.settings.shot_delay_sec} с" if self.settings.shot_delay_sec else ""
-        self.rule_pill.setText(f"{self.settings.shot_format.upper()} · {mode_str} · {after_str}{delay_str}")
+        self.open_dir_btn.setToolTip(self.settings.get_shots_dir())
 
     def open_screenshots_folder(self) -> None:
         folder = self.settings.get_shots_dir()
@@ -340,13 +255,14 @@ class ScreenshotTab(QWidget):
         }
         self.status_banner.setToolTip("")
         self.status_banner.setText(text)
+        self.status_banner.setVisible(bool(text))
         self.status_banner.setObjectName(names.get(kind, "BannerNormal"))
         self.status_banner.style().unpolish(self.status_banner)
         self.status_banner.style().polish(self.status_banner)
 
     def _clear_path_warning(self) -> None:
         if self.status_banner.toolTip():
-            self._set_banner(self._default_status)
+            self._set_banner("")
 
     def _check_disk_file(self, path: Path) -> bool:
         if safe_is_file(path):
@@ -791,6 +707,7 @@ class ScreenshotTab(QWidget):
         if mode not in ("list", "grid", "large"):
             mode = "grid"
         self.settings.shot_view_mode = mode
+        self.view_mode_seg.set_value(mode)
         save_settings(self.settings)
         self._render_library()
 
@@ -805,15 +722,14 @@ class ScreenshotTab(QWidget):
                     w.setParent(None)
                     w.deleteLater()
 
-            # Reset previous column stretches cleanly across view mode changes
-            for c in range(4):
-                self.grid_layout.setColumnStretch(c, 0)
-
+            self._last_grid_cols = 0
+            for col in range(4):
+                self.grid_layout.setColumnStretch(col, 0)
             merged = self._merged_library_items()
             total = len(merged)
             self.library_title.setText(f"Библиотека скриншотов ({total})")
             has_unsaved = any(not r.saved_path for r in self._records)
-            self.clear_session_btn.setEnabled(has_unsaved)
+            self.clear_session_btn.setVisible(has_unsaved)
             self.library_changed.emit(total)
 
             if not merged:
@@ -821,63 +737,45 @@ class ScreenshotTab(QWidget):
                 el = QVBoxLayout(empty_card)
                 el.setContentsMargins(20, 26, 20, 26)
                 el.setSpacing(6)
-                area_hk = get_hotkey_label(self.settings.shot_hotkey_area)
-                t1 = QLabel("Библиотека скриншотов пока пуста")
-                t1.setObjectName("DropTitle")
-                t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                el.addWidget(t1)
-
-                hint = (
-                    f"Сделайте скриншот кнопкой выше или клавишей {area_hk}. "
-                    "Здесь появятся свежие снимки из буфера и сохранённые файлы из вашей папки скриншотов."
-                    if area_hk
-                    else "Сделайте скриншот кнопкой выше. Здесь появятся свежие снимки из буфера и файлы из папки скриншотов."
-                )
-                t2 = QLabel(hint)
-                t2.setObjectName("MutedLabel")
-                t2.setWordWrap(True)
-                t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                el.addWidget(t2)
-
-                self.grid_layout.addWidget(empty_card, 0, 0, 1, 2)
+                title = QLabel("Библиотека скриншотов пока пуста")
+                title.setObjectName("MutedLabel")
+                title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                el.addWidget(title)
+                self.grid_layout.addWidget(empty_card, 0, 0)
                 self.grid_layout.setColumnStretch(0, 1)
                 return
 
-            mode = self.settings.shot_view_mode if self.settings.shot_view_mode in ("list", "grid", "large") else "grid"
-            avail_w = self.width() or 920
-            if mode == "list":
-                cols = 1
-                self.grid_layout.setHorizontalSpacing(0)
-                self.grid_layout.setVerticalSpacing(6)
-            elif mode == "grid":
-                cols = 3 if avail_w >= 760 else 2
-                self.grid_layout.setHorizontalSpacing(10)
-                self.grid_layout.setVerticalSpacing(10)
-            else:
-                cols = 2
-                self.grid_layout.setHorizontalSpacing(10)
-                self.grid_layout.setVerticalSpacing(10)
-            self._last_grid_cols = cols
-
+            mode = self.view_mode_seg.value()
             for idx, (kind, payload) in enumerate(merged):
-                row = idx // cols
-                col = idx % cols
-                if kind == "session":
-                    card = self._build_session_card(payload, mode=mode)  # type: ignore[arg-type]
-                else:
-                    card = self._build_disk_card(payload, mode=mode)  # type: ignore[arg-type]
-                self.grid_layout.addWidget(card, row, col)
-
-            for c in range(cols):
-                self.grid_layout.setColumnStretch(c, 1)
-
-            self.grid_layout.activate()
-            self.grid_host.updateGeometry()
-            if self.grid_host.parentWidget() is not None:
-                self.grid_host.parentWidget().updateGeometry()
-                self.grid_host.parentWidget().adjustSize()
+                build = self._build_session_card if kind == "session" else self._build_disk_card
+                self.grid_layout.addWidget(build(payload, mode=mode), idx, 0)
+            self._reflow_cards()
         finally:
             self.grid_host.setUpdatesEnabled(True)
+
+    def eventFilter(self, watched, event):
+        if (event.type() == QEvent.Type.Resize and watched is getattr(self, "_viewport", None)
+                and self._last_grid_cols):
+            self._reflow_cards()
+        return super().eventFilter(watched, event)
+
+    def _reflow_cards(self):
+        mode = self.view_mode_seg.value()
+        available = self._viewport.width() - 36
+        cell = 330 if mode == "large" else 214
+        cols = 1 if mode == "list" else max(1, min(4, (available + 10) // (cell + 10)))
+        if cols == self._last_grid_cols:
+            return
+        self._last_grid_cols = cols
+        grid = self.grid_layout
+        grid.setSpacing(6 if mode == "list" else 10)
+        # Keep pixmaps and action callbacks intact when crossing a column breakpoint.
+        cards = [grid.takeAt(0).widget() for _ in range(grid.count())]
+        for col in range(4):
+            grid.setColumnStretch(col, int(col < cols))
+        for index, card in enumerate(cards):
+            grid.addWidget(card, *divmod(index, cols))
+        self.grid_host.updateGeometry()
 
     def _build_card_shell(
         self,
@@ -885,7 +783,6 @@ class ScreenshotTab(QWidget):
         title: str,
         subtitle: str,
         badge_text: str,
-        badge_saved: bool,
         on_open_editor,
         on_copy,
         save_label: str,
@@ -897,188 +794,66 @@ class ScreenshotTab(QWidget):
         t = get_theme(self.settings.ui_theme, self.settings.ui_accent)
         card = make_card()
 
-        # ---------- Mode 1: Ultra-compact single-row list ----------
-        if mode == "list":
-            rl = QHBoxLayout(card)
-            rl.setContentsMargins(8, 6, 8, 6)
-            rl.setSpacing(10)
-
-            thumb = _ClickableThumb()
-            thumb.setFixedSize(50, 34)
-            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumb.setCursor(Qt.CursorShape.PointingHandCursor)
-            thumb.setToolTip("Нажмите, чтобы открыть в редакторе")
-            thumb.setStyleSheet(
-                f"QLabel {{ background-color: {t['input_bg']}; border: 1px solid {t['border']}; "
-                f"border-radius: 5px; padding: 1px; }}"
-                f"QLabel:hover {{ border-color: {t['accent']}; }}"
-            )
-            thumb.setPixmap(
-                thumb_pm.scaled(46, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            )
-            thumb.clicked.connect(on_open_editor)
-            rl.addWidget(thumb)
-
-            info_v = QVBoxLayout()
-            info_v.setContentsMargins(0, 0, 0, 0)
-            info_v.setSpacing(1)
-            title_lbl = QLabel(title)
-            title_lbl.setObjectName("SectionTitle")
-            title_lbl.setToolTip(title)
-            title_lbl.setMinimumWidth(0)
-            title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            info_v.addWidget(title_lbl)
-
-            sub_lbl = QLabel(subtitle)
-            sub_lbl.setObjectName("MutedLabel")
-            sub_lbl.setMinimumWidth(0)
-            sub_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            info_v.addWidget(sub_lbl)
-            rl.addLayout(info_v, stretch=1)
-
-            badge = QLabel(badge_text)
-            badge.setObjectName("TagOk" if badge_saved else "ThemeBadge")
-            rl.addWidget(badge)
-
-            edit_btn = QPushButton("Править")
-            edit_btn.setObjectName("SoftSmallButton")
-            edit_btn.setStyleSheet("padding: 4px 9px;")
-            edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            edit_btn.clicked.connect(on_open_editor)
-            rl.addWidget(edit_btn)
-
-            copy_btn = QPushButton("Копия")
-            copy_btn.setObjectName("SmallButton")
-            copy_btn.setStyleSheet("padding: 4px 8px;")
-            copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            copy_btn.clicked.connect(on_copy)
-            rl.addWidget(copy_btn)
-
-            save_btn = QPushButton(save_label)
-            save_btn.setObjectName("SmallButton")
-            save_btn.setStyleSheet("padding: 4px 8px;")
-            save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            save_btn.clicked.connect(on_save_or_reveal)
-            rl.addWidget(save_btn)
-
-            rm_btn = QPushButton("✕")
-            rm_btn.setObjectName("SmallButton")
-            rm_btn.setStyleSheet("padding: 0px;")
-            rm_btn.setFixedSize(28, 28)
-            rm_btn.setToolTip(remove_tooltip)
-            rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            rm_btn.clicked.connect(on_remove)
-            rl.addWidget(rm_btn)
-            return card
-
-        # ---------- Mode 2 (Compact Tile Grid) & Mode 3 (Medium-Large Card) ----------
-        is_tile = mode == "grid"
-        thumb_h = 78 if is_tile else 108
-        scale_w = 210 if is_tile else 300
-        scale_h = 70 if is_tile else 100
-
-        cl = QVBoxLayout(card)
-        cl.setContentsMargins(8, 8, 8, 8) if is_tile else cl.setContentsMargins(9, 9, 9, 9)
-        cl.setSpacing(6 if is_tile else 7)
-
+        listing = mode == "list"
+        layout = QHBoxLayout(card) if listing else QVBoxLayout(card)
+        layout.setContentsMargins(9, 8, 9, 8)
+        layout.setSpacing(9 if listing else 6)
         thumb = _ClickableThumb()
-        thumb.setFixedHeight(thumb_h)
-        thumb.setMinimumWidth(0)
+        width, height = {"list": (56, 36), "grid": (240, 96), "large": (340, 140)}[mode]
+        if listing:
+            thumb.setFixedWidth(width + 8)
+        thumb.setFixedHeight(height + 8)
         thumb.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         thumb.setCursor(Qt.CursorShape.PointingHandCursor)
         thumb.setToolTip("Нажмите, чтобы открыть в редакторе")
         thumb.setStyleSheet(
-            f"QLabel {{ background-color: {t['input_bg']}; border: 1px solid {t['border']}; "
-            f"border-radius: 7px; padding: 3px; }}"
-            f"QLabel:hover {{ border-color: {t['accent']}; }}"
-        )
-        thumb.setPixmap(
-            thumb_pm.scaled(
-                scale_w,
-                scale_h,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+            f"QLabel {{ background: {t['input_bg']}; border: 1px solid {t['border']}; border-radius: 7px; }}"
+            f"QLabel:hover {{ border-color: {t['accent']}; }}")
+        thumb.setPixmap(thumb_pm.scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio,
+                                        Qt.TransformationMode.SmoothTransformation))
         thumb.clicked.connect(on_open_editor)
-        cl.addWidget(thumb)
-
-        meta_top = QHBoxLayout()
-        meta_top.setSpacing(5)
-        disp_title = title if (not is_tile or len(title) <= 18) else (title[:16] + "…")
-        title_lbl = QLabel(disp_title)
-        title_lbl.setObjectName("SectionTitle")
-        title_lbl.setToolTip(title)
-        title_lbl.setMinimumWidth(0)
-        title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        meta_top.addWidget(title_lbl, stretch=1)
-
+        layout.addWidget(thumb)
+        info = QVBoxLayout()
+        info.setSpacing(3)
+        heading = QHBoxLayout()
+        filename = FileLabel(Path(title).stem if title.lower().endswith("." + badge_text.lower()) else title)
+        filename.setToolTip(title)
+        heading.addWidget(filename, 1)
         badge = QLabel(badge_text)
-        badge.setObjectName("TagOk" if badge_saved else "ThemeBadge")
-        meta_top.addWidget(badge)
-        cl.addLayout(meta_top)
+        badge.setObjectName("QuickHint")
+        heading.addWidget(badge)
+        info.addLayout(heading)
+        details = QLabel(subtitle)
+        details.setObjectName("MutedLabel")
+        details.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        info.addWidget(details)
+        layout.addLayout(info, 1)
+        actions = QHBoxLayout()
+        actions.setSpacing(6)
+        open_btn = QPushButton("Открыть")
+        open_btn.setObjectName("SoftSmallButton")
+        open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        open_btn.clicked.connect(on_open_editor)
+        actions.addWidget(open_btn, 1)
+        actions.addWidget(remove_action(remove_tooltip, on_remove))
+        layout.addLayout(actions)
 
-        sub_lbl = QLabel(subtitle)
-        sub_lbl.setObjectName("MutedLabel")
-        sub_lbl.setMinimumWidth(0)
-        sub_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        cl.addWidget(sub_lbl)
-
-        act = QHBoxLayout()
-        act.setSpacing(4)
-        compact_pad = "padding: 4px 7px;" if is_tile else "padding: 4px 9px;"
-
-        edit_btn = QPushButton("Править")
-        edit_btn.setObjectName("SoftSmallButton")
-        edit_btn.setStyleSheet(compact_pad)
-        edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        edit_btn.clicked.connect(on_open_editor)
-        act.addWidget(edit_btn, stretch=1)
-
-        copy_btn = QPushButton("Копия")
-        copy_btn.setObjectName("SmallButton")
-        copy_btn.setStyleSheet(compact_pad)
-        copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        copy_btn.clicked.connect(on_copy)
-        act.addWidget(copy_btn)
-
-        if is_tile:
-            save_btn = QPushButton("Папка" if save_label == "В папке" else "Сохр.")
-            save_btn.setToolTip("Показать файл в Проводнике" if save_label == "В папке" else "Сохранить в папку")
-        else:
-            save_btn = QPushButton(save_label)
-        save_btn.setObjectName("SmallButton")
-        save_btn.setStyleSheet(compact_pad)
-        save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        save_btn.clicked.connect(on_save_or_reveal)
-        act.addWidget(save_btn)
-
-        rm_btn = QPushButton("✕")
-        rm_btn.setObjectName("SmallButton")
-        rm_btn.setStyleSheet("padding: 0px;")
-        rm_btn.setFixedSize(28, 28)
-        rm_btn.setToolTip(remove_tooltip)
-        rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        rm_btn.clicked.connect(on_remove)
-        act.addWidget(rm_btn)
-
-        cl.addLayout(act)
+        card.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        card.addAction(tr("Копия"), on_copy)
+        card.addAction(tr(save_label), on_save_or_reveal)
         return card
 
     def _build_session_card(self, rec: ScreenshotRecord, mode: str = "grid") -> QFrame:
         # QPushButton.clicked supplies a bool. Keep card callbacks strictly zero-argument.
         is_saved = bool(rec.saved_path and safe_is_file(rec.saved_path))
         title = Path(rec.saved_path).name if is_saved else f"Снимок {rec.created_at}"
-        if mode != "list" and len(title) > 28:
-            title = title[:25] + "…"
         sub = f"{rec.created_at} · {rec.pixmap.width()}×{rec.pixmap.height()}"
         return self._build_card_shell(
             thumb_pm=rec.pixmap,
             title=title,
             subtitle=sub,
-            badge_text="Сохранён" if is_saved else "Буфер",
-            badge_saved=is_saved,
+            badge_text=Path(rec.saved_path).suffix[1:].upper() if is_saved else "Буфер",
             on_open_editor=lambda: self.open_editor_for_record(rec),
             on_copy=lambda: self._copy_record_now(rec),
             save_label="В папке" if is_saved else "Сохранить",
@@ -1094,8 +869,6 @@ class ScreenshotTab(QWidget):
     def _build_disk_card(self, item: _DiskShotItem, mode: str = "grid") -> QFrame:
         path = item.path
         name = path.name
-        if mode != "list" and len(name) > 28:
-            name = name[:25] + "…"
         dt_str = datetime.fromtimestamp(item.mtime).strftime("%d.%m %H:%M")
         sub = f"{dt_str} · {item.width}×{item.height}"
         return self._build_card_shell(
@@ -1103,7 +876,6 @@ class ScreenshotTab(QWidget):
             title=name,
             subtitle=sub,
             badge_text=item.path.suffix.lstrip(".").upper(),
-            badge_saved=True,
             on_open_editor=lambda: self.open_editor_for_disk_file(path),
             on_copy=lambda: self._copy_disk_file(path),
             save_label="В папке",
@@ -1112,13 +884,6 @@ class ScreenshotTab(QWidget):
             remove_tooltip="Удалить файл с диска",
             mode=mode,
         )
-
-    def resizeEvent(self, event) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        if self._library_loaded and self.settings.shot_view_mode == "grid":
-            desired = 3 if self.width() >= 760 else 2
-            if desired != self._last_grid_cols:
-                self._render_library()
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
         if self._library_loaded:

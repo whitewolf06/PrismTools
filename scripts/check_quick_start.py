@@ -11,7 +11,8 @@ from unittest.mock import Mock, patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 from app import config
 from app.main_window import MainWindow
@@ -71,7 +72,19 @@ def run(app, work, language, mode, export):
     assert window.monitors.text() == ("2 monitors" if language == "en" else "2 монитора")
     assert window.monitors.parentWidget() == window.mini_btn.parentWidget()
     print("home", window.size().toTuple(), home.minimumSizeHint().toTuple(), flush=True)
+    assert window.page_title_lbl.text() and sidebar.home_button.property("active")
     render(window, "empty")
+    for key, info in sidebar.help_buttons.items():
+        info.click()
+        settle()
+        popup = app.activePopupWidget()
+        assert popup and popup.isVisible() and window._current_page == "overview", key
+        if key == "video_trim":
+            render(window, "help-window")
+            render(popup, "help")
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        settle()
+        assert app.activePopupWidget() is None, key
     assert home.empty.isVisible()
     folder_icons = []
     for folder in home.folder_buttons.values():
@@ -156,7 +169,7 @@ def run(app, work, language, mode, export):
         assert window.sidebar is sidebar and sidebar.isVisible()
         assert sidebar.geometry() == expected
         assert window.stack.geometry().right() < sidebar.x()
-        assert sidebar.home_button.isVisible() and sidebar.home_button.text().strip()
+        assert sidebar.home_button.isVisible() and sidebar.home_button.accessibleName()
         for title in sidebar.findChildren(QLabel, "ToolTitle"):
             assert title.width() >= title.sizeHint().width(), title.text()
         assert window.monitors.isVisible() and window.monitors.geometry().right() < window.mini_btn.x()
@@ -170,7 +183,7 @@ def run(app, work, language, mode, export):
         if scroll:
             assert not scroll.horizontalScrollBar().maximum(), (window.width(), key)
 
-    pages = ["shots", "video", "images", "yt", "mp3", "trim", "dev", "settings"]
+    pages = ["shots", "video", "compress", "images", "yt", "mp3", "trim", "video_trim", "dev", "settings"]
     narrow = sidebar.geometry()
     for key in pages:
         (window.settings_btn if key == "settings" else sidebar.tools[key]).click()
@@ -271,7 +284,7 @@ def run(app, work, language, mode, export):
         assert tray._folder_chips["rec"].isHidden() == ("video" in disabled)
         assert window._current_page == "overview"
         assert home.folder_buttons["rec"].isVisible() == ("video" not in disabled)
-        assert sidebar.restore.isVisible() == (len(disabled) == 8)
+        assert sidebar.modules_btn.isVisible() and f"{len(sidebar.tools)-len(disabled)}/{len(sidebar.tools)}" in sidebar.modules_btn.text()
         assert home.empty.isVisible()
     for accent in ("mint", "blue", "indigo", "cyan"):
         window.set_theme("light" if mode == "dark" else "dark", accent)

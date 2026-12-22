@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.16.4"
+APP_VERSION = "0.17.0"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
@@ -28,11 +28,13 @@ WORKSPACE_SUBDIRS: dict[str, str] = {
 # Toggleable optional modules: (key, icon_name, Russian title, short description)
 OPTIONAL_MODULES: tuple[tuple[str, str, str, str], ...] = (
     ("shots", "shots", "Скриншоты и редактор", "Захват области и экрана, аннотации, библиотека"),
-    ("video", "record", "Запись экрана и видео", "Запись со звуком WASAPI, GIF, сжатие под Telegram"),
+    ("video", "record", "Запись экрана", "Запись в MP4 и GIF"),
+    ("compress", "video", "Сжатие видео", "Размер, качество, звук и GIF"),
     ("images", "images", "Конвертер изображений", "WebP, JPG, PNG, ICO 16..256, очистка EXIF"),
     ("yt", "youtube", "Мультисервисный загрузчик", "YouTube, VK, Rutube, SoundCloud, Twitch, TikTok"),
     ("mp3", "mp3", "Видео → MP3", "Пакетное извлечение аудио через FFmpeg"),
     ("trim", "trim", "Нарезка аудио", "Живой плеер со звуковой волной и экспортом клипов"),
+    ("video_trim", "video_cut", "Нарезка видео", "Выбрать фрагмент и сохранить в MP4"),
     ("dev", "dev", "Dev-карман", "Офлайн Diff, JSON, JWT/Base64, пароли, хеши"),
     ("pipette", "pipette", "Пипетка цвета", "Мультимониторная лупа 11×11 и копирование HEX/RGB"),
 )

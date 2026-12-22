@@ -234,137 +234,50 @@ class MediaLibraryService(QObject):
                 continue
         return out
 
+    def _recent_files(
+        self, sources: dict[str, set[str]], limit: int, category_filter: str = "all",
+    ) -> list[MediaItem]:
+        """Filter before limiting, then merge session files, configured folders and workspace."""
+        merged: dict[str, MediaItem] = {}
+        for category, extensions in sources.items():
+            if category_filter not in ("all", category):
+                continue
+            for item in self._session_items_for({category}, extensions):
+                merged.setdefault(_norm_key(item.path), item)
+
+        for category, extensions in sources.items():
+            if category_filter not in ("all", category):
+                continue
+            folders = [self.settings.get_category_dir(category), self.settings.get_workspace_subdir(category)]
+            if category == "rec":
+                # Compressed videos and clips can have their own output directory.
+                folders.append(self.settings.get_video_out_dir())
+            for folder in dict.fromkeys(folders):
+                for item in self._cached_scan(folder, category, extensions, limit=limit):
+                    merged.setdefault(_norm_key(item.path), item)
+
+        return sorted(merged.values(), key=lambda item: item.mtime, reverse=True)[:limit]
+
     def list_videos_for_mp3(self, limit: int = 16) -> list[MediaItem]:
-        """Return recent video files from YouTube + Recordings + session so MP3 tab can add them in 1 click."""
-        merged: list[MediaItem] = []
-        seen: set[str] = set()
-
-        # 1. Session-created YouTube & Recordings videos first
-        for item in self._session_items_for({"yt", "rec"}, VIDEO_EXTENSIONS):
-            k = _norm_key(item.path)
-            if k not in seen:
-                seen.add(k)
-                merged.append(item)
-
-        # 2. Active YouTube + Recordings directories
-        cat_dirs: list[tuple[str, list[str]]] = []
-        yt_dirs = [self.settings.get_youtube_dir()]
-        ws_yt = self.settings.get_workspace_subdir("yt")
-        if ws_yt.lower() != yt_dirs[0].lower():
-            yt_dirs.append(ws_yt)
-        cat_dirs.append(("yt", yt_dirs))
-
-        rec_dirs = [self.settings.get_recordings_dir()]
-        ws_rec = self.settings.get_workspace_subdir("rec")
-        if ws_rec.lower() != rec_dirs[0].lower():
-            rec_dirs.append(ws_rec)
-        cat_dirs.append(("rec", rec_dirs))
-
-        for cat, dirs in cat_dirs:
-            for folder in dirs:
-                for item in self._cached_scan(folder, cat, VIDEO_EXTENSIONS, limit=limit * 2):
-                    k = _norm_key(item.path)
-                    if k not in seen:
-                        seen.add(k)
-                        merged.append(item)
-
-        merged.sort(key=lambda x: x.mtime, reverse=True)
-        return merged[:limit]
+        return self.list_videos_for_studio(limit=limit)
 
     def list_recordings(self, limit: int = 30) -> list[MediaItem]:
-        """Return recent screen recordings (MP4/GIF/video) from Recordings folder + session."""
-        merged: list[MediaItem] = []
-        seen: set[str] = set()
-        for item in self._session_items_for({"rec"}, RECORDING_EXTENSIONS):
-            k = _norm_key(item.path)
-            if k not in seen:
-                seen.add(k)
-                merged.append(item)
-        rec_dirs = [self.settings.get_recordings_dir()]
-        ws_rec = self.settings.get_workspace_subdir("rec")
-        if ws_rec.lower() != rec_dirs[0].lower():
-            rec_dirs.append(ws_rec)
-        for folder in rec_dirs:
-            for item in self._cached_scan(folder, "rec", RECORDING_EXTENSIONS, limit=limit * 2):
-                k = _norm_key(item.path)
-                if k not in seen:
-                    seen.add(k)
-                    merged.append(item)
-        merged.sort(key=lambda x: x.mtime, reverse=True)
-        return merged[:limit]
+        return self._recent_files({"rec": RECORDING_EXTENSIONS}, limit)
 
-    def list_videos_for_studio(self, limit: int = 20) -> list[MediaItem]:
-        """Return recent videos from Recordings and YouTube for 1-click compression & trimming."""
-        return self.list_videos_for_mp3(limit=limit)
+    def list_videos_for_studio(self, limit: int = 20, category_filter: str = "all") -> list[MediaItem]:
+        return self._recent_files({"yt": VIDEO_EXTENSIONS, "rec": VIDEO_EXTENSIONS}, limit, category_filter)
 
     def list_images_for_converter(self, limit: int = 24) -> list[MediaItem]:
-        """Return recent screenshots + saved images so Image Converter can pick them in 1 click."""
-        merged: list[MediaItem] = []
-        seen: set[str] = set()
-        for item in self._session_items_for({"shots", "img"}, ALL_IMAGE_EXTENSIONS):
-            k = _norm_key(item.path)
-            if k not in seen:
-                seen.add(k)
-                merged.append(item)
-        shot_dirs = [self.settings.get_shots_dir()]
-        ws_shots = self.settings.get_workspace_subdir("shots")
-        if ws_shots.lower() != shot_dirs[0].lower():
-            shot_dirs.append(ws_shots)
-        for folder in shot_dirs:
-            for item in self._cached_scan(folder, "shots", ALL_IMAGE_EXTENSIONS, limit=limit * 2):
-                k = _norm_key(item.path)
-                if k not in seen:
-                    seen.add(k)
-                    merged.append(item)
-        merged.sort(key=lambda x: x.mtime, reverse=True)
-        return merged[:limit]
+        """Return source screenshots only. Converted images are not new queue inputs."""
+        return self._recent_files({"shots": ALL_IMAGE_EXTENSIONS}, limit)
 
     def list_media_for_trim(self, category_filter: str = "all", limit: int = 20) -> list[MediaItem]:
-        """Return recent audio/video files across YouTube, MP3, and Clips for instant loading in Trimmer."""
-        allowed_cats = {"yt", "mp3", "trim"} if category_filter == "all" else {category_filter}
-        merged: list[MediaItem] = []
-        seen: set[str] = set()
-
-        # 1. Session items first
-        for item in self._session_items_for(allowed_cats, MEDIA_EXTENSIONS):
-            k = _norm_key(item.path)
-            if k not in seen:
-                seen.add(k)
-                merged.append(item)
-
-        # 2. Configured + workspace directories per category
-        cat_specs: list[tuple[str, list[str], set[str]]] = []
-        if "yt" in allowed_cats:
-            yt_dirs = [self.settings.get_youtube_dir()]
-            ws_yt = self.settings.get_workspace_subdir("yt")
-            if ws_yt.lower() != yt_dirs[0].lower():
-                yt_dirs.append(ws_yt)
-            cat_specs.append(("yt", yt_dirs, MEDIA_EXTENSIONS))
-
-        if "mp3" in allowed_cats:
-            mp3_dirs = [self.settings.get_mp3_dir()]
-            ws_mp3 = self.settings.get_workspace_subdir("mp3")
-            if ws_mp3.lower() != mp3_dirs[0].lower():
-                mp3_dirs.append(ws_mp3)
-            cat_specs.append(("mp3", mp3_dirs, AUDIO_EXTENSIONS))
-
-        if "trim" in allowed_cats:
-            trim_dirs = [self.settings.get_trim_dir()]
-            ws_trim = self.settings.get_workspace_subdir("trim")
-            if ws_trim.lower() != trim_dirs[0].lower():
-                trim_dirs.append(ws_trim)
-            cat_specs.append(("trim", trim_dirs, AUDIO_EXTENSIONS))
-
-        for cat, dirs, exts in cat_specs:
-            for folder in dirs:
-                for item in self._cached_scan(folder, cat, exts, limit=limit):
-                    k = _norm_key(item.path)
-                    if k not in seen:
-                        seen.add(k)
-                        merged.append(item)
-
-        merged.sort(key=lambda x: x.mtime, reverse=True)
-        return merged[:limit]
+        return self._recent_files({
+            "yt": MEDIA_EXTENSIONS,
+            "rec": VIDEO_EXTENSIONS,
+            "mp3": AUDIO_EXTENSIONS,
+            "trim": AUDIO_EXTENSIONS,
+        }, limit, category_filter)
 
     def get_counts(self) -> dict[str, int]:
         """Fast file counts across primary tool directories for Overview cards (os.scandir + short TTL cache)."""

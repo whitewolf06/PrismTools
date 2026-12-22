@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QRect, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QRect, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QCursor, QDragEnterEvent, QDropEvent, QGuiApplication, QScreen
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,18 +18,15 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QProgressBar,
     QPushButton,
     QScrollArea,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from .config import (
     VIDEO_EXTENSIONS,
-    WORKSPACE_SUBDIRS,
     AppSettings,
     ensure_and_open_dir,
     find_ffmpeg,
@@ -46,7 +42,8 @@ from .config import (
 )
 from .errors import translate_ffmpeg_error
 from .hotkeys import get_hotkey_label
-from .icons import SkeuoIconLabel, bind_icon, get_icon
+from .icons import SkeuoIconLabel, bind_icon
+from .tool_controls import CaptureBar, FileLabel, SourcePicker, icon_action
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .screen_recorder import (
     FloatingRecorderBar,
@@ -56,17 +53,14 @@ from .screen_recorder import (
     compute_even_capture_rect,
 )
 from .styles import (
-    CollapsibleSection,
-    FlowLayout,
-    SegmentedControl,
     TechnicalLogSection,
     get_theme,
     make_card,
     make_divider,
 )
 from .toast import show_toast
-from .wasapi_capture import get_microphone_label, list_microphones
-from .workers import parse_ffmpeg_time_to_seconds
+from .wasapi_capture import get_microphone_label
+from .workers import parse_ffmpeg_time_to_seconds, sanitize_filename
 
 VIDEO_PRESETS: list[tuple[str, str, str]] = [
     ("tg20", "Telegram < 20 МБ", "Подбирает битрейт автоматически под лимит 19 МБ (~720p)"),
@@ -88,26 +82,6 @@ def format_timecode(seconds: float) -> str:
     return f"{mins:02d}:{secs:04.1f}"
 
 
-def parse_timecode(text: str) -> Optional[float]:
-    """Parse SS, MM:SS, MM:SS.d, or HH:MM:SS.d into seconds."""
-    raw = text.strip().replace(",", ".")
-    if not raw:
-        return None
-    parts = raw.split(":")
-    try:
-        if len(parts) == 1:
-            val = float(parts[0])
-        elif len(parts) == 2:
-            val = int(parts[0]) * 60 + float(parts[1])
-        elif len(parts) == 3:
-            val = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
-        else:
-            return None
-        return max(0.0, val)
-    except ValueError:
-        return None
-
-
 def probe_video_details(file_path: Path, ffprobe_path: Optional[Path]) -> dict:
     """Inspect duration, width, height, fps, has_audio, and file size via ffprobe."""
     info = {
@@ -121,7 +95,7 @@ def probe_video_details(file_path: Path, ffprobe_path: Optional[Path]) -> dict:
         info["size_bytes"] = file_path.stat().st_size
     except OSError:
         pass
-    if not ffprobe_path or not ffprobe_path.is_file():
+    if not ffprobe_path or not safe_is_file(ffprobe_path):
         return info
 
     try:
@@ -185,7 +159,7 @@ class VideoCompressWorker(QThread):
 
     progress = Signal(int, str)  # percent (0..100), status_text
     log_line = Signal(str)
-    finished_work = Signal(bool, str, str, int, int)  # ok, message, out_path, src_bytes, out_bytes
+    finished_work = Signal(bool, str, str, object, object)  # ok, message, out_path, src_bytes, out_bytes
 
     def __init__(
         self,
@@ -197,6 +171,7 @@ class VideoCompressWorker(QThread):
         remove_audio: bool,
         src_duration: float,
         parent=None,
+        output_name: str = "",
     ) -> None:
         super().__init__(parent)
         self.src_path = Path(src_path)
@@ -205,11 +180,16 @@ class VideoCompressWorker(QThread):
         self.start_sec = start_sec
         self.end_sec = end_sec
         self.remove_audio = remove_audio
+        self.output_name = output_name
         self.src_duration = max(0.0, src_duration)
 
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
         self._proc: Optional[subprocess.Popen] = None
+
+    @property
+    def cancelled(self) -> bool:
+        return self._cancel_event.is_set()
 
     def cancel(self) -> None:
         self._cancel_event.set()
@@ -224,7 +204,7 @@ class VideoCompressWorker(QThread):
             self.finished_work.emit(False, "Не найден FFmpeg (bin/ffmpeg.exe).", "", 0, 0)
             return
 
-        if not self.src_path.is_file():
+        if not safe_is_file(self.src_path):
             self.finished_work.emit(False, "Исходный видеофайл не найден.", "", 0, 0)
             return
 
@@ -252,12 +232,15 @@ class VideoCompressWorker(QThread):
             "gif": "",
         }
         ext = ".gif" if self.preset == "gif" else ".mp4"
-        out_path = make_unique_path(
-            self.out_dir / f"{self.src_path.stem}{suffix_map.get(self.preset, '_out')}{ext}"
-        )
+        default_name = self.src_path.stem + suffix_map.get(self.preset, "_out")
+        name = self.output_name.strip()
+        if name.lower().endswith(ext):
+            name = name[:-len(ext)]
+        stem = sanitize_filename(name, fallback=default_name) if name else default_name
+        out_path = make_unique_path(self.out_dir / f"{stem}{ext}")
 
         cmd: list[str] = [str(ffmpeg_path), "-y", "-hide_banner", "-loglevel", "error"]
-        if start > 0.05:
+        if start > 0:
             cmd += ["-ss", f"{start:.3f}"]
         cmd += ["-i", str(self.src_path)]
         if self.end_sec is not None and self.end_sec > start:
@@ -271,75 +254,26 @@ class VideoCompressWorker(QThread):
             )
             cmd += ["-an", "-vf", vf]
         else:
-            vf_parts: list[str] = []
+            # Apply scaling and chroma alignment in one chain: FFmpeg only uses the last -vf.
+            filters = []
             if self.preset in ("compact720", "tg20"):
-                # Limit height to 720p without upscaling, keep even dimensions
-                vf_parts.append("scale=-2:'min(720,ih)'")
-            else:
-                # Ensure even dimensions for yuv420p
-                vf_parts.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
-            cmd += ["-vf", ",".join(vf_parts)]
-
+                filters.append("scale=-2:'min(720,ih)'")
+            filters.append("pad=ceil(iw/2)*2:ceil(ih/2)*2")
+            cmd += ["-vf", ",".join(filters), "-c:v", "libx264", "-preset", "medium"]
             if self.preset == "tg20":
-                # Target <= 19.0 MB (leaving safe container margin under Telegram 20 MB)
+                # Target 19 MB, allowing some headroom for the container.
                 audio_kbps = 0 if self.remove_audio else 96
                 total_kbps = int((19.0 * 8192.0) / max(1.0, clip_dur))
                 video_kbps = max(250, min(4200, total_kbps - audio_kbps))
                 cmd += [
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-b:v",
-                    f"{video_kbps}k",
-                    "-maxrate",
-                    f"{int(video_kbps * 1.25)}k",
-                    "-bufsize",
-                    f"{int(video_kbps * 2)}k",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                ]
-            elif self.preset == "compact720":
-                cmd += [
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-crf",
-                    "26",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                ]
-            elif self.preset == "hq":
-                cmd += [
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-crf",
-                    "20",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
+                    "-b:v", f"{video_kbps}k",
+                    "-maxrate", f"{int(video_kbps * 1.25)}k",
+                    "-bufsize", f"{int(video_kbps * 2)}k",
                 ]
             else:
-                cmd += [
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-crf",
-                    "24",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                ]
+                crf = {"compact720": 26, "hq": 20}.get(self.preset, 24)
+                cmd += ["-crf", str(crf)]
+            cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
             if self.remove_audio:
                 cmd += ["-an"]
@@ -363,6 +297,9 @@ class VideoCompressWorker(QThread):
             )
             with self._lock:
                 self._proc = proc
+                already_cancelled = self._cancel_event.is_set()
+            if already_cancelled:
+                kill_process_tree(proc)
 
             def _drain_stderr() -> None:
                 assert proc.stderr is not None
@@ -404,7 +341,7 @@ class VideoCompressWorker(QThread):
             self.finished_work.emit(False, "Обработка отменена.", "", src_bytes, 0)
             return
 
-        if ret != 0 or not out_path.is_file() or out_path.stat().st_size == 0:
+        if ret != 0 or not safe_is_file(out_path) or out_path.stat().st_size == 0:
             self._safe_unlink(out_path)
             err = translate_ffmpeg_error("\n".join(stderr_lines))
             self.finished_work.emit(False, err or f"FFmpeg завершился с кодом {ret}.", "", src_bytes, 0)
@@ -417,7 +354,7 @@ class VideoCompressWorker(QThread):
     @staticmethod
     def _safe_unlink(p: Path) -> None:
         try:
-            if p.is_file():
+            if safe_is_file(p):
                 p.unlink()
         except OSError:
             pass
@@ -448,7 +385,7 @@ class _VideoDropZone(QFrame):
         self.title_lbl.setObjectName("DropTitle")
         tv.addWidget(self.title_lbl)
 
-        self.sub_lbl = QLabel("MP4, MKV, MOV, AVI, WebM · Обрезка по времени, сжатие под Telegram, удаление звука или GIF")
+        self.sub_lbl = QLabel("MP4, MKV, MOV, AVI, WebM")
         self.sub_lbl.setObjectName("MutedLabel")
         self.sub_lbl.setWordWrap(True)
         tv.addWidget(self.sub_lbl)
@@ -484,14 +421,17 @@ class _VideoDropZone(QFrame):
         self.style().polish(self)
         for url in event.mimeData().urls():
             p = Path(url.toLocalFile())
-            if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS:
+            if safe_is_file(p) and p.suffix.lower() in VIDEO_EXTENSIONS:
                 self.file_dropped.emit(str(p))
                 event.acceptProposedAction()
                 return
 
 
 class VideoStudioTab(QWidget):
-    """Unified 'Запись и видео' tab: Screen Area Recorder (MP4/GIF) + Video Compression & Trim."""
+    """Manage the independent recording and compression pages and their workers."""
+
+    compress_requested = Signal(str)
+    trim_video_requested = Signal(str)
 
     open_settings_requested = Signal(str)
     hide_main_window_requested = Signal()
@@ -518,7 +458,6 @@ class VideoStudioTab(QWidget):
         self._rec_border: Optional[RecordingBorderOverlay] = None
         self._pending_rec_target: Optional[tuple[QRect, QRect, QScreen]] = None
         self._hid_window_for_rec = False
-        self._loading_settings = False
 
         # Video compress/trim state
         self._src_video_path: str = ""
@@ -527,7 +466,6 @@ class VideoStudioTab(QWidget):
         self._compress_worker: Optional[VideoCompressWorker] = None
         self._last_output_path: str = ""
         self._studio_videos: list[MediaItem] = []
-        self._auto_expanded_lib = False
 
         self._build_ui()
         self.sync_from_settings()
@@ -536,204 +474,42 @@ class VideoStudioTab(QWidget):
             self.refresh_library_suggestions()
 
     def _build_ui(self) -> None:
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        self.compression_page = QWidget()
+        for host, panel in ((self, self._build_record_panel()),
+                            (self.compression_page, self._build_compress_panel())):
+            outer = QVBoxLayout(host)
+            outer.setContentsMargins(0, 0, 0, 0)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            panel.layout().setContentsMargins(18, 16, 18, 18)
+            scroll.setWidget(panel)
+            outer.addWidget(scroll)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        content = QWidget()
-        root = QVBoxLayout(content)
-        root.setContentsMargins(18, 16, 18, 18)
-        root.setSpacing(14)
-        scroll.setWidget(content)
-        outer.addWidget(scroll)
-
-        # Top mode switcher
-        top_row = QHBoxLayout()
-        top_row.setSpacing(10)
-        self.mode_tabs = SegmentedControl(
-            [
-                ("record", "Запись экрана (MP4 / GIF)"),
-                ("compress", "Сжатие и обрезка видео"),
-            ]
-        )
-        self.mode_tabs.changed.connect(self._switch_mode)
-        top_row.addWidget(self.mode_tabs)
-        top_row.addStretch()
-
-        self.top_rec_hk_pill = QLabel("")
-        self.top_rec_hk_pill.setObjectName("KbdPill")
-        top_row.addWidget(self.top_rec_hk_pill)
-        root.addLayout(top_row)
-
-        self.stack = QStackedWidget()
-        self._page_record = self._build_record_panel()
-        self._page_compress = self._build_compress_panel()
-        self.stack.addWidget(self._page_record)
-        self.stack.addWidget(self._page_compress)
-        root.addWidget(self.stack, stretch=1)
-
-    # ------------------------------------------------------------------
-    # Sub-panel 1: Fast Screen Recording
-    # ------------------------------------------------------------------
     def _build_record_panel(self) -> QWidget:
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(14)
-
-        # 1. Recorder launch & quick options card
-        hero_card = make_card()
-        hc = QVBoxLayout(hero_card)
-        hc.setContentsMargins(16, 15, 16, 15)
-        hc.setSpacing(12)
-
-        top = QHBoxLayout()
-        top.setSpacing(14)
-        top.addWidget(SkeuoIconLabel("record", 56))
-
-        tv = QVBoxLayout()
-        tv.setSpacing(3)
-        t_lbl = QLabel("Быстрая запись области экрана")
-        t_lbl.setObjectName("DropTitle")
-        tv.addWidget(t_lbl)
-        s_lbl = QLabel(
-            "Выделите участок на любом мониторе, затем подтвердите формат и звук (ПК / микрофон) "
-            "на компактной плавающей панели перед стартом. Готовые файлы сохраняются в \\Recordings."
-        )
-        s_lbl.setObjectName("MutedLabel")
-        s_lbl.setWordWrap(True)
-        tv.addWidget(s_lbl)
-        top.addLayout(tv, stretch=1)
-        hc.addLayout(top)
-
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
-
-        self.rec_area_btn = QPushButton(" Записать область")
-        self.rec_area_btn.setObjectName("PrimaryButton")
-        bind_icon(self.rec_area_btn, "record", 20, variant="on_accent")
-        self.rec_area_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rec_area_btn.clicked.connect(lambda: self.trigger_record("area", from_ui=True))
-        btn_row.addWidget(self.rec_area_btn)
-
-        self.rec_full_btn = QPushButton(" Весь экран")
-        self.rec_full_btn.setObjectName("SoftButton")
-        bind_icon(self.rec_full_btn, "screen", 24)
-        self.rec_full_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rec_full_btn.clicked.connect(lambda: self.trigger_record("full", from_ui=True))
-        btn_row.addWidget(self.rec_full_btn)
-
+        self.capture_bar = CaptureBar(
+            lambda mode: self.trigger_record(mode, from_ui=True), self.open_recordings_folder,
+            lambda: self.open_settings_requested.emit("video"), recording=True)
+        lay.addWidget(self.capture_bar)
+        self.rec_area_btn = self.capture_bar.area
+        self.rec_full_btn = self.capture_bar.full
+        self.top_rec_hk_pill = self.capture_bar.hotkey
+        self.rec_open_dir_btn = self.capture_bar.folder
         self.rec_stop_btn = QPushButton("■ Остановить запись")
         self.rec_stop_btn.setObjectName("DangerButton")
-        self.rec_stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rec_stop_btn.clicked.connect(self.stop_active_recording)
-        self.rec_stop_btn.setVisible(False)
-        btn_row.addWidget(self.rec_stop_btn)
-
-        btn_row.addStretch()
-
-        self.rec_open_dir_btn = QPushButton(" Папка")
-        bind_icon(self.rec_open_dir_btn, "folder", 22)
-        self.rec_open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rec_open_dir_btn.clicked.connect(self.open_recordings_folder)
-        btn_row.addWidget(self.rec_open_dir_btn)
-
-        self.rec_settings_btn = QPushButton(" Настройки")
-        self.rec_settings_btn.setObjectName("GhostButton")
-        bind_icon(self.rec_settings_btn, "settings", 22)
-        self.rec_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rec_settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("video"))
-        btn_row.addWidget(self.rec_settings_btn)
-        hc.addLayout(btn_row)
-
-        hc.addWidget(make_divider())
-
-        # Quick recording params row (wraps gracefully on narrow windows)
-        opts = FlowLayout(h_spacing=10, v_spacing=8)
-
-        fmt_grp = QWidget()
-        fg = QHBoxLayout(fmt_grp)
-        fg.setContentsMargins(0, 0, 0, 0)
-        fg.setSpacing(8)
-        fmt_lbl = QLabel("Формат:")
-        fmt_lbl.setObjectName("SectionTitle")
-        fg.addWidget(fmt_lbl)
-        self.rec_fmt_seg = SegmentedControl([("mp4", "MP4"), ("gif", "GIF")])
-        self.rec_fmt_seg.changed.connect(self._on_rec_options_changed)
-        fg.addWidget(self.rec_fmt_seg)
-        opts.addWidget(fmt_grp)
-
-        fps_grp = QWidget()
-        fpg = QHBoxLayout(fps_grp)
-        fpg.setContentsMargins(0, 0, 0, 0)
-        fpg.setSpacing(8)
-        fps_lbl = QLabel("FPS:")
-        fps_lbl.setObjectName("SectionTitle")
-        fpg.addWidget(fps_lbl)
-        self.rec_fps_combo = QComboBox()
-        self.rec_fps_combo.setMinimumWidth(94)
-        for fps in (15, 24, 30, 60):
-            self.rec_fps_combo.addItem(f"{fps} fps", fps)
-        self.rec_fps_combo.currentIndexChanged.connect(self._on_rec_options_changed)
-        fpg.addWidget(self.rec_fps_combo)
-        opts.addWidget(fps_grp)
-
-        self.rec_mouse_cb = QCheckBox("Записывать курсор")
-        self.rec_mouse_cb.toggled.connect(self._on_rec_options_changed)
-        opts.addWidget(self.rec_mouse_cb)
-
-        dir_grp = QWidget()
-        dg = QHBoxLayout(dir_grp)
-        dg.setContentsMargins(0, 0, 0, 0)
-        dg.setSpacing(6)
-        dg.addWidget(SkeuoIconLabel("folder", 24))
-        self.rec_folder_pill = QLabel("")
-        self.rec_folder_pill.setObjectName("TagNeutral")
-        dg.addWidget(self.rec_folder_pill)
-        opts.addWidget(dir_grp)
-        hc.addLayout(opts)
-
-        # Quick audio row (System Audio + Microphone + Mic selector, wraps gracefully)
-        audio_row = FlowLayout(h_spacing=10, v_spacing=8)
-
-        aud_lbl = QLabel("Звук (MP4):")
-        aud_lbl.setObjectName("SectionTitle")
-        audio_row.addWidget(aud_lbl)
-
-        self.rec_sys_cb = QCheckBox("Звук экрана (ПК)")
-        self.rec_sys_cb.setToolTip("Записывать системный звук Windows (WASAPI Loopback)")
-        self.rec_sys_cb.toggled.connect(self._on_rec_options_changed)
-        audio_row.addWidget(self.rec_sys_cb)
-
-        self.rec_mic_cb = QCheckBox("Микрофон")
-        self.rec_mic_cb.setToolTip("Записывать голос с выбранного микрофона")
-        self.rec_mic_cb.toggled.connect(self._on_rec_options_changed)
-        audio_row.addWidget(self.rec_mic_cb)
-
-        self.rec_mic_combo = QComboBox()
-        self.rec_mic_combo.setMinimumWidth(180)
-        self.rec_mic_combo.setMaximumWidth(280)
-        self.rec_mic_combo.setToolTip("Выберите микрофон (по умолчанию — системный Windows)")
-        self.rec_mic_combo.currentIndexChanged.connect(self._on_rec_options_changed)
-        audio_row.addWidget(self.rec_mic_combo)
-        hc.addLayout(audio_row)
-
-        self.rec_status_banner = QLabel(
-            "Нажмите «Записать область» или горячую клавишу — после выделения появится панель "
-            "с выбором звука и кнопкой «Начать» (автостарта нет)."
-        )
-        self.rec_status_banner.setObjectName("BannerNormal")
+        self.capture_bar.layout().insertWidget(0, self.rec_stop_btn)
+        self.rec_stop_btn.hide()
+        self.rec_status_banner = QLabel()
         self.rec_status_banner.setWordWrap(True)
-        hc.addWidget(self.rec_status_banner)
+        lay.addWidget(self.rec_status_banner)
+        self.rec_status_banner.hide()
 
-        lay.addWidget(hero_card)
-
-        # 2. Recordings library list
+        # Recordings library
         lib_head = QHBoxLayout()
         lib_head.setSpacing(8)
         self.rec_lib_title = QLabel("Библиотека записей (0)")
@@ -741,11 +517,7 @@ class VideoStudioTab(QWidget):
         lib_head.addWidget(self.rec_lib_title)
         lib_head.addStretch()
 
-        self.rec_refresh_btn = QPushButton(" Обновить")
-        self.rec_refresh_btn.setObjectName("SmallButton")
-        bind_icon(self.rec_refresh_btn, "refresh", 20)
-        self.rec_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rec_refresh_btn.clicked.connect(self.refresh_recordings_list)
+        self.rec_refresh_btn = icon_action("Обновить", "refresh", self._reload_recordings)
         lib_head.addWidget(self.rec_refresh_btn)
         lay.addLayout(lib_head)
 
@@ -761,6 +533,7 @@ class VideoStudioTab(QWidget):
 
         self.rec_tech_log = TechnicalLogSection()
         lay.addWidget(self.rec_tech_log)
+        self.rec_tech_log.hide()
         lay.addStretch(1)
         return page
 
@@ -777,26 +550,12 @@ class VideoStudioTab(QWidget):
         self.drop_zone = _VideoDropZone()
         self.drop_zone.clicked.connect(self._browse_video)
         self.drop_zone.file_dropped.connect(self.load_video_for_compress)
-        lay.addWidget(self.drop_zone)
-
-        # 2. Cross-tool library suggestions (Recordings + YouTube)
-        self.lib_section = CollapsibleSection("Видео из Записей и YouTube (0)", expanded=False)
-        lib_top = QHBoxLayout()
-        lib_top.setSpacing(8)
-        lib_hint = QLabel("Выберите ролик из записей экрана или загрузок YouTube в один клик:")
-        lib_hint.setObjectName("MutedLabel")
-        lib_top.addWidget(lib_hint, stretch=1)
-
-        self.studio_lib_refresh_btn = QPushButton()
-        self.studio_lib_refresh_btn.setObjectName("SmallButton")
-        self.studio_lib_refresh_btn.setFixedSize(34, 30)
-        bind_icon(self.studio_lib_refresh_btn, "refresh", 20)
-        self.studio_lib_refresh_btn.setToolTip("Обновить библиотеку видео")
-        self.studio_lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.studio_lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
-        lib_top.addWidget(self.studio_lib_refresh_btn)
-        self.lib_section.content_layout.addLayout(lib_top)
-
+        self.source = SourcePicker(self.drop_zone)
+        self.open_result_dir_btn, self.video_settings_btn = self.source.add_output_actions(
+            self._open_video_out_folder, lambda: self.open_settings_requested.emit("video"))
+        self.studio_lib_refresh_btn = self.source.make_refresh_button(
+            self.media_library, self.refresh_library_suggestions, "Обновить библиотеку видео")
+        self.source.content_layout.addWidget(self.studio_lib_refresh_btn, alignment=Qt.AlignmentFlag.AlignRight)
         self.studio_lib_scroll = QScrollArea()
         self.studio_lib_scroll.setWidgetResizable(True)
         self.studio_lib_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -809,30 +568,27 @@ class VideoStudioTab(QWidget):
         self.studio_lib_layout.setContentsMargins(0, 0, 0, 0)
         self.studio_lib_layout.setSpacing(6)
         self.studio_lib_scroll.setWidget(self.studio_lib_host)
-        self.lib_section.content_layout.addWidget(self.studio_lib_scroll)
-        lay.addWidget(self.lib_section)
-
-        # 3. Selected video info + preset + trim card
-        opts_card = make_card()
+        self.source.content_layout.addWidget(self.studio_lib_scroll)
+        lay.addWidget(self.source)
+        opts_card = self.compression_options = make_card()
         oc = QVBoxLayout(opts_card)
         oc.setContentsMargins(16, 14, 16, 14)
         oc.setSpacing(11)
 
         info_row = QHBoxLayout()
         info_row.setSpacing(10)
-        self.src_name_lbl = QLabel("Файл не выбран")
+        self.src_name_lbl = FileLabel()
         self.src_name_lbl.setObjectName("VideoTitle")
-        self.src_name_lbl.setWordWrap(True)
         info_row.addWidget(self.src_name_lbl, stretch=1)
 
         self.src_meta_pill = QLabel("—")
         self.src_meta_pill.setObjectName("TagNeutral")
         info_row.addWidget(self.src_meta_pill)
 
-        self.pick_video_btn = QPushButton("Выбрать видео…")
+        self.pick_video_btn = QPushButton("Другой файл...")
         self.pick_video_btn.setObjectName("SmallButton")
         self.pick_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.pick_video_btn.clicked.connect(self._browse_video)
+        self.pick_video_btn.clicked.connect(self._choose_another_video)
         info_row.addWidget(self.pick_video_btn)
         oc.addLayout(info_row)
 
@@ -859,61 +615,19 @@ class VideoStudioTab(QWidget):
         preset_row.addWidget(self.preset_hint_lbl, stretch=1)
         oc.addLayout(preset_row)
 
-        # Trim timecode + remove audio row
-        trim_row = QHBoxLayout()
-        trim_row.setSpacing(8)
-        tr_lbl = QLabel("Обрезка:")
-        tr_lbl.setObjectName("SectionTitle")
-        trim_row.addWidget(tr_lbl)
-
-        trim_row.addWidget(QLabel("От"))
-        self.start_edit = QLineEdit("00:00.0")
-        self.start_edit.setFixedWidth(90)
-        self.start_edit.setPlaceholderText("00:00.0")
-        trim_row.addWidget(self.start_edit)
-
-        trim_row.addWidget(QLabel("До"))
-        self.end_edit = QLineEdit("")
-        self.end_edit.setFixedWidth(90)
-        self.end_edit.setPlaceholderText("Конец")
-        trim_row.addWidget(self.end_edit)
-
-        reset_tc_btn = QPushButton("Сбросить")
-        reset_tc_btn.setObjectName("SmallButton")
-        reset_tc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        reset_tc_btn.clicked.connect(self._reset_timecodes)
-        trim_row.addWidget(reset_tc_btn)
-
-        trim_row.addSpacing(10)
-
+        audio = QHBoxLayout()
         self.mute_cb = QCheckBox("Удалить звук")
-        self.mute_cb.setToolTip("Сохранить видео без аудиодорожки (удобно для скринкастов)")
-        trim_row.addWidget(self.mute_cb)
-
-        trim_row.addStretch()
-        oc.addLayout(trim_row)
-
-        # Output folder strip
-        out_strip = QHBoxLayout()
-        out_strip.setSpacing(8)
-        out_strip.addWidget(SkeuoIconLabel("folder", 24))
-        self.video_folder_pill = QLabel("")
-        self.video_folder_pill.setObjectName("TagNeutral")
-        out_strip.addWidget(self.video_folder_pill)
-        out_strip.addStretch()
-
-        self.video_settings_btn = QPushButton(" Папка сохранения")
-        self.video_settings_btn.setObjectName("GhostButton")
-        bind_icon(self.video_settings_btn, "settings", 22)
-        self.video_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.video_settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("video"))
-        out_strip.addWidget(self.video_settings_btn)
-        oc.addLayout(out_strip)
-
+        audio.addWidget(self.mute_cb)
+        audio.addStretch()
+        self.trim_video_btn = QPushButton("Нарезка видео")
+        self.trim_video_btn.setObjectName("SmallButton")
+        self.trim_video_btn.clicked.connect(lambda: self.trim_video_requested.emit(self._src_video_path))
+        audio.addWidget(self.trim_video_btn)
+        oc.addLayout(audio)
         lay.addWidget(opts_card)
 
         # 4. Progress & status card
-        prog_card = make_card()
+        prog_card = self.comp_progress_card = make_card()
         pc = QVBoxLayout(prog_card)
         pc.setContentsMargins(15, 11, 15, 12)
         pc.setSpacing(8)
@@ -936,6 +650,7 @@ class VideoStudioTab(QWidget):
         self.comp_progress.setTextVisible(False)
         pc.addWidget(self.comp_progress)
         lay.addWidget(prog_card)
+        prog_card.hide()
 
         # 5. Actions row
         act = QHBoxLayout()
@@ -962,15 +677,11 @@ class VideoStudioTab(QWidget):
         self.open_result_file_btn.clicked.connect(self._open_last_result_file)
         act.addWidget(self.open_result_file_btn)
 
-        self.open_result_dir_btn = QPushButton(" Открыть папку")
-        bind_icon(self.open_result_dir_btn, "folder", 22)
-        self.open_result_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_result_dir_btn.clicked.connect(self._open_video_out_folder)
-        act.addWidget(self.open_result_dir_btn)
         lay.addLayout(act)
 
         self.comp_tech_log = TechnicalLogSection()
         lay.addWidget(self.comp_tech_log)
+        self.comp_tech_log.hide()
         lay.addStretch(1)
 
         self._on_preset_changed()
@@ -980,106 +691,18 @@ class VideoStudioTab(QWidget):
     # ------------------------------------------------------------------
     # Navigation & Settings Sync
     # ------------------------------------------------------------------
-    def open_subtool(self, key: str) -> None:
-        if key in ("record", "compress"):
-            self.mode_tabs.set_value(key, emit=False)
-            self._switch_mode(key)
-
-    def _switch_mode(self, key: str) -> None:
-        self.stack.setCurrentWidget(self._page_record if key == "record" else self._page_compress)
-        if key == "compress":
-            self.refresh_library_suggestions()
-        else:
-            self.refresh_recordings_list()
-
     def sync_from_settings(self) -> None:
-        self._loading_settings = True
-        try:
-            self.rec_fmt_seg.set_value(self.settings.rec_format, emit=False)
-            idx = self.rec_fps_combo.findData(self.settings.rec_fps)
-            if idx >= 0:
-                self.rec_fps_combo.setCurrentIndex(idx)
-            self.rec_mouse_cb.setChecked(self.settings.rec_draw_mouse)
-            self.rec_sys_cb.setChecked(self.settings.rec_audio_system)
-            self.rec_mic_cb.setChecked(self.settings.rec_audio_mic)
-            self._populate_rec_mics(self.settings.rec_mic_device)
-        finally:
-            self._loading_settings = False
-        self._sync_rec_audio_widgets()
-
         hk = get_hotkey_label(self.settings.rec_hotkey)
-        if hk:
-            self.top_rec_hk_pill.setText(f"Запись: {hk}")
-            self.top_rec_hk_pill.setVisible(True)
-        else:
-            self.top_rec_hk_pill.setVisible(False)
-
-        if self.settings.rec_use_custom_dir:
-            raw = self.settings.get_recordings_dir()
-            short = raw if len(raw) <= 34 else ("…" + raw[-33:])
-            self.rec_folder_pill.setText(short)
-            self.rec_folder_pill.setToolTip(raw)
-        else:
-            self.rec_folder_pill.setText(f"Общая (\\{WORKSPACE_SUBDIRS['rec']})")
-            self.rec_folder_pill.setToolTip(self.settings.get_recordings_dir())
-
-        vmode = self.settings.video_output_mode
-        if vmode == "source":
-            self.video_folder_pill.setText("Папка исходного видео")
-            self.video_folder_pill.setToolTip("Сохраняется рядом с исходным видеофайлом")
-        elif vmode == "workspace":
-            self.video_folder_pill.setText(f"Общая (\\{WORKSPACE_SUBDIRS['rec']})")
-            self.video_folder_pill.setToolTip(self.settings.get_video_out_dir())
-        else:
-            raw = self.settings.get_video_out_dir()
-            short = raw if len(raw) <= 38 else ("…" + raw[-37:])
-            self.video_folder_pill.setText(short)
-            self.video_folder_pill.setToolTip(raw)
-
-    def _populate_rec_mics(self, select_id: str) -> None:
-        self.rec_mic_combo.clear()
-        for dev_id, label in list_microphones():
-            self.rec_mic_combo.addItem(label, dev_id)
-        idx = self.rec_mic_combo.findData(select_id)
-        if idx < 0:
-            idx = 0
-        if self.rec_mic_combo.count() > 0:
-            self.rec_mic_combo.setCurrentIndex(idx)
-
-    def _sync_rec_audio_widgets(self) -> None:
-        is_mp4 = self.rec_fmt_seg.value() == "mp4"
-        busy = self.is_recording()
-        self.rec_sys_cb.setEnabled(is_mp4 and not busy)
-        self.rec_mic_cb.setEnabled(is_mp4 and not busy)
-        self.rec_mic_combo.setEnabled(is_mp4 and not busy)
-
-    def _on_rec_options_changed(self, *_args) -> None:
-        self._sync_rec_audio_widgets()
-        if self._loading_settings:
-            return
-        self.settings.rec_format = self.rec_fmt_seg.value()
-        self.settings.rec_fps = int(self.rec_fps_combo.currentData() or 30)
-        self.settings.rec_draw_mouse = self.rec_mouse_cb.isChecked()
-        self.settings.rec_audio_system = self.rec_sys_cb.isChecked()
-        self.settings.rec_audio_mic = self.rec_mic_cb.isChecked()
-        mic_data = self.rec_mic_combo.currentData()
-        if mic_data:
-            self.settings.rec_mic_device = str(mic_data)
-        save_settings(self.settings)
+        self.top_rec_hk_pill.setText(hk)
+        self.top_rec_hk_pill.setVisible(bool(hk))
+        self.rec_open_dir_btn.setToolTip(self.settings.get_recordings_dir())
+        self._update_compress_controls()
 
     def _on_hud_options_changed(self, fmt: str, rec_sys: bool, rec_mic: bool) -> None:
         self.settings.rec_format = fmt
         self.settings.rec_audio_system = rec_sys
         self.settings.rec_audio_mic = rec_mic
         save_settings(self.settings)
-        self._loading_settings = True
-        try:
-            self.rec_fmt_seg.set_value(fmt, emit=False)
-            self.rec_sys_cb.setChecked(rec_sys)
-            self.rec_mic_cb.setChecked(rec_mic)
-        finally:
-            self._loading_settings = False
-        self._sync_rec_audio_widgets()
 
     # ------------------------------------------------------------------
     # Screen Recording Lifecycle (Select -> Armed Confirm -> Record)
@@ -1187,6 +810,7 @@ class VideoStudioTab(QWidget):
         fps = min(15, self.settings.rec_fps) if fmt == "gif" else self.settings.rec_fps
         out_dir = self.settings.get_recordings_dir()
 
+        self.rec_tech_log.show()
         self.rec_tech_log.clear()
         audio_info = []
         if fmt == "mp4" and rec_sys:
@@ -1313,13 +937,8 @@ class VideoStudioTab(QWidget):
             self.restore_main_window_requested.emit()
 
     def _set_rec_ui_busy(self, busy: bool) -> None:
-        self.rec_area_btn.setEnabled(not busy)
-        self.rec_full_btn.setEnabled(not busy)
-        self.rec_fmt_seg.setEnabled(not busy)
-        self.rec_fps_combo.setEnabled(not busy)
-        self.rec_mouse_cb.setEnabled(not busy)
+        self.capture_bar.group.setVisible(not busy)
         self.rec_stop_btn.setVisible(busy)
-        self._sync_rec_audio_widgets()
 
     def _set_rec_banner(self, text: str, kind: str = "normal") -> None:
         mapping = {
@@ -1328,6 +947,7 @@ class VideoStudioTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.rec_status_banner.show()
         self.rec_status_banner.setText(text)
         self.rec_status_banner.setObjectName(mapping.get(kind, "BannerNormal"))
         self.rec_status_banner.style().unpolish(self.rec_status_banner)
@@ -1345,6 +965,11 @@ class VideoStudioTab(QWidget):
     # ------------------------------------------------------------------
     # Recordings Library List
     # ------------------------------------------------------------------
+    def _reload_recordings(self) -> None:
+        if self.media_library:
+            self.media_library.invalidate_cache()
+        self.refresh_recordings_list()
+
     def refresh_recordings_list(self) -> None:
         while self.rec_list_layout.count():
             child = self.rec_list_layout.takeAt(0)
@@ -1358,9 +983,7 @@ class VideoStudioTab(QWidget):
         self.rec_lib_title.setText(f"Библиотека записей ({len(items)})")
 
         if not items:
-            empty = QLabel(
-                "Записей пока нет. Нажмите «Записать область» выше — готовые MP4 и GIF появятся здесь."
-            )
+            empty = QLabel("Записей пока нет")
             empty.setObjectName("MutedLabel")
             empty.setWordWrap(True)
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1375,11 +998,11 @@ class VideoStudioTab(QWidget):
             rl.setContentsMargins(12, 8, 12, 8)
             rl.setSpacing(10)
 
-            rl.addWidget(SkeuoIconLabel("record" if item.path.suffix.lower() != ".gif" else "video", 28))
+            rl.addWidget(SkeuoIconLabel("gif" if item.path.suffix.lower() == ".gif" else "media_video", 30))
 
             info = QVBoxLayout()
             info.setSpacing(2)
-            nm = QLabel(item.name)
+            nm = FileLabel(item.name)
             nm.setObjectName("SectionTitle")
             nm.setToolTip(str(item.path))
             info.addWidget(nm)
@@ -1396,21 +1019,14 @@ class VideoStudioTab(QWidget):
             rl.addWidget(open_btn)
 
             if item.is_video:
-                comp_btn = QPushButton("Сжать / обрезать →")
-                comp_btn.setObjectName("SoftSmallButton")
-                comp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-                comp_btn.clicked.connect(
-                    lambda _c=False, p=str(item.path): self.load_video_for_compress(p, switch_tab=True)
-                )
-                rl.addWidget(comp_btn)
-
-            exp_btn = QPushButton("В папку")
-            exp_btn.setObjectName("SmallButton")
-            exp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            exp_btn.clicked.connect(
-                lambda _c=False, p=str(item.path): open_in_explorer(p, select_file=True)
-            )
-            rl.addWidget(exp_btn)
+                if self.settings.is_module_enabled("video_trim"):
+                    rl.addWidget(icon_action("Нарезка видео", "cut",
+                                             lambda checked=False, p=str(item.path): self.trim_video_requested.emit(p)))
+                if self.settings.is_module_enabled("compress"):
+                    rl.addWidget(icon_action("Сжатие видео", "compress",
+                                             lambda checked=False, p=str(item.path): self.compress_requested.emit(p)))
+            rl.addWidget(icon_action("В папку", "open_folder",
+                                     lambda checked=False, p=str(item.path): open_in_explorer(p, select_file=True)))
             self.rec_list_layout.addWidget(row)
 
     # ------------------------------------------------------------------
@@ -1422,13 +1038,7 @@ class VideoStudioTab(QWidget):
         else:
             self._studio_videos = self.media_library.list_videos_for_studio(limit=18)
 
-        n = len(self._studio_videos)
-        self.lib_section._title = f"Видео из Записей и YouTube ({n})"
-        self.lib_section.set_expanded(self.lib_section.is_expanded())
-        if n > 0 and not self._src_video_path and not self._auto_expanded_lib:
-            self._auto_expanded_lib = True
-            self.lib_section.set_expanded(True)
-
+        self.studio_lib_scroll.setFixedHeight(min(156, max(44, len(self._studio_videos) * 50)))
         while self.studio_lib_layout.count():
             child = self.studio_lib_layout.takeAt(0)
             w = child.widget()
@@ -1455,16 +1065,16 @@ class VideoStudioTab(QWidget):
             rl.setContentsMargins(10, 6, 10, 6)
             rl.setSpacing(8)
 
-            ic_name = "record" if item.category == "rec" else "youtube"
+            ic_name = "media_video" if item.category == "rec" else "youtube"
             rl.addWidget(SkeuoIconLabel(ic_name, 26))
 
-            nm = QLabel(item.name)
+            nm = FileLabel(item.name)
             nm.setObjectName("SectionTitle")
             nm.setToolTip(str(item.path))
             rl.addWidget(nm, stretch=1)
 
             cat_tag = QLabel(item.category_label)
-            cat_tag.setObjectName("TagOk" if item.category == "rec" else "TagNeutral")
+            cat_tag.setObjectName("TagNeutral")
             rl.addWidget(cat_tag)
 
             sz = QLabel(format_file_size(item.size_bytes))
@@ -1494,22 +1104,29 @@ class VideoStudioTab(QWidget):
         if chosen:
             self.load_video_for_compress(chosen)
 
-    def load_video_for_compress(self, file_path: str, switch_tab: bool = False) -> None:
-        if switch_tab:
-            self.open_subtool("compress")
+    def _choose_another_video(self):
+        self._src_video_path = ""
+        self._last_output_path = ""
+        self.comp_progress_card.hide()
+        self.comp_tech_log.hide()
+        self._update_compress_controls()
+
+    def load_video_for_compress(self, file_path: str) -> None:
+        if self.is_compressing():
+            return
         p = Path(file_path)
         if not safe_is_file(p):
             return
         self._src_video_path = str(p)
         self._src_video_info = {"duration": 0.0, "width": 0, "height": 0, "has_audio": True, "size_bytes": p.stat().st_size}
-        self.src_name_lbl.setText(p.name)
+        self._last_output_path = ""
+        self.src_name_lbl.set_name(p.name)
         self.src_name_lbl.setToolTip(str(p))
         self.src_meta_pill.setText(f"{format_file_size(p.stat().st_size)} · анализ…")
-        self.start_edit.setText("00:00.0")
-        self.end_edit.setText("")
         self.comp_progress.setValue(0)
         self.comp_pct_lbl.setText("0%")
-        self._set_comp_banner("Видео загружено. Выберите пресет и нажмите «Сжать и сохранить».", "normal")
+        self.comp_progress_card.hide()
+        self.comp_tech_log.hide()
         self._update_compress_controls()
 
         self._probe_worker = _VideoProbeWorker(str(p), self)
@@ -1525,15 +1142,9 @@ class VideoStudioTab(QWidget):
             parts.append(f"{info['width']}×{info['height']}")
         if info["duration"] > 0:
             parts.append(format_timecode(info["duration"]))
-            self.end_edit.setText(format_timecode(info["duration"]))
         parts.append(format_file_size(info["size_bytes"]))
         parts.append("Со звуком" if info["has_audio"] else "Без звука")
         self.src_meta_pill.setText(" · ".join(parts))
-
-    def _reset_timecodes(self) -> None:
-        self.start_edit.setText("00:00.0")
-        dur = float(self._src_video_info.get("duration", 0.0))
-        self.end_edit.setText(format_timecode(dur) if dur > 0 else "")
 
     def _on_preset_changed(self) -> None:
         key = str(self.preset_combo.currentData() or "tg20")
@@ -1549,18 +1160,6 @@ class VideoStudioTab(QWidget):
     def _start_compress(self) -> None:
         if not self._src_video_path or self.is_compressing():
             return
-        start_s = parse_timecode(self.start_edit.text())
-        end_s = parse_timecode(self.end_edit.text())
-        if self.start_edit.text().strip() and start_s is None:
-            self._set_comp_banner("Неверный формат времени «От». Пример: 00:05.0 или 12", "error")
-            return
-        if self.end_edit.text().strip() and end_s is None:
-            self._set_comp_banner("Неверный формат времени «До». Пример: 00:25.0 или 45", "error")
-            return
-        if start_s is not None and end_s is not None and end_s <= start_s:
-            self._set_comp_banner("Время «До» должно быть больше времени «От».", "error")
-            return
-
         src_p = Path(self._src_video_path)
         if self.settings.video_output_mode == "source":
             out_dir = str(src_p.parent)
@@ -1568,6 +1167,7 @@ class VideoStudioTab(QWidget):
             out_dir = self.settings.get_video_out_dir()
 
         preset = str(self.preset_combo.currentData() or "tg20")
+        self.comp_tech_log.show()
         self.comp_tech_log.clear()
         self.comp_progress.setValue(0)
         self.comp_pct_lbl.setText("0%")
@@ -1577,8 +1177,8 @@ class VideoStudioTab(QWidget):
             src_path=self._src_video_path,
             out_dir=out_dir,
             preset=preset,
-            start_sec=start_s,
-            end_sec=end_s,
+            start_sec=None,
+            end_sec=None,
             remove_audio=self.mute_cb.isChecked(),
             src_duration=float(self._src_video_info.get("duration", 0.0)),
             parent=self,
@@ -1659,6 +1259,7 @@ class VideoStudioTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.comp_progress_card.show()
         self.comp_status_lbl.setText(text)
         self.comp_status_lbl.setObjectName(mapping.get(kind, "BannerNormal"))
         self.comp_status_lbl.style().unpolish(self.comp_status_lbl)
@@ -1667,23 +1268,30 @@ class VideoStudioTab(QWidget):
     def _update_compress_controls(self) -> None:
         busy = self.is_compressing()
         has_file = bool(self._src_video_path)
-        self.run_compress_btn.setEnabled(has_file and not busy)
-        self.cancel_compress_btn.setEnabled(busy)
-        self.pick_video_btn.setEnabled(not busy)
-        self.preset_combo.setEnabled(not busy)
-        self.start_edit.setEnabled(not busy)
-        self.end_edit.setEnabled(not busy)
-        self.open_result_file_btn.setEnabled(bool(self._last_output_path) and safe_is_file(self._last_output_path))
+        self.source.mode.setVisible(not has_file)
+        self.source.drop_zone.setVisible(not has_file and self.source.mode.value() == "files")
+        self.source.library.setVisible(not has_file and self.source.mode.value() == "library")
+        self.compression_options.setVisible(has_file)
+        self.compression_options.setEnabled(not busy)
+        self.trim_video_btn.setVisible(self.settings.is_module_enabled("video_trim"))
+        self.run_compress_btn.setVisible(has_file and not busy)
+        self.cancel_compress_btn.setVisible(busy)
+        self.open_result_file_btn.setVisible(not busy and safe_is_file(self._last_output_path))
+        self.open_result_dir_btn.setToolTip(self._video_folder())
+        self.open_result_dir_btn.setEnabled(bool(self._video_folder()))
+
+    def _video_folder(self):
+        if self.settings.video_output_mode == "source":
+            return str(Path(self._src_video_path).parent) if self._src_video_path else ""
+        return self.settings.get_video_out_dir()
 
     def _open_last_result_file(self) -> None:
         if self._last_output_path and safe_is_file(self._last_output_path):
             self._open_file_native(self._last_output_path)
 
     def _open_video_out_folder(self) -> None:
-        if self._last_output_path and safe_is_file(self._last_output_path):
-            open_in_explorer(self._last_output_path, select_file=True)
-            return
-        ensure_and_open_dir(self.settings.get_video_out_dir())
+        if self._video_folder():
+            ensure_and_open_dir(self._video_folder())
 
     @staticmethod
     def _open_file_native(file_path: str) -> None:
@@ -1697,7 +1305,7 @@ class VideoStudioTab(QWidget):
     # Lifecycle & Theme
     # ------------------------------------------------------------------
     def is_compressing(self) -> bool:
-        return self._compress_worker is not None and self._compress_worker.isRunning()
+        return self._compress_worker is not None
 
     def is_busy(self) -> bool:
         return self.is_recording() or self.is_compressing()
@@ -1707,6 +1315,9 @@ class VideoStudioTab(QWidget):
         self.cancel_compress()
 
     def wait_for_stop(self) -> None:
+        for worker in self.findChildren(_VideoProbeWorker):
+            if worker.isRunning():
+                worker.wait()
         if self._rec_worker is not None and self._rec_worker.isRunning():
             self._rec_worker.stop_recording()
             self._rec_worker.wait(4000)
@@ -1714,8 +1325,3 @@ class VideoStudioTab(QWidget):
             self._compress_worker.cancel()
             self._compress_worker.wait(4000)
         self._teardown_rec_overlays()
-
-    def apply_theme(self, theme_name: str, accent_name: str) -> None:
-        self.rec_full_btn.setIcon(get_icon("screen", 24, theme_name, accent_name))
-        self.rec_refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
-        self.studio_lib_refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))

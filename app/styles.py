@@ -547,6 +547,18 @@ QFrame#WlSegmented {{
     border-radius: 10px;
 }}
 
+QPushButton#CaptureAction {{
+    background: transparent; color: {t["text"]}; font-size: 13px; font-weight: 550;
+    padding: 5px 8px; min-height: 22px; border: 1px solid transparent; border-radius: 7px;
+}}
+QPushButton#CaptureAction:hover, QPushButton#CaptureAction:focus {{
+    background: {t["accent_soft"]}; border-color: {t["accent_border"]}; color: {t["accent"]};
+}}
+QPushButton#RemoveItem {{
+    padding: 0; min-height: 0; border: none; border-radius: 6px;
+    background: transparent; color: {t["err_text"]}; font-size: 15px;
+}}
+QPushButton#RemoveItem:hover, QPushButton#RemoveItem:focus {{ background: rgba(232, 63, 78, 0.15); }}
 QPushButton#WlSegmentedItem {{
     background-color: transparent;
     color: {t["text_2"]};

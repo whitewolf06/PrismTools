@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from .config import AppSettings
 from .i18n import tr
@@ -14,13 +14,29 @@ from .styles import make_divider
 TOOLS = (
     ("shots", "shots", "Скриншоты", "Область, весь экран и редактор"),
     ("video", "record", "Запись экрана", "Запись в MP4 и GIF"),
+    ("compress", "video", "Сжатие видео", "Размер, качество, звук и GIF"),
     ("images", "images", "Изображения", "Сжатие и смена формата"),
     ("yt", "youtube", "YouTube, VK и другие", "Скачать видео или музыку"),
     ("mp3", "mp3", "Видео → MP3", "Извлечь звуковую дорожку"),
     ("trim", "trim", "Нарезка аудио", "Вырезать фрагмент"),
+    ("video_trim", "video_cut", "Нарезка видео", "Выбрать фрагмент и сохранить в MP4"),
     ("dev", "dev", "Dev-карман", "JSON, Diff, пароли и хеши"),
     ("pipette", "pipette", "Пипетка", "Цвет с экрана в HEX, RGB и HSL"),
 )
+
+
+TOOL_HELP = {
+    "shots": "Выделите область, снимите один монитор или все сразу. Откройте снимок в редакторе, чтобы добавить стрелки, текст или размытие. По правому клику доступны копирование и сохранение.",
+    "video": "Запишите область или весь экран в MP4 или GIF. Перед стартом можно включить звук компьютера и микрофон для MP4. Частоту кадров и запись курсора можно изменить в настройках.",
+    "compress": "Выберите ролик с компьютера или из библиотеки. Уменьшите размер файла, уберите звук или сохраните GIF. Для отдельного фрагмента откройте «Нарезку видео».",
+    "images": "Добавьте файлы с компьютера или скриншоты из библиотеки. Выберите размер, качество и формат для всей очереди. После конвертации в списке останутся только необработанные файлы.",
+    "yt": "Вставьте ссылку на видео, трек или плейлист. Проверьте ссылку, выберите видео или MP3 и запустите загрузку. В настройках можно выбрать папку и настроить доступ через браузер.",
+    "mp3": "Выберите одно или несколько видео и задайте битрейт. Звуковая дорожка каждого ролика сохранится в отдельный MP3. Исходные видео останутся без изменений.",
+    "trim": "Откройте аудио или видео. Перетащите маркеры на звуковой волне или введите время начала и конца. Прослушайте фрагмент и сохраните его в отдельный MP3.",
+    "video_trim": "Выберите видео и задайте начало и конец фрагмента на шкале времени. Посмотрите отрывок и сохраните его в новый MP4 со звуком или без него. Исходник останется без изменений.",
+    "dev": "Сравнивайте тексты, форматируйте JSON, работайте с Base64 и JWT, создавайте пароли, считайте хеши и переводите метки времени. Данные обрабатываются на компьютере.",
+    "pipette": "Наведите лупу на точку экрана и щёлкните, чтобы скопировать цвет. В Dev-кармане можно посмотреть его в HEX, RGB и HSL.",
+}
 
 
 class ToolSidebar(QFrame):
@@ -38,15 +54,20 @@ class ToolSidebar(QFrame):
         column = QVBoxLayout(self)
         column.setContentsMargins(12, 12, 12, 12)
         column.setSpacing(3)
-        self.home_button = command("Быстрый старт", "overview", lambda: self.navigate_requested.emit("overview"),
-                                   role="QuickLink", variant="tile", size=17, tip="Быстрый старт")
-        self.home_button.setFixedHeight(28)
-        column.addWidget(self.home_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.home_button = RowButton("Быстрый старт", margins=(10, 3, 10, 3), spacing=10)
+        self.home_button.line.addWidget(SkeuoIconLabel("overview", 21))
+        self.home_button.line.addWidget(label("Быстрый старт", "ToolTitle"))
+        self.home_button.line.addStretch()
+        self.home_button.setFixedHeight(36)
+        self.home_button.clicked.connect(lambda: self.navigate_requested.emit("overview"))
+        column.addWidget(self.home_button)
+        column.addWidget(make_divider())
 
         self.tools = {}
         self._icons = []
         self._details = []
         self._counts = {}
+        self.help_buttons = {}
         for key, icon, title, desc in TOOLS:
             btn = RowButton(title, spacing=11)
             mark = SkeuoIconLabel(icon, 40)
@@ -57,7 +78,10 @@ class ToolSidebar(QFrame):
             text.setSpacing(3)
             heading = QHBoxLayout()
             heading.setSpacing(6)
-            heading.addWidget(label(title, "ToolTitle"))
+            tool_title = label(title, "ToolTitle")
+            heading.addWidget(tool_title)
+            if key == "yt":
+                self.yt_title = tool_title
             if key in ("shots", "mp3"):
                 count = label("", "QuickHint")
                 count.hide()
@@ -69,9 +93,13 @@ class ToolSidebar(QFrame):
             hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             text.addWidget(hint)
             btn.line.addLayout(text, 1)
-            arrow = SkeuoIconLabel("right", 15)
-            btn.line.addWidget(arrow)
-            self._details.extend((hint, arrow))
+            info = command("", "info", lambda checked=False, k=key: self._show_help(k),
+                           role="QuickIcon", tip="Что умеет инструмент?")
+            info.setAccessibleName(tr("Что умеет инструмент?") + " " + tr(title))
+            info.setFixedSize(26, 26)
+            self.help_buttons[key] = info
+            btn.line.addWidget(info)
+            self._details.append(hint)
             btn.setMaximumHeight(66)
             btn.setToolTip(desc)
             btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -84,10 +112,12 @@ class ToolSidebar(QFrame):
             self.tools[key] = btn
             column.addWidget(btn, 1)
 
-        self.restore = command("Настроить модули", "modules", self.configure_modules.emit)
-        column.addWidget(self.restore)
         column.addStretch()
         column.addWidget(make_divider())
+        self.modules_btn = command("Настроить модули", "modules", self.configure_modules.emit,
+                                   role="QuickLink", tip="Включить или скрыть инструменты в меню и мини-трее")
+        self.modules_btn.setFixedHeight(32)
+        column.addWidget(self.modules_btn)
         self.root_button = RowButton("Рабочая папка", margins=(7, 7, 7, 4))
         self.root_button.line.addWidget(SkeuoIconLabel("folder", 29))
         details = QVBoxLayout()
@@ -104,13 +134,14 @@ class ToolSidebar(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        compact = self.width() < 310
+        compact = self.width() < 310 or self.height() < 665
         if compact != self._compact:
             self._compact = compact
+            self.yt_title.setText("YouTube, VK…" if compact else "YouTube, VK и другие")
             inset = 6 if compact else 12
             self.layout().setContentsMargins(inset, 12, inset, 12)
             for mark in self._icons:
-                size = 30 if compact else 40
+                size = 27 if compact else 36
                 mark.setFixedSize(size, size)
             for item in self._details:
                 item.setVisible(not compact)
@@ -119,6 +150,32 @@ class ToolSidebar(QFrame):
                 btn.line.setContentsMargins(margin, 4, margin, 4)
                 btn.line.setSpacing(5 if compact else 11)
         self._elide_path()
+
+    def _show_help(self, key):
+        anchor = self.help_buttons[key]
+        popup = QFrame(self, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        popup.setObjectName("QuickSection")
+        popup.setStyleSheet(self.styleSheet())
+        popup.setFixedWidth(338)
+        content = QVBoxLayout(popup)
+        content.setContentsMargins(16, 12, 14, 16)
+        content.setSpacing(9)
+        head = QHBoxLayout()
+        head.addWidget(label(self.tools[key].accessibleName(), "QuickSectionTitle"))
+        head.addStretch()
+        close = command("", "close", popup.close, role="QuickIcon", tip="Закрыть")
+        close.setFixedSize(26, 26)
+        head.addWidget(close)
+        content.addLayout(head)
+        description = QLabel(TOOL_HELP[key])
+        description.setWordWrap(True)
+        content.addWidget(description)
+        popup.adjustSize()
+        bounds = anchor.screen().availableGeometry()
+        point = anchor.mapToGlobal(QPoint(-popup.width() - 8, -8))
+        popup.move(max(bounds.left(), point.x()), max(bounds.top(), min(point.y(), bounds.bottom() - popup.height())))
+        popup.show()
 
     def refresh_path(self):
         self.root_button.setToolTip(self.settings.get_workspace_root())
@@ -131,10 +188,11 @@ class ToolSidebar(QFrame):
     def apply_enabled_modules(self):
         for key, button in self.tools.items():
             button.setVisible(self.settings.is_module_enabled(key))
-        self.restore.setVisible(not any(self.settings.is_module_enabled(k) for k in self.tools))
+        active = sum(self.settings.is_module_enabled(k) for k in self.tools)
+        self.modules_btn.setText("  " + tr("Модули") + f"  {active}/{len(self.tools)}")
 
     def set_current_page(self, page_key: str):
-        for key, button in self.tools.items():
+        for key, button in {"overview": self.home_button, **self.tools}.items():
             active = key == page_key
             if button.property("active") != active:
                 button.setProperty("active", active)

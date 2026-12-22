@@ -608,6 +608,19 @@ class SettingsPage(QWidget):
 
         vc.addWidget(make_divider())
 
+        self.rec_format = SegmentedControl([("mp4", "MP4"), ("gif", "GIF")])
+        self.rec_format.changed.connect(self._save_general_settings)
+        vc.addWidget(_make_setting_row("Формат записи", "", self.rec_format))
+        self.rec_fps = QComboBox()
+        for fps in (15, 24, 30, 60):
+            self.rec_fps.addItem(f"{fps} fps", fps)
+        self.rec_fps.currentIndexChanged.connect(self._save_general_settings)
+        vc.addWidget(_make_setting_row("Частота кадров", "", self.rec_fps))
+        self.rec_cursor = ToggleSwitch()
+        self.rec_cursor.toggled.connect(self._save_general_settings)
+        vc.addWidget(_make_setting_row("Записывать курсор", "", self.rec_cursor))
+        vc.addWidget(make_divider())
+
         # Screen Recording Audio Controls (System Audio Loopback + Microphone Device)
         self.rec_sys_audio_switch = ToggleSwitch()
         self.rec_sys_audio_switch.toggled.connect(self._save_general_settings)
@@ -669,7 +682,7 @@ class SettingsPage(QWidget):
         vc.addWidget(
             _make_setting_row(
                 "Сохранение сжатых и обрезанных видео",
-                "Куда сохранять результат работы модуля «Сжатие и обрезка видео».",
+                "Сюда сохраняются сжатые видео и фрагменты MP4.",
                 self.video_folder_mode,
             )
         )
@@ -1108,6 +1121,9 @@ class SettingsPage(QWidget):
             self.rec_storage_mode.set_value(
                 "custom" if self.settings.rec_use_custom_dir else "workspace", emit=False
             )
+            self.rec_format.set_value(self.settings.rec_format)
+            self.rec_fps.setCurrentIndex(self.rec_fps.findData(self.settings.rec_fps))
+            self.rec_cursor.setChecked(self.settings.rec_draw_mouse)
             self.rec_sys_audio_switch.setChecked(self.settings.rec_audio_system)
             self.rec_mic_switch.setChecked(self.settings.rec_audio_mic)
             self._populate_microphones(select_id=self.settings.rec_mic_device)
@@ -1297,6 +1313,9 @@ class SettingsPage(QWidget):
         self.settings.shot_hide_window = self.shot_hide_window_switch.isChecked()
         self.settings.shot_delay_sec = int(self.shot_delay_combo.currentData() or 0)
 
+        self.settings.rec_format = self.rec_format.value()
+        self.settings.rec_fps = int(self.rec_fps.currentData() or 30)
+        self.settings.rec_draw_mouse = self.rec_cursor.isChecked()
         self.settings.rec_audio_system = self.rec_sys_audio_switch.isChecked()
         self.settings.rec_audio_mic = self.rec_mic_switch.isChecked()
         mic_data = self.rec_mic_combo.currentData()
@@ -1706,6 +1725,7 @@ class SettingsPage(QWidget):
         self.tray_on_close_switch.update()
         self.shot_auto_save_switch.update()
         self.shot_hide_window_switch.update()
+        self.rec_cursor.update()
         self.rec_sys_audio_switch.update()
         self.rec_mic_switch.update()
         self.upd_auto_switch.update()

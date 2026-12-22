@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -21,8 +21,9 @@ from PySide6.QtGui import (
     QPen,
     QShortcut,
 )
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame, QVideoSink
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -40,19 +41,18 @@ from PySide6.QtWidgets import (
 from .config import (
     BITRATE_OPTIONS,
     MEDIA_EXTENSIONS,
-    WORKSPACE_SUBDIRS,
+    VIDEO_EXTENSIONS,
     AppSettings,
     open_file_default,
     open_in_explorer,
-    safe_is_dir,
+    ensure_and_open_dir,
     safe_is_file,
     save_settings,
 )
 from .i18n import tr
-from .icons import SkeuoIconLabel, bind_icon, get_icon
+from .icons import SkeuoIconLabel, bind_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import (
-    CollapsibleSection,
     FlowLayout,
     SegmentedControl,
     TechnicalLogSection,
@@ -61,6 +61,8 @@ from .styles import (
     make_card,
     make_divider,
 )
+from .tool_controls import FileLabel, SourcePicker
+from .tab_video import VideoCompressWorker
 from .toast import show_toast
 from .workers import (
     AudioTrimWorker,
@@ -71,6 +73,29 @@ from .workers import (
 )
 
 MIN_CLIP_MS = 100
+
+
+class VideoPreview(QWidget):
+    """Draw on the same Qt surface as the scrolled controls, including when paused."""
+
+    def __init__(self, player):
+        super().__init__()
+        self.setFixedHeight(186)
+        self.sink = QVideoSink(self)
+        self.sink.videoFrameChanged.connect(self._refresh)
+        player.setVideoSink(self.sink)
+
+    def _refresh(self, _frame):
+        self.update()
+
+    def paintEvent(self, event):
+        frame = self.sink.videoFrame()
+        with QPainter(self) as painter:
+            painter.fillRect(self.rect(), Qt.GlobalColor.black)
+            if frame.isValid():
+                options = QVideoFrame.PaintOptions()
+                options.aspectRatioMode = Qt.AspectRatioMode.KeepAspectRatio
+                frame.paint(painter, self.rect(), options)
 
 
 class AudioTimelineWidget(QWidget):
@@ -402,8 +427,10 @@ class AudioTimelineWidget(QWidget):
         p.drawLine(QPointF(gx, tab_y + 6), QPointF(gx, tab_y + tab_h - 6))
 
 
-class AudioTrimTab(QWidget):
-    """Tab widget for real-time listening and cutting MP3 fragments from audio/video files."""
+class MediaTrimTab(QWidget):
+    """Shared selection, playback and export controls for the two trimmers."""
+
+    video = False
 
     open_settings_requested = Signal(str)  # "audio"
     media_created = Signal(str, str)  # category, file_path
@@ -431,10 +458,11 @@ class AudioTrimTab(QWidget):
         self._last_saved_file: str = ""
         self._lib_filter: str = "all"
         self._lib_items: list[MediaItem] = []
-        self._auto_expanded_lib: bool = False
+        self._extensions = VIDEO_EXTENSIONS if self.video else MEDIA_EXTENSIONS
+        self._has_audio = True
 
         self._waveform_worker: Optional[WaveformWorker] = None
-        self._trim_worker: Optional[AudioTrimWorker] = None
+        self._trim_worker: Optional[AudioTrimWorker | VideoCompressWorker] = None
 
         # Real-time audio playback engine (QtMultimedia)
         self._audio_output = QAudioOutput(self)
@@ -483,13 +511,11 @@ class AudioTrimTab(QWidget):
 
         file_info_v = QVBoxLayout()
         file_info_v.setSpacing(2)
-        self.file_name_label = QLabel("Файл не выбран")
+        self.file_name_label = FileLabel(tr("Файл не выбран"))
         self.file_name_label.setObjectName("DropTitle")
         file_info_v.addWidget(self.file_name_label)
 
-        self.file_hint_label = QLabel(
-            "Перетащите аудио- или видеофайл (MP3, WAV, M4A, MP4, MKV и др.) сюда или выберите кнопкой"
-        )
+        self.file_hint_label = QLabel("Перетащите видео сюда" if self.video else "Перетащите аудио или видео сюда")
         self.file_hint_label.setObjectName("MutedLabel")
         self.file_hint_label.setWordWrap(True)
         file_info_v.addWidget(self.file_hint_label)
@@ -499,29 +525,23 @@ class AudioTrimTab(QWidget):
         self.open_file_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_file_btn.clicked.connect(self._choose_file)
         fc_layout.addWidget(self.open_file_btn)
-        root.addWidget(self.file_card)
-
-        # 1b. Adaptive Cross-Tool Media Library Picker (YouTube / MP3 / Clips)
-        self.lib_section = CollapsibleSection("Выбрать из библиотеки PrismTools (0)", expanded=False)
+        self.source = SourcePicker(self.file_card)
+        self.open_folder_btn, self.settings_btn = self.source.add_output_actions(
+            self._open_result_folder, lambda: self.open_settings_requested.emit("video" if self.video else "audio"))
         lib_bar = QHBoxLayout()
         lib_bar.setSpacing(8)
-        self.lib_filter_ctrl = SegmentedControl(
-            [("all", "Все"), ("yt", "YouTube"), ("mp3", "MP3"), ("trim", "Нарезка")]
-        )
+        filters = [("all", "Все"), ("yt", "YouTube"), ("rec", "Записи")]
+        if not self.video:
+            filters += [("mp3", "MP3"), ("trim", "Нарезка")]
+        self.lib_filter_ctrl = SegmentedControl(filters)
         self.lib_filter_ctrl.changed.connect(self._on_lib_filter_changed)
         lib_bar.addWidget(self.lib_filter_ctrl)
         lib_bar.addStretch()
 
-        self.lib_refresh_btn = QPushButton()
-        self.lib_refresh_btn.setObjectName("SmallButton")
-        self.lib_refresh_btn.setFixedSize(34, 30)
-        self.lib_refresh_btn.setIcon(get_icon("refresh", 20, self.settings.ui_theme, self.settings.ui_accent))
-        self.lib_refresh_btn.setIconSize(QSize(20, 20))
-        self.lib_refresh_btn.setToolTip("Обновить список файлов из библиотеки PrismTools")
-        self.lib_refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.lib_refresh_btn.clicked.connect(self.refresh_library_suggestions)
+        self.lib_refresh_btn = self.source.make_refresh_button(
+            self.media_library, self.refresh_library_suggestions, "Обновить список файлов из библиотеки PrismTools")
         lib_bar.addWidget(self.lib_refresh_btn)
-        self.lib_section.content_layout.addLayout(lib_bar)
+        self.source.content_layout.addLayout(lib_bar)
 
         self.lib_scroll = QScrollArea()
         self.lib_scroll.setWidgetResizable(True)
@@ -535,19 +555,24 @@ class AudioTrimTab(QWidget):
         self.lib_list_layout.setContentsMargins(0, 0, 0, 0)
         self.lib_list_layout.setSpacing(6)
         self.lib_scroll.setWidget(self.lib_list_host)
-        self.lib_section.content_layout.addWidget(self.lib_scroll)
-        root.addWidget(self.lib_section)
+        self.source.content_layout.addWidget(self.lib_scroll)
+        root.addWidget(self.source)
 
         # 2. Waveform + Playback + Markers card
-        player_card = make_card()
+        player_card = self.player_card = make_card()
         pc_layout = QVBoxLayout(player_card)
         pc_layout.setContentsMargins(12, 10, 12, 10)
         pc_layout.setSpacing(8)
 
+        if self.video:
+            self.video_preview = VideoPreview(self._player)
+            pc_layout.addWidget(self.video_preview)
         self.timeline = AudioTimelineWidget(
             theme_name=self.settings.ui_theme,
             accent_name=self.settings.ui_accent,
         )
+        if self.video:
+            self.timeline.setFixedHeight(78)
         self.timeline.range_changed.connect(self._on_timeline_range_changed)
         self.timeline.seek_requested.connect(self._on_timeline_seek)
         pc_layout.addWidget(self.timeline)
@@ -590,7 +615,7 @@ class AudioTrimTab(QWidget):
         self.fwd5_btn.clicked.connect(lambda: self._skip_seconds(5))
         play_row.addWidget(self.fwd5_btn)
 
-        self.preview_clip_btn = QPushButton("Прослушать фрагмент")
+        self.preview_clip_btn = QPushButton("Смотреть фрагмент" if self.video else "Прослушать фрагмент")
         bind_icon(self.preview_clip_btn, "clip", 17, variant="action")
         self.preview_clip_btn.setObjectName("SoftButton")
         self.preview_clip_btn.setToolTip("Воспроизвести только выделенный участок от Начала до Конца")
@@ -602,8 +627,8 @@ class AudioTrimTab(QWidget):
         vg = QHBoxLayout(vol_grp)
         vg.setContentsMargins(0, 0, 0, 0)
         vg.setSpacing(6)
-        vol_label = QLabel("Громкость:")
-        vol_label.setObjectName("MutedLabel")
+        vol_label = SkeuoIconLabel("volume", 18)
+        vol_label.setToolTip("Громкость")
         vg.addWidget(vol_label)
 
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
@@ -624,7 +649,7 @@ class AudioTrimTab(QWidget):
         sg = QHBoxLayout(start_grp)
         sg.setContentsMargins(0, 0, 0, 0)
         sg.setSpacing(6)
-        self.mark_start_btn = QPushButton("[ Начало здесь")
+        self.mark_start_btn = QPushButton("Начало")
         self.mark_start_btn.setObjectName("SuccessButton")
         self.mark_start_btn.setToolTip("Поставить начало фрагмента на текущую позицию прослушивания")
         self.mark_start_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -657,7 +682,7 @@ class AudioTrimTab(QWidget):
         eg = QHBoxLayout(end_grp)
         eg.setContentsMargins(0, 0, 0, 0)
         eg.setSpacing(6)
-        self.mark_end_btn = QPushButton("Конец здесь ]")
+        self.mark_end_btn = QPushButton("Конец")
         self.mark_end_btn.setObjectName("DangerButton")
         self.mark_end_btn.setToolTip("Поставить конец фрагмента на текущую позицию прослушивания")
         self.mark_end_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -685,6 +710,9 @@ class AudioTrimTab(QWidget):
         self.end_plus_btn.clicked.connect(lambda: self._nudge_end(500))
         eg.addWidget(self.end_plus_btn)
         markers_row.addWidget(end_grp)
+        for button in (self.start_minus_btn, self.start_plus_btn, self.end_minus_btn, self.end_plus_btn):
+            button.setStyleSheet("padding: 0;")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self.reset_range_btn = QPushButton("Сбросить")
         self.reset_range_btn.setObjectName("SmallButton")
@@ -695,17 +723,10 @@ class AudioTrimTab(QWidget):
 
         pc_layout.addLayout(markers_row)
 
-        tip = QLabel(
-            "Подсказка: кликайте по волне для перемотки, тяните зелёный и красный маркеры или нажимайте «Начало здесь» / «Конец здесь» прямо во время прослушивания."
-        )
-        tip.setObjectName("MutedLabel")
-        tip.setWordWrap(True)
-        pc_layout.addWidget(tip)
-
         root.addWidget(player_card)
 
         # 3. Compact export card (folder rule lives in Settings)
-        export_card = make_card()
+        export_card = self.export_card = make_card()
         ec_layout = QVBoxLayout(export_card)
         ec_layout.setContentsMargins(14, 12, 14, 12)
         ec_layout.setSpacing(10)
@@ -722,7 +743,7 @@ class AudioTrimTab(QWidget):
         self.output_name_edit.textEdited.connect(self._on_output_name_edited)
         name_br_row.addWidget(self.output_name_edit, stretch=1)
 
-        ext_lbl = QLabel(".mp3")
+        ext_lbl = QLabel(".mp4" if self.video else ".mp3")
         ext_lbl.setObjectName("MutedLabel")
         name_br_row.addWidget(ext_lbl)
 
@@ -737,28 +758,17 @@ class AudioTrimTab(QWidget):
             self.bitrate_combo.addItem(f"{br} кбит/с", br)
         self.bitrate_combo.currentIndexChanged.connect(self._save_current_settings)
         name_br_row.addWidget(self.bitrate_combo)
+        if self.video:
+            br_lbl.hide()
+            self.bitrate_combo.hide()
+            self.mute_cb = QCheckBox("Удалить звук")
+            name_br_row.addWidget(self.mute_cb)
         ec_layout.addLayout(name_br_row)
-
-        folder_strip = QHBoxLayout()
-        folder_strip.setSpacing(8)
-        folder_strip.addWidget(SkeuoIconLabel("folder", 24))
-        self.folder_pill = QLabel("")
-        self.folder_pill.setObjectName("TagNeutral")
-        folder_strip.addWidget(self.folder_pill)
-        folder_strip.addStretch()
-
-        self.settings_btn = QPushButton(" Папка сохранения")
-        self.settings_btn.setObjectName("GhostButton")
-        bind_icon(self.settings_btn, "settings", 22)
-        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.settings_btn.clicked.connect(lambda: self.open_settings_requested.emit("audio"))
-        folder_strip.addWidget(self.settings_btn)
-        ec_layout.addLayout(folder_strip)
 
         root.addWidget(export_card)
 
         # 4. Status & Progress card
-        prog_card = make_card()
+        prog_card = self.progress_card = make_card()
         pr_layout = QVBoxLayout(prog_card)
         pr_layout.setContentsMargins(12, 8, 12, 10)
         pr_layout.setSpacing(6)
@@ -781,12 +791,13 @@ class AudioTrimTab(QWidget):
         self.progress_bar.setTextVisible(False)
         pr_layout.addWidget(self.progress_bar)
         root.addWidget(prog_card)
+        prog_card.hide()
 
         # 5. Action buttons
         actions = QHBoxLayout()
         actions.setSpacing(8)
 
-        self.save_clip_btn = QPushButton("Вырезать и сохранить MP3")
+        self.save_clip_btn = QPushButton("Сохранить MP4" if self.video else "Сохранить MP3")
         bind_icon(self.save_clip_btn, "cut", 17, variant="on_accent")
         self.save_clip_btn.setObjectName("PrimaryButton")
         self.save_clip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -801,16 +812,12 @@ class AudioTrimTab(QWidget):
 
         actions.addStretch()
 
-        self.open_folder_btn = QPushButton(" Открыть папку")
-        bind_icon(self.open_folder_btn, "folder", 22)
-        self.open_folder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_folder_btn.clicked.connect(self._open_result_folder)
-        actions.addWidget(self.open_folder_btn)
         root.addLayout(actions)
 
         # 6. Technical log
         self.tech_log = TechnicalLogSection()
         root.addWidget(self.tech_log)
+        self.tech_log.hide()
         root.addStretch(1)
 
         # Convenient Spacebar play/pause shortcut scoped to this tab
@@ -829,20 +836,13 @@ class AudioTrimTab(QWidget):
         finally:
             self._loading_settings = False
 
-        mode = self.settings.trim_output_mode
-        if mode == "source":
-            self.folder_pill.setText("Папка исходного файла")
-            self.folder_pill.setToolTip("Вырезанный фрагмент сохраняется рядом с исходным файлом")
-        elif mode == "workspace":
-            target = self.settings.get_trim_dir()
-            self.folder_pill.setText(f"Общая (\\{WORKSPACE_SUBDIRS['trim']})")
-            self.folder_pill.setToolTip(target)
-        else:
-            raw = self.settings.get_trim_dir()
-            short = raw if len(raw) <= 40 else ("…" + raw[-39:])
-            self.folder_pill.setText(short)
-            self.folder_pill.setToolTip(raw)
         self._update_controls_state()
+
+    def _output_dir(self):
+        mode = self.settings.video_output_mode if self.video else self.settings.trim_output_mode
+        if mode == "source":
+            return str(Path(self._file_path).parent) if self._file_path else ""
+        return self.settings.get_video_out_dir() if self.video else self.settings.get_trim_dir()
 
     # ---------- Cross-Tool Library Picker ----------
     def _on_lib_filter_changed(self, cat: str) -> None:
@@ -852,20 +852,10 @@ class AudioTrimTab(QWidget):
     def refresh_library_suggestions(self) -> None:
         if self.media_library is None:
             self._lib_items = []
+        elif self.video:
+            self._lib_items = self.media_library.list_videos_for_studio(limit=24, category_filter=self._lib_filter)
         else:
-            self._lib_items = self.media_library.list_media_for_trim(
-                category_filter=self._lib_filter,
-                limit=20,
-            )
-
-        total = len(self._lib_items)
-        self.lib_section._title = f"Выбрать из библиотеки PrismTools ({total})"
-        self.lib_section.set_expanded(self.lib_section.is_expanded())
-
-        if total > 0 and not self._file_path and not self._auto_expanded_lib:
-            self._auto_expanded_lib = True
-            self.lib_section.set_expanded(True)
-
+            self._lib_items = self.media_library.list_media_for_trim(category_filter=self._lib_filter, limit=20)
         self._render_library_suggestions()
 
     def _render_library_suggestions(self) -> None:
@@ -878,10 +868,7 @@ class AudioTrimTab(QWidget):
                 w.deleteLater()
 
         if not self._lib_items:
-            empty = QLabel(
-                "Файлов в выбранной категории пока нет. Скачайте ролик в «YouTube» или "
-                "конвертируйте видео в MP3 — они сразу появятся здесь."
-            )
+            empty = QLabel("В этой категории пока нет файлов")
             empty.setObjectName("MutedLabel")
             empty.setWordWrap(True)
             empty.setContentsMargins(6, 6, 6, 6)
@@ -904,17 +891,17 @@ class AudioTrimTab(QWidget):
             rl.setContentsMargins(10, 6, 10, 6)
             rl.setSpacing(8)
 
-            cat_icon_map = {"yt": "youtube", "mp3": "mp3", "trim": "trim", "rec": "record"}
+            cat_icon_map = {"yt": "youtube", "mp3": "mp3", "trim": "trim", "rec": "media_video"}
             ic = SkeuoIconLabel(cat_icon_map.get(item.category, "mp3"), 26)
             rl.addWidget(ic)
 
-            name_lbl = QLabel(item.name)
+            name_lbl = FileLabel(item.name)
             name_lbl.setObjectName("SectionTitle")
             name_lbl.setToolTip(str(item.path))
             rl.addWidget(name_lbl, stretch=1)
 
             cat_tag = QLabel(item.category_label)
-            cat_tag.setObjectName("TagOk" if item.category == "yt" else "TagNeutral")
+            cat_tag.setObjectName("TagNeutral")
             rl.addWidget(cat_tag)
 
             sz_lbl = QLabel(format_file_size(item.size_bytes))
@@ -942,7 +929,8 @@ class AudioTrimTab(QWidget):
     def _save_current_settings(self) -> None:
         if self._loading_settings:
             return
-        self.settings.trim_bitrate = int(self.bitrate_combo.currentData())
+        if not self.video:
+            self.settings.trim_bitrate = int(self.bitrate_combo.currentData())
         self.settings.trim_volume = self.volume_slider.value()
         save_settings(self.settings)
 
@@ -953,6 +941,7 @@ class AudioTrimTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.progress_card.setVisible(bool(text))
         self.status_label.setText(text)
         self.status_label.setObjectName(names.get(kind, "BannerNormal"))
         self.status_label.style().unpolish(self.status_label)
@@ -983,12 +972,12 @@ class AudioTrimTab(QWidget):
         urls = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
         for raw in urls:
             p = Path(raw)
-            if p.is_file() and p.suffix.lower() in MEDIA_EXTENSIONS:
+            if safe_is_file(p) and p.suffix.lower() in self._extensions:
                 self.load_file(str(p))
                 event.acceptProposedAction()
                 return
         self._set_banner(
-            "Выберите поддерживаемый аудио- или видеофайл (MP3, WAV, M4A, OGG, FLAC, MP4, MKV и др.).",
+            "Выберите видеофайл" if self.video else "Выберите поддерживаемый аудио- или видеофайл (MP3, WAV, M4A, OGG, FLAC, MP4, MKV и др.).",
             "warning",
         )
         event.ignore()
@@ -996,12 +985,12 @@ class AudioTrimTab(QWidget):
     def _choose_file(self) -> None:
         if self.is_busy():
             return
-        ext_list = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTENSIONS))
+        ext_list = " ".join(f"*{ext}" for ext in sorted(self._extensions))
         chosen, _ = QFileDialog.getOpenFileName(
             self,
-            "Выберите аудио- или видеофайл",
+            "Выберите видеофайл" if self.video else "Выберите аудио- или видеофайл",
             "",
-            f"Аудио и видео ({ext_list});;Все файлы (*.*)",
+            f"{tr('Видео') if self.video else tr('Аудио и видео')} ({ext_list})",
         )
         if chosen:
             self.load_file(chosen)
@@ -1009,7 +998,12 @@ class AudioTrimTab(QWidget):
     def load_file(self, file_path: str) -> None:
         """Load an audio or video file for real-time listening and fragment cutting."""
         p = Path(file_path)
-        if not p.is_file():
+        if self.is_busy():
+            return
+        if self.video and p.suffix.lower() not in VIDEO_EXTENSIONS:
+            self._set_banner("Выберите видеофайл", "warning")
+            return
+        if not safe_is_file(p):
             self._set_banner("Файл не найден.", "error")
             return
 
@@ -1031,8 +1025,12 @@ class AudioTrimTab(QWidget):
         self._custom_name_edited = False
         self._last_saved_file = ""
 
-        self.file_name_label.setText(p.name)
-        self.file_hint_label.setText(str(p.parent))
+        self.source.mode.set_value("files", emit=True)
+        self._has_audio = True
+        self.file_name_label.set_name(p.name)
+        self.file_name_label.setToolTip(str(p))
+        self.file_hint_label.hide()
+        self.tech_log.hide()
         self.open_file_btn.setText("Другой файл...")
         self.progress_bar.setValue(0)
         self.percent_label.setText("0%")
@@ -1042,6 +1040,9 @@ class AudioTrimTab(QWidget):
 
         # Load into QMediaPlayer for instant playback
         self._player.setSource(QUrl.fromLocalFile(self._file_path))
+        if self.video:
+            # Decode the first frame without starting playback.
+            self._player.pause()
 
         # Compute waveform & exact duration via FFmpeg in background
         self._waveform_worker = WaveformWorker(self._file_path, num_bars=720, parent=self)
@@ -1052,7 +1053,10 @@ class AudioTrimTab(QWidget):
         self._update_controls_state()
 
     def _on_waveform_ready(self, peaks: list, duration_ms: int, has_audio: bool, error_msg: str) -> None:
-        if not has_audio:
+        if self.sender() is not self._waveform_worker:
+            return
+        self._has_audio = has_audio
+        if not has_audio and not self.video:
             self.timeline.clear_media()
             self._set_banner(error_msg or "В выбранном файле нет аудиодорожки.", "error")
             self._update_controls_state()
@@ -1066,13 +1070,8 @@ class AudioTrimTab(QWidget):
                 self._apply_duration(duration_ms)
 
         self.timeline.set_waveform(peaks)
-        if error_msg:
-            self._set_banner(error_msg, "warning")
-        else:
-            self._set_banner(
-                "Готово! Включите воспроизведение, отметьте нужный кусок и нажмите «Вырезать и сохранить MP3».",
-                "normal",
-            )
+        if not self.is_busy():
+            self._set_banner("" if self.video and not has_audio else error_msg, "warning")
         self._update_controls_state()
 
     def _on_player_duration(self, duration_ms: int) -> None:
@@ -1175,6 +1174,8 @@ class AudioTrimTab(QWidget):
         self._update_current_time_label(pos_ms)
 
     def _on_timeline_range_changed(self, start_ms: int, end_ms: int) -> None:
+        if self.video and self._player.playbackState() != QMediaPlayer.PlaybackState.PlayingState:
+            self._on_timeline_seek(start_ms if start_ms != self._start_ms else max(start_ms, end_ms - 1))
         self._start_ms = start_ms
         self._end_ms = end_ms
         self._refresh_time_labels()
@@ -1239,11 +1240,8 @@ class AudioTrimTab(QWidget):
             self._set_selection(0, self._duration_ms)
 
     def _set_selection(self, start_ms: int, end_ms: int) -> None:
-        self._start_ms = start_ms
-        self._end_ms = end_ms
         self.timeline.set_range(start_ms, end_ms)
-        self._refresh_time_labels()
-        self._refresh_default_output_name()
+        self._on_timeline_range_changed(start_ms, end_ms)
 
     def _update_current_time_label(self, pos_ms: int) -> None:
         self.current_time_label.setText(
@@ -1268,6 +1266,8 @@ class AudioTrimTab(QWidget):
         self.output_name_edit.setText(suggested)
 
     def _start_trim(self) -> None:
+        if not self.video and not self._has_audio:
+            return
         if self.is_busy() or not self._file_path or self._duration_ms <= 0:
             return
 
@@ -1275,12 +1275,7 @@ class AudioTrimTab(QWidget):
             self._set_banner("Выбранный фрагмент слишком короткий (меньше 0.1 с).", "warning")
             return
 
-        use_source = self.settings.trim_output_mode == "source"
-        out_dir = (
-            str(Path(self._file_path).parent)
-            if use_source
-            else self.settings.get_trim_dir()
-        )
+        out_dir = self._output_dir()
         if not out_dir:
             self._set_banner("Укажите папку сохранения в разделе «Настройки».", "warning")
             return
@@ -1292,24 +1287,27 @@ class AudioTrimTab(QWidget):
         self._save_current_settings()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        self.tech_log.show()
         self.tech_log.clear()
         self._set_banner("Вырезаем и сохраняем фрагмент...", "normal")
 
-        bitrate = int(self.bitrate_combo.currentData())
         output_name = self.output_name_edit.text().strip()
-
-        self._trim_worker = AudioTrimWorker(
-            src_path=self._file_path,
-            start_ms=self._start_ms,
-            end_ms=self._end_ms,
-            bitrate=bitrate,
-            output_dir=out_dir,
-            output_name=output_name,
-            parent=self,
-        )
-        self._trim_worker.progress_updated.connect(self._on_trim_progress)
+        if self.video:
+            self._trim_worker = VideoCompressWorker(
+                src_path=self._file_path, out_dir=out_dir, preset="hq",
+                start_sec=self._start_ms / 1000, end_sec=self._end_ms / 1000,
+                remove_audio=self.mute_cb.isChecked(), src_duration=self._duration_ms / 1000,
+                output_name=output_name, parent=self)
+            self._trim_worker.progress.connect(self._on_trim_progress)
+            self._trim_worker.finished_work.connect(self._on_video_finished)
+        else:
+            self._trim_worker = AudioTrimWorker(
+                src_path=self._file_path, start_ms=self._start_ms, end_ms=self._end_ms,
+                bitrate=int(self.bitrate_combo.currentData()), output_dir=out_dir,
+                output_name=output_name, parent=self)
+            self._trim_worker.progress_updated.connect(self._on_trim_progress)
+            self._trim_worker.finished_trim.connect(self._on_trim_finished)
         self._trim_worker.log_line.connect(self.tech_log.append_line)
-        self._trim_worker.finished_trim.connect(self._on_trim_finished)
         self._trim_worker.finished.connect(self._on_trim_thread_done)
 
         self._update_controls_state()
@@ -1317,13 +1315,15 @@ class AudioTrimTab(QWidget):
 
     def apply_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
         self.timeline.set_theme(theme_name, accent_name)
-        self.lib_refresh_btn.setIcon(get_icon("refresh", 20, theme_name, accent_name))
 
     def _on_trim_progress(self, percent: int, status_text: str) -> None:
         clamped = max(0, min(100, percent))
         self.progress_bar.setValue(clamped)
         self.percent_label.setText(f"{clamped}%")
         self._set_banner(status_text, "normal")
+
+    def _on_video_finished(self, ok, message, path, _in_bytes, _out_bytes):
+        self._on_trim_finished(ok, message, path, not ok and self._trim_worker.cancelled)
 
     def _on_trim_finished(self, success: bool, message: str, output_path: str, cancelled: bool) -> None:
         if cancelled:
@@ -1335,18 +1335,15 @@ class AudioTrimTab(QWidget):
             self._last_saved_file = output_path
             self.progress_bar.setValue(100)
             self.percent_label.setText("100%")
-            self._set_banner(
-                f"{message} — можно сразу выделить и вырезать следующий кусочек.",
-                "success",
-            )
+            self._set_banner(message, "success")
             if output_path:
-                self.media_created.emit("trim", output_path)
+                self.media_created.emit("rec" if self.video else "trim", output_path)
             clip_len = format_time_ms(max(0, self._end_ms - self._start_ms))
             clip_name = Path(output_path).name if output_path else "Аудиофрагмент"
             self.activity_logged.emit(
-                "〰",
+                "video_cut" if self.video else "〰",
                 clip_name,
-                "Нарезка аудио",
+                "Нарезка видео" if self.video else "Нарезка аудио",
                 clip_len,
                 (lambda fp=output_path: open_in_explorer(fp, select_file=True)) if output_path else None,
             )
@@ -1361,9 +1358,10 @@ class AudioTrimTab(QWidget):
             self.progress_bar.setValue(0)
             self.percent_label.setText("0%")
             self._set_banner(message, "error")
-            show_toast("Ошибка нарезки аудио", message, kind="error")
+            show_toast("Ошибка нарезки видео" if self.video else "Ошибка нарезки аудио", message, kind="error")
 
     def _on_trim_thread_done(self) -> None:
+        self._trim_worker.deleteLater()
         self._trim_worker = None
         self._update_controls_state()
 
@@ -1376,7 +1374,8 @@ class AudioTrimTab(QWidget):
     def stop_playback(self) -> None:
         self._preview_clip_mode = False
         self._poll_timer.stop()
-        self._player.stop()
+        if self._player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self._player.pause()
 
     def wait_for_stop(self) -> None:
         self.stop_playback()
@@ -1389,29 +1388,25 @@ class AudioTrimTab(QWidget):
             self._trim_worker.wait(5000)
 
     def is_busy(self) -> bool:
-        return self._trim_worker is not None and self._trim_worker.isRunning()
+        return self._trim_worker is not None
 
     def _open_result_folder(self) -> None:
-        if safe_is_file(self._last_saved_file):
-            open_in_explorer(self._last_saved_file, select_file=True)
-            return
-        if self.settings.trim_output_mode != "source":
-            folder = Path(self.settings.get_trim_dir())
-            try:
-                folder.mkdir(parents=True, exist_ok=True)
-            except OSError:
-                pass
-            if safe_is_dir(folder):
-                open_in_explorer(folder)
-                return
-        if self._file_path:
-            parent = Path(self._file_path).parent
-            if safe_is_dir(parent):
-                open_in_explorer(parent)
+        folder = self._output_dir()
+        if folder:
+            ensure_and_open_dir(folder)
 
     def _update_controls_state(self) -> None:
         busy = self.is_busy()
-        has_media = bool(self._file_path and self._duration_ms > 0)
+        has_media = bool(self._file_path and self._duration_ms > 0 and (self.video or self._has_audio))
+        self.source.mode.setEnabled(not busy)
+        self.source.library.setEnabled(not busy)
+        self.timeline.setEnabled(not busy)
+        self.player_card.setVisible(bool(self._file_path))
+        self.export_card.setVisible(has_media)
+        self.save_clip_btn.setVisible(has_media)
+        self.cancel_btn.setVisible(busy)
+        if self.video:
+            self.mute_cb.setEnabled(not busy and self._has_audio)
 
         self.open_file_btn.setEnabled(not busy)
         self.play_btn.setEnabled(has_media and not busy)
@@ -1434,9 +1429,16 @@ class AudioTrimTab(QWidget):
         self.save_clip_btn.setEnabled(has_media and not busy)
         self.cancel_btn.setEnabled(busy)
 
-        can_open = bool(
-            safe_is_file(self._last_saved_file)
-            or self.settings.trim_output_mode != "source"
-            or (self._file_path and safe_is_dir(Path(self._file_path).parent))
-        )
-        self.open_folder_btn.setEnabled(can_open)
+        folder = self._output_dir()
+        self.open_folder_btn.setToolTip(folder)
+        self.open_folder_btn.setEnabled(bool(folder))
+
+
+class AudioTrimTab(MediaTrimTab):
+    """Save the selected audio track as MP3."""
+
+
+class VideoTrimTab(MediaTrimTab):
+    """Preview video and export the selected range as MP4."""
+
+    video = True

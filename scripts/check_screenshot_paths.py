@@ -27,7 +27,8 @@ from app.tab_settings import SettingsPage
 
 def card_controls(tab, index=0):
     card = tab.grid_layout.itemAt(index).widget()
-    edit, copy, save, remove = card.findChildren(QPushButton)
+    edit, remove = card.findChildren(QPushButton)
+    copy, save = card.actions()
     return card.findChild(_ClickableThumb), edit, copy, save, remove
 
 
@@ -53,7 +54,8 @@ def check_folders(window, expected, startfile):
     for page_id, button, key in (
         ("shots", window.screenshot_tab.open_dir_btn, "shots"),
         ("video", window.video_tab.rec_open_dir_btn, "rec"),
-        ("video", window.video_tab.open_result_dir_btn, "video"),
+        ("compress", window.video_tab.open_result_dir_btn, "video"),
+        ("video_trim", window.video_trim_tab.open_folder_btn, "video"),
         ("images", window.images_tab.open_folder_btn, "img"),
         ("yt", window.youtube_tab.open_folder_btn, "yt"),
         ("mp3", window.mp3_tab.open_folder_btn, "mp3"),
@@ -89,11 +91,11 @@ def check_cards(window, sample, select_file, clipboard):
                 select_file.assert_called_once_with(str(path.resolve()))
                 editor.close()
             clipboard.reset_mock()
-            copy.click()
+            copy.trigger()
             clipboard.assert_called_once()
             assert clipboard.call_args.args[0].size() == QPixmap(str(path)).size()
             select_file.reset_mock()
-            reveal.click()
+            reveal.trigger()
             select_file.assert_called_once_with(str(path.resolve()))
             with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as confirm:
                 remove.click()
@@ -108,14 +110,14 @@ def check_cards(window, sample, select_file, clipboard):
         assert not tab._open_editors[-1]._saved_path
         tab._open_editors[-1].close()
         clipboard.reset_mock()
-        copy.click()
+        copy.trigger()
         clipboard.assert_called_once_with(rec.pixmap)
-        save.click()
+        save.trigger()
         saved = Path(rec.saved_path)
         assert saved.is_file() and saved.parent == folder
         _, _, _, reveal, remove = card_controls(tab)
         select_file.reset_mock()
-        reveal.click()
+        reveal.trigger()
         select_file.assert_called_once_with(str(saved.resolve()))
         remove.click()
         assert not tab._records and saved.is_file()
@@ -130,7 +132,7 @@ def check_cards(window, sample, select_file, clipboard):
     stale = card_controls(tab)[3]
     second.rename(second.with_suffix(".moved"))
     select_file.reset_mock()
-    stale.click()
+    stale.trigger()
     select_file.assert_not_called()
     assert tab.status_banner.objectName() == "BannerWarning"
     assert [item.path for item in tab._disk_items] == [first]
