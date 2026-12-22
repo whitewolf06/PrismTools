@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -91,14 +90,6 @@ class OverviewPage(QWidget):
         self._conflicts = {}
         self.setObjectName("QuickStart")
         self.left = QVBoxLayout(self)
-        title = QHBoxLayout()
-        title.addWidget(label("Быстрый старт", "StartTitle"))
-        title.addStretch()
-        title.addWidget(SkeuoIconLabel("screens", 18))
-        self.monitors = label("", "QuickHint")
-        title.addWidget(self.monitors)
-        self.left.addLayout(title)
-
         self.capture_row = QHBoxLayout()
         self.capture_row.setSpacing(12)
         self.shots = CaptureCard(False)
@@ -237,9 +228,6 @@ class OverviewPage(QWidget):
         self.refresh_from_settings()
 
     def refresh_from_settings(self):
-        count = len(QGuiApplication.screens())
-        unit = "монитор" if count == 1 else "монитора" if 2 <= count <= 4 else "мониторов"
-        self.monitors.setText(f"{count} {unit}")
         for action, module, attr, _ in SHORTCUTS:
             preset = getattr(self.settings, attr)
             error = self._conflicts.get(action, "")

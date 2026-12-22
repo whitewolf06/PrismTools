@@ -1203,7 +1203,6 @@ QFrame#SourceBadge {{ background: {t["bg_soft"]}; border-radius: 7px; border: 1p
 QFrame#SourceBadge[active="true"] {{ background: {t["accent_soft"]}; border-color: {t["accent"]}; }}
 QFrame#SourceBadge QLabel {{font-size: 12px; font-weight: 500;}}
 QFrame#QuickDivider {{ background: {t["border"]}; border: none; }}
-QLabel#StartTitle {{ font-size: 27px; font-weight: 700; }}
 QLabel#CaptureTitle {{ font-size: 20px; font-weight: 650; }}
 QLabel#QuickSectionTitle {{ font-size: 17px; font-weight: 600; }}
 QLabel#ToolTitle {{ font-size: 15px; font-weight: 600; }}

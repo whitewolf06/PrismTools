@@ -11,7 +11,8 @@ from unittest.mock import Mock, patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea
+from PySide6.QtCore import QRect
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 from app import config
 from app.main_window import MainWindow
 from app.hotkeys import GlobalHotkeyManager
@@ -60,6 +61,15 @@ def run(app, work, language, mode, export):
     sidebar = window.sidebar
     tray = window.tray_popover
     assert all(x is window or not x.isVisible() for x in app.topLevelWidgets())
+    assert not home.findChild(QLabel, "StartTitle")
+    assert not sidebar.findChild(QLabel, "QuickSectionTitle")
+    with patch("app.main_window.QApplication") as gui:
+        for count in (1, 5, 2):
+            gui.screens.return_value = [object()] * count
+            window._update_monitor_count()
+            assert window.monitors.text().startswith(f"{count} ")
+    assert window.monitors.text() == ("2 monitors" if language == "en" else "2 монитора")
+    assert window.monitors.parentWidget() == window.mini_btn.parentWidget()
     print("home", window.size().toTuple(), home.minimumSizeHint().toTuple(), flush=True)
     render(window, "empty")
     assert home.empty.isVisible()
@@ -94,9 +104,11 @@ def run(app, work, language, mode, export):
         sidebar.tools["pipette"].click()
         pick.assert_called_once_with(from_ui=True)
         tray.refresh_info("Последний скрин (сохранён) · 1920×1080", True, 17)
-        tray.show()
+        tray.show_near_tray()
         render(tray, "tray")
         print("tray", tray.size().toTuple())
+        assert tray.card.layout().spacing() >= 8
+        assert tray.shortcuts.layout().spacing() >= 5
         assert tray.quit_row.height() >= 32 and tray.open_app_btn.height() >= 52
         assert tray.quit_row.geometry().bottom() < tray.card.height()
         assert all(row.isVisible() for row in tray.key_rows.values())
@@ -105,6 +117,17 @@ def run(app, work, language, mode, export):
                    for folder in tray._folder_chips.values())
         assert "1920" in tray.status_lbl.text()
         tray.hide()
+        with patch("app.tray_popover.QGuiApplication") as gui:
+            for height in (640, 580, 800):
+                gui.screenAt.return_value.availableGeometry.return_value = QRect(0, 0, 1024, height)
+                tray.show_near_tray()
+                settle()
+                assert tray.height() <= height - 16, (height, tray.height())
+                assert tray.quit_row.geometry().bottom() < tray.card.height()
+                if height == 580:
+                    render(tray, "tray-small")
+                tray.hide()
+            assert tray.card.layout().spacing() >= 8
         tray.refresh_info()
         assert not tray.edit_last_row.isEnabled()
         for key, action in (("area",shot),("rec",rec),("full",shot),("picker",pick)):
@@ -133,6 +156,11 @@ def run(app, work, language, mode, export):
         assert window.sidebar is sidebar and sidebar.isVisible()
         assert sidebar.geometry() == expected
         assert window.stack.geometry().right() < sidebar.x()
+        assert sidebar.home_button.isVisible() and sidebar.home_button.text().strip()
+        for title in sidebar.findChildren(QLabel, "ToolTitle"):
+            assert title.width() >= title.sizeHint().width(), title.text()
+        assert window.monitors.isVisible() and window.monitors.geometry().right() < window.mini_btn.x()
+        assert window.monitors.width() >= window.monitors.sizeHint().width()
         assert window.page_title_lbl.width() >= window.page_title_lbl.sizeHint().width(), key
         assert sidebar.root_button.isVisible()
         assert all(bool(b.property("active")) == (k == key) for k, b in sidebar.tools.items())

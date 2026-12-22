@@ -48,15 +48,13 @@ class TrayPopoverWidget(QWidget):
 
     def _build_ui(self):
         self._conflicts = {}
-        self.setFixedWidth(382)
+        self.setFixedWidth(394)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.card = QFrame()
         self.card.setObjectName("MiniTray")
         outer.addWidget(self.card)
         body = QVBoxLayout(self.card)
-        body.setContentsMargins(12, 10, 12, 12)
-        body.setSpacing(5)
         top = QHBoxLayout()
         top.addWidget(SkeuoIconLabel("brand", 30))
         top.addWidget(label(APP_NAME + (" DEV" if DEV_MODE else ""), "QuickSectionTitle"))
@@ -69,9 +67,8 @@ class TrayPopoverWidget(QWidget):
         body.addLayout(top)
         # Primary actions stay in the same positions even when hotkeys change.
         self.actions = {}
-        capture = QGridLayout()
-        capture.setHorizontalSpacing(6)
-        capture.setVerticalSpacing(3)
+        capture = self.capture_grid = QGridLayout()
+        capture.setHorizontalSpacing(8)
         for i, (key, title, icon, role, handler) in enumerate((
             ("area", "Выделить область", "shots", "TrayShot", lambda: self._emit_capture("area")),
             ("rec", "Записать область", "record", "TrayRecord", self._on_record_area),
@@ -100,8 +97,6 @@ class TrayPopoverWidget(QWidget):
         self.shortcuts = QFrame()
         self.shortcuts.setObjectName("TrayShortcuts")
         keys = QVBoxLayout(self.shortcuts)
-        keys.setContentsMargins(11, 7, 11, 9)
-        keys.setSpacing(3)
         keys.addWidget(label("ГОРЯЧИЕ КЛАВИШИ", "TraySection"))
         self.key_rows = {}
         self.caps = {}
@@ -146,7 +141,7 @@ class TrayPopoverWidget(QWidget):
         self.chips.setObjectName("ClearFrame")
         self.folder_grid = QGridLayout(self.chips)
         self.folder_grid.setContentsMargins(1, 0, 1, 0)
-        self.folder_grid.setSpacing(1)
+        self.folder_grid.setHorizontalSpacing(3)
         self._folder_chips = {}
         for category, module, name in FOLDERS:
             btn = FolderButton(category, name, compact=True)
@@ -158,7 +153,26 @@ class TrayPopoverWidget(QWidget):
         self.quit_row = command("Выйти из PrismTools", "power", self._on_quit, role="TrayQuit", size=20)
         self.quit_row.setFixedHeight(34)
         body.addWidget(self.quit_row)
+        self._apply_spacing()
         self.apply_enabled_modules()
+
+    def _apply_spacing(self, available_height: Optional[int] = None) -> None:
+        body = self.card.layout()
+        keys = self.shortcuts.layout()
+        # Fit the visible rows before positioning the hidden popup. Qt otherwise
+        # keeps the previous screen's geometry until the next show event.
+        for gap in range(8, 0, -1):
+            body.setContentsMargins(16, gap + 6, 16, gap + 6)
+            body.setSpacing(gap)
+            self.capture_grid.setVerticalSpacing(max(3, gap - 2))
+            keys.setContentsMargins(12, gap + 2, 12, gap + 3)
+            keys.setSpacing(max(3, gap - 3))
+            self.folder_grid.setVerticalSpacing(max(1, gap - 4))
+            self.shortcuts.updateGeometry()
+            self.chips.updateGeometry()
+            if available_height is None or self.card.minimumSizeHint().height() <= available_height:
+                break
+        self.card.updateGeometry()
 
     @staticmethod
     def _link(title, icon, callback):
@@ -230,14 +244,11 @@ class TrayPopoverWidget(QWidget):
         """Show popover anchored neatly above the bottom-right Windows taskbar."""
         cursor = QCursor.pos()
         screen = QGuiApplication.screenAt(cursor) or QGuiApplication.primaryScreen()
-        # Preserve readable button sizes on short desktops and at high Windows scaling.
-        compact = screen is not None and screen.availableGeometry().height() < 620
-        self.card.layout().setSpacing(1 if compact else 5)
-        self.card.layout().setContentsMargins(12, 5 if compact else 10, 12, 5 if compact else 12)
+        margin = 8
+        avail = screen.availableGeometry() if screen is not None else None
+        self._apply_spacing(avail.height() - 2 * margin if avail is not None else None)
         self.adjustSize()
-        if screen is not None:
-            avail = screen.availableGeometry()
-            margin = 8
+        if avail is not None:
             # Anchor right side above system tray, keeping inside visible screen bounds
             x = avail.right() - self.width() - margin + 1
             y = avail.bottom() - self.height() - margin + 1

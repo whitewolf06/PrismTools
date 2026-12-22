@@ -38,14 +38,10 @@ class ToolSidebar(QFrame):
         column = QVBoxLayout(self)
         column.setContentsMargins(12, 12, 12, 12)
         column.setSpacing(3)
-        head = QHBoxLayout()
-        head.addWidget(label("Инструменты", "QuickSectionTitle"))
-        head.addStretch()
         self.home_button = command("Быстрый старт", "overview", lambda: self.navigate_requested.emit("overview"),
                                    role="QuickLink", variant="tile", size=17, tip="Быстрый старт")
         self.home_button.setFixedHeight(28)
-        head.addWidget(self.home_button)
-        column.addLayout(head)
+        column.addWidget(self.home_button, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.tools = {}
         self._icons = []
@@ -111,13 +107,16 @@ class ToolSidebar(QFrame):
         compact = self.width() < 310
         if compact != self._compact:
             self._compact = compact
-            self.home_button.setText("" if compact else "  " + tr("Быстрый старт"))
+            inset = 6 if compact else 12
+            self.layout().setContentsMargins(inset, 12, inset, 12)
             for mark in self._icons:
                 size = 30 if compact else 40
                 mark.setFixedSize(size, size)
             for item in self._details:
                 item.setVisible(not compact)
             for btn in self.tools.values():
+                margin = 4 if compact else 6
+                btn.line.setContentsMargins(margin, 4, margin, 4)
                 btn.line.setSpacing(5 if compact else 11)
         self._elide_path()
 

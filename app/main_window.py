@@ -42,7 +42,7 @@ from .config import (
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
 from .i18n import install_qt_i18n_hooks, set_language, tr
-from .icons import bind_icon, get_icon, set_icon_theme
+from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
 from .quick_controls import command, label
 from .media_library import MediaLibraryService
 from .modules_dialog import ModulesDialog
@@ -217,6 +217,12 @@ class MainWindow(QMainWindow):
         for btn in self.quick_buttons.values():
             btn.setFixedSize(32, 32)
             hl.addWidget(btn)
+        screens = QHBoxLayout()
+        screens.setSpacing(5)
+        screens.addWidget(SkeuoIconLabel("screens", 18))
+        self.monitors = label("", "QuickHint")
+        screens.addWidget(self.monitors)
+        hl.addLayout(screens)
         self.mini_btn = command("Мини-трей", "open_app", self._toggle_tray_popover,
                                 role="QuickLink", tip="Мини-трей")
         self.mini_btn.setFixedHeight(34)
@@ -264,16 +270,35 @@ class MainWindow(QMainWindow):
         self._sidebar_column = QVBoxLayout()
         workspace.addLayout(self._sidebar_column)
         self._sidebar_column.addWidget(self.sidebar)
+        app = QApplication.instance()
+        app.screenAdded.connect(self._update_monitor_count)
+        app.screenRemoved.connect(self._update_monitor_count)
+        self._update_monitor_count()
         self._size_sidebar()
+
+    def _update_monitor_count(self) -> None:
+        self._monitor_count = len(QApplication.screens())
+        self._adapt_header()
+
+    def _adapt_header(self) -> None:
+        narrow = self.width() < 1090
+        tool_open = self._current_page != "overview"
+        layout = self._header.layout()
+        layout.setSpacing(4 if narrow else 7)
+        layout.setContentsMargins(10 if narrow else 18, 10, 10 if narrow else 16, 10)
+        self.mini_btn.setText("" if narrow and tool_open else "  " + tr("Мини-трей"))
+        count = self._monitor_count
+        unit = "монитор" if count == 1 else "монитора" if 2 <= count <= 4 else "мониторов"
+        description = tr(f"{count} {unit}")
+        self.monitors.setText(str(count) if self.width() < 980 and tool_open else description)
+        self.monitors.setAccessibleName(description)
 
     def _size_sidebar(self) -> None:
         # Base the split solely on window size. Hidden tabs must never move the sidebar.
         small = self.height() < 700
         self._sidebar_column.setContentsMargins(0, 8 if small else 16, 14 if small else 22, 9 if small else 18)
         self.sidebar.setFixedWidth(max(220, min(395, self.width() - 730)))
-        narrow = self.width() < 980
-        self._header.layout().setSpacing(4 if narrow else 7)
-        self.mini_btn.setText("" if narrow else "  " + tr("Мини-трей"))
+        self._adapt_header()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -285,6 +310,7 @@ class MainWindow(QMainWindow):
         self.page_title_lbl.setText("" if home else PAGE_TITLES.get(self._current_page, APP_NAME))
         for name, btn in self.quick_buttons.items():
             btn.setVisible(not home and self.settings.is_module_enabled(name))
+        self._adapt_header()
 
     def _connect_pages(self) -> None:
         # Overview navigation & quick capture
