@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import get_assets_dir, open_in_explorer
+from .config import get_assets_dir, open_in_explorer, safe_is_dir, safe_is_file
 from .icons import bind_icon
 from .screenshot_capture import (
     copy_pixmap_to_clipboard,
@@ -859,7 +859,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self.reveal_btn = QPushButton("В папке")
         bind_icon(self.reveal_btn, "reveal", 16)
         self.reveal_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.reveal_btn.setEnabled(bool(self._saved_path and Path(self._saved_path).is_file()))
+        self.reveal_btn.setEnabled(safe_is_file(self._saved_path))
         self.reveal_btn.clicked.connect(self._reveal_saved)
         f_layout.addWidget(self.reveal_btn)
 
@@ -1044,7 +1044,7 @@ class ScreenshotEditorWindow(QMainWindow):
     def _quick_save(self) -> None:
         rendered = self.canvas.render_final_pixmap()
         try:
-            if self._saved_path and Path(self._saved_path).parent.exists():
+            if self._saved_path and safe_is_dir(Path(self._saved_path).parent):
                 target = Path(self._saved_path)
                 fmt = "JPG" if target.suffix.lower() in (".jpg", ".jpeg") else "PNG"
                 if not rendered.save(str(target), fmt, 94 if fmt == "JPG" else -1):
@@ -1096,5 +1096,7 @@ class ScreenshotEditorWindow(QMainWindow):
             self._set_status("Не удалось сохранить файл по выбранному пути.", "error")
 
     def _reveal_saved(self) -> None:
-        if self._saved_path and Path(self._saved_path).is_file():
-            open_in_explorer(self._saved_path, select_file=True)
+        if not safe_is_file(self._saved_path):
+            self._set_status("Файл скриншота не найден на диске.", "warning")
+        elif not open_in_explorer(self._saved_path, select_file=True):
+            self._set_status("Папка недоступна", "warning")

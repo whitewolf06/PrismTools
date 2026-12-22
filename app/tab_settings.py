@@ -32,8 +32,7 @@ from .config import (
     SHOT_NAMING_OPTIONS,
     WORKSPACE_SUBDIRS,
     AppSettings,
-    open_in_explorer,
-    safe_is_dir,
+    ensure_and_open_dir,
     save_settings,
 )
 from .hotkeys import (
@@ -218,7 +217,7 @@ class SettingsPage(QWidget):
 
         ws_open = QPushButton("Открыть папку")
         ws_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        ws_open.clicked.connect(self._open_workspace_root)
+        ws_open.clicked.connect(lambda: self._open_storage_folder("workspace"))
         ws_row.addWidget(ws_open)
         wc.addLayout(ws_row)
 
@@ -360,7 +359,7 @@ class SettingsPage(QWidget):
 
         self.shot_open_btn = QPushButton("Открыть папку")
         self.shot_open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.shot_open_btn.clicked.connect(self._open_shot_dir)
+        self.shot_open_btn.clicked.connect(lambda: self._open_storage_folder("shots"))
         shot_dir_row.addWidget(self.shot_open_btn)
         sc.addLayout(shot_dir_row)
 
@@ -603,7 +602,7 @@ class SettingsPage(QWidget):
 
         rec_open = QPushButton("Открыть папку")
         rec_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        rec_open.clicked.connect(self._open_rec_dir)
+        rec_open.clicked.connect(lambda: self._open_storage_folder("rec"))
         rec_dir_row.addWidget(rec_open)
         vc.addLayout(rec_dir_row)
 
@@ -689,7 +688,7 @@ class SettingsPage(QWidget):
         vd_row.addWidget(video_browse)
         video_open = QPushButton("Открыть")
         video_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        video_open.clicked.connect(self._open_video_dir)
+        video_open.clicked.connect(lambda: self._open_storage_folder("video"))
         vd_row.addWidget(video_open)
         vc.addWidget(self.video_dir_wrap)
 
@@ -725,7 +724,7 @@ class SettingsPage(QWidget):
         id_row.addWidget(img_browse)
         img_open = QPushButton("Открыть")
         img_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        img_open.clicked.connect(self._open_img_dir)
+        img_open.clicked.connect(lambda: self._open_storage_folder("img"))
         id_row.addWidget(img_open)
         vc.addWidget(self.img_dir_wrap)
 
@@ -777,7 +776,7 @@ class SettingsPage(QWidget):
 
         self.yt_open_btn = QPushButton("Открыть папку")
         self.yt_open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.yt_open_btn.clicked.connect(self._open_yt_dir)
+        self.yt_open_btn.clicked.connect(lambda: self._open_storage_folder("yt"))
         yt_dir_row.addWidget(self.yt_open_btn)
         yc.addLayout(yt_dir_row)
 
@@ -924,7 +923,7 @@ class SettingsPage(QWidget):
         md_row.addWidget(self.mp3_browse_btn)
         mp3_open = QPushButton("Открыть")
         mp3_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        mp3_open.clicked.connect(self._open_mp3_dir)
+        mp3_open.clicked.connect(lambda: self._open_storage_folder("mp3"))
         md_row.addWidget(mp3_open)
         auc.addWidget(self.mp3_dir_wrap)
 
@@ -961,7 +960,7 @@ class SettingsPage(QWidget):
         td_row.addWidget(self.trim_browse_btn)
         trim_open = QPushButton("Открыть")
         trim_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        trim_open.clicked.connect(self._open_trim_dir)
+        trim_open.clicked.connect(lambda: self._open_storage_folder("trim"))
         td_row.addWidget(trim_open)
         auc.addWidget(self.trim_dir_wrap)
 
@@ -1343,7 +1342,7 @@ class SettingsPage(QWidget):
 
     # ---------- Folder Pickers ----------
     def _choose_workspace_root(self) -> None:
-        start = self.settings.workspace_root
+        start = self.settings.get_workspace_root()
         chosen = QFileDialog.getExistingDirectory(self, f"Выберите общую рабочую папку {APP_NAME}", start)
         if chosen:
             prev_shots = self.settings.get_shots_dir()
@@ -1355,10 +1354,12 @@ class SettingsPage(QWidget):
             if self.settings.get_shots_dir() != prev_shots:
                 self.screenshots_dir_changed.emit()
 
-    def _open_workspace_root(self) -> None:
-        self.settings.ensure_workspace_folders()
-        if safe_is_dir(self.settings.workspace_root):
-            open_in_explorer(self.settings.workspace_root)
+    def _open_storage_folder(self, category: str) -> None:
+        if category == "workspace":
+            self.settings.ensure_workspace_folders()
+        target = self.settings.get_category_dir(category)
+        if not ensure_and_open_dir(target):
+            show_toast("Папка недоступна", target, kind="warning")
 
     def _reset_all_to_workspace(self) -> None:
         prev_shots = self.settings.get_shots_dir()
@@ -1383,15 +1384,6 @@ class SettingsPage(QWidget):
             self.storage_paths_changed.emit()
             self.screenshots_dir_changed.emit()
 
-    def _open_shot_dir(self) -> None:
-        folder = Path(self.settings.get_shots_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
-
     def _choose_rec_dir(self) -> None:
         start = self.settings.get_recordings_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для записей экрана", start)
@@ -1402,15 +1394,6 @@ class SettingsPage(QWidget):
             self._load_from_settings()
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
-
-    def _open_rec_dir(self) -> None:
-        folder = Path(self.settings.get_recordings_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
 
     def _choose_video_dir(self) -> None:
         start = self.settings.get_video_out_dir()
@@ -1423,15 +1406,6 @@ class SettingsPage(QWidget):
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
 
-    def _open_video_dir(self) -> None:
-        folder = Path(self.settings.get_video_out_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
-
     def _choose_img_dir(self) -> None:
         start = self.settings.get_images_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для конвертированных изображений", start)
@@ -1443,15 +1417,6 @@ class SettingsPage(QWidget):
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
 
-    def _open_img_dir(self) -> None:
-        folder = Path(self.settings.get_images_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
-
     def _choose_yt_dir(self) -> None:
         start = self.settings.get_youtube_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для загрузок с YouTube", start)
@@ -1462,15 +1427,6 @@ class SettingsPage(QWidget):
             self._load_from_settings()
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
-
-    def _open_yt_dir(self) -> None:
-        folder = Path(self.settings.get_youtube_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
 
     def _choose_mp3_dir(self) -> None:
         start = self.settings.get_mp3_dir()
@@ -1484,15 +1440,6 @@ class SettingsPage(QWidget):
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
 
-    def _open_mp3_dir(self) -> None:
-        folder = Path(self.settings.get_mp3_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
-
     def _choose_trim_dir(self) -> None:
         start = self.settings.get_trim_dir()
         chosen = QFileDialog.getExistingDirectory(self, "Выберите папку для фрагментов аудио", start)
@@ -1504,15 +1451,6 @@ class SettingsPage(QWidget):
             self._load_from_settings()
             self.settings_updated.emit()
             self.storage_paths_changed.emit()
-
-    def _open_trim_dir(self) -> None:
-        folder = Path(self.settings.get_trim_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
 
     # ---------- Hotkeys Status ----------
     def set_hotkey_status(

@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import make_unique_path, open_in_explorer
+from .config import make_unique_path, open_in_explorer, safe_is_file
 from .i18n import tr
 from .styles import get_theme, load_legato_fonts
 
@@ -608,9 +608,15 @@ class ScreenshotToast(QWidget):
         self.close()
 
     def _on_save_clicked(self) -> None:
-        if self._saved_path and Path(self._saved_path).is_file():
-            open_in_explorer(self._saved_path, select_file=True)
-            self.close()
+        if self._saved_path:
+            if not safe_is_file(self._saved_path):
+                self.status_lbl.setText("Файл скриншота не найден на диске.")
+                self._saved_path = ""
+                self.save_btn.setText("Сохранить")
+            elif open_in_explorer(self._saved_path, select_file=True):
+                self.close()
+            else:
+                self.status_lbl.setText("Папка недоступна")
             return
         try:
             saved = save_pixmap_to_folder(

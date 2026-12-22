@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import AppSettings, open_in_explorer, safe_is_dir, safe_is_file, save_settings
+from .config import AppSettings, ensure_and_open_dir, open_in_explorer, safe_is_dir, safe_is_file, save_settings
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, bind_icon, get_icon
 from .screenshot_capture import (
@@ -249,6 +249,7 @@ class ScreenshotTab(QWidget):
         self.status_banner = QLabel(
             "Скриншот мгновенно копируется в буфер (Ctrl+V) и появляется в библиотеке ниже."
         )
+        self._default_status = self.status_banner.text()
         self.status_banner.setObjectName("BannerNormal")
         self.status_banner.setWordWrap(True)
         cc.addWidget(self.status_banner)
@@ -323,13 +324,12 @@ class ScreenshotTab(QWidget):
         self.rule_pill.setText(f"{self.settings.shot_format.upper()} · {mode_str} · {after_str}{delay_str}")
 
     def open_screenshots_folder(self) -> None:
-        folder = Path(self.settings.get_shots_dir())
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
-        if safe_is_dir(folder):
-            open_in_explorer(folder)
+        folder = self.settings.get_shots_dir()
+        if not ensure_and_open_dir(folder):
+            self._set_banner("Папка недоступна", "warning")
+            self.status_banner.setToolTip(folder)
+        else:
+            self._clear_path_warning()
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
         names = {
@@ -338,10 +338,29 @@ class ScreenshotTab(QWidget):
             "error": "BannerError",
             "warning": "BannerWarning",
         }
+        self.status_banner.setToolTip("")
         self.status_banner.setText(text)
         self.status_banner.setObjectName(names.get(kind, "BannerNormal"))
         self.status_banner.style().unpolish(self.status_banner)
         self.status_banner.style().polish(self.status_banner)
+
+    def _clear_path_warning(self) -> None:
+        if self.status_banner.toolTip():
+            self._set_banner(self._default_status)
+
+    def _check_disk_file(self, path: Path) -> bool:
+        if safe_is_file(path):
+            self._clear_path_warning()
+            return True
+        self._set_banner("Файл скриншота не найден на диске.", "warning")
+        self.status_banner.setToolTip(str(path))
+        self.reload_library()
+        return False
+
+    def _reveal_disk_file(self, path: Path) -> None:
+        if self._check_disk_file(path) and not open_in_explorer(path, select_file=True):
+            self._set_banner("Папка недоступна", "warning")
+            self.status_banner.setToolTip(str(path.parent))
 
     # ---------- Capture Pipeline ----------
     def trigger_capture(self, mode: str, from_ui: bool = False) -> None:
@@ -513,9 +532,7 @@ class ScreenshotTab(QWidget):
         return editor
 
     def open_editor_for_disk_file(self, file_path: Path) -> Optional[ScreenshotEditorWindow]:
-        if not safe_is_file(file_path):
-            self._set_banner("Файл скриншота не найден на диске.", "warning")
-            self.reload_library()
+        if not self._check_disk_file(file_path):
             return None
         pm = QPixmap(str(file_path))
         if pm.isNull():
@@ -545,10 +562,13 @@ class ScreenshotTab(QWidget):
         if self._records:
             self.open_editor_for_record(self._records[0])
             return
-        if not self._library_loaded:
-            self.ensure_library_loaded()
-        if self._disk_items:
-            self.open_editor_for_disk_file(self._disk_items[0].path)
+        # Other processes can save or move files after the library was first shown.
+        _, newest = self._quick_disk_stats()
+        if newest is not None:
+            self.open_editor_for_disk_file(newest)
+        else:
+            self.reload_library()
+            show_toast("Снимков пока нет", kind="info")
 
     def _quick_disk_stats(self) -> tuple[int, Optional[Path]]:
         """Ultra-fast (< 0.5ms) screenshot count and newest path via os.scandir() without decoding thumbnails."""
@@ -586,28 +606,17 @@ class ScreenshotTab(QWidget):
 
     def get_latest_shot_summary(self) -> tuple[str, bool, int]:
         """Return (status_line, has_any_shot, total_library_count) for TrayPopover."""
-        if not self._library_loaded:
-            disk_cnt, newest = self._quick_disk_stats()
-            total = len(self._records) + disk_cnt
-            if self._records:
-                rec = self._records[0]
-                where = "сохранён" if rec.saved_path else "в буфере"
-                return f"Последний скрин ({where}) · {rec.pixmap.width()}×{rec.pixmap.height()}", True, total
-            if newest is not None:
-                sz = QImageReader(str(newest)).size()
-                if sz.isValid() and sz.width() > 0 and sz.height() > 0:
-                    return f"Последний скрин · {sz.width()}×{sz.height()}", True, total
-                return f"Последний скрин · {newest.name}", True, total
-            return "", False, total
-
-        total = self._total_library_count()
+        disk_cnt, newest = self._quick_disk_stats()
+        total = len(self._records) + disk_cnt
         if self._records:
             rec = self._records[0]
-            where = "сохранён" if rec.saved_path else "в буфере"
+            where = "сохранён" if safe_is_file(rec.saved_path) else "в буфере"
             return f"Последний скрин ({where}) · {rec.pixmap.width()}×{rec.pixmap.height()}", True, total
-        if self._disk_items:
-            item = self._disk_items[0]
-            return f"Последний скрин · {item.width}×{item.height}", True, total
+        if newest is not None:
+            sz = QImageReader(str(newest)).size()
+            if sz.isValid() and sz.width() > 0 and sz.height() > 0:
+                return f"Последний скрин · {sz.width()}×{sz.height()}", True, total
+            return f"Последний скрин · {newest.name}", True, total
         return "", False, total
 
     def _on_editor_closed(self, editor: ScreenshotEditorWindow) -> None:
@@ -624,7 +633,7 @@ class ScreenshotTab(QWidget):
     # ---------- Record & Disk Actions ----------
     def _save_record_now(self, rec: ScreenshotRecord) -> None:
         if safe_is_file(rec.saved_path):
-            open_in_explorer(rec.saved_path, select_file=True)
+            self._reveal_disk_file(Path(rec.saved_path))
             return
         try:
             saved = save_pixmap_to_folder(
@@ -659,8 +668,7 @@ class ScreenshotTab(QWidget):
         self._render_library()
 
     def _copy_disk_file(self, path: Path) -> None:
-        if not safe_is_file(path):
-            self.reload_library()
+        if not self._check_disk_file(path):
             return
         pm = QPixmap(str(path))
         if not pm.isNull():
@@ -669,6 +677,8 @@ class ScreenshotTab(QWidget):
             show_toast("Скопировано в буфер", path.name, kind="success", duration_ms=2200)
 
     def _delete_disk_file(self, path: Path) -> None:
+        if not self._check_disk_file(path):
+            return
         reply = QMessageBox.question(
             self,
             "Удалить скриншот?",
@@ -1057,6 +1067,7 @@ class ScreenshotTab(QWidget):
         return card
 
     def _build_session_card(self, rec: ScreenshotRecord, mode: str = "grid") -> QFrame:
+        # QPushButton.clicked supplies a bool. Keep card callbacks strictly zero-argument.
         is_saved = bool(rec.saved_path and safe_is_file(rec.saved_path))
         title = Path(rec.saved_path).name if is_saved else f"Снимок {rec.created_at}"
         if mode != "list" and len(title) > 28:
@@ -1068,17 +1079,21 @@ class ScreenshotTab(QWidget):
             subtitle=sub,
             badge_text="Сохранён" if is_saved else "Буфер",
             badge_saved=is_saved,
-            on_open_editor=lambda r=rec: self.open_editor_for_record(r),
-            on_copy=lambda r=rec: self._copy_record_now(r),
+            on_open_editor=lambda: self.open_editor_for_record(rec),
+            on_copy=lambda: self._copy_record_now(rec),
             save_label="В папке" if is_saved else "Сохранить",
-            on_save_or_reveal=lambda r=rec: self._save_record_now(r),
-            on_remove=lambda r=rec: self._remove_record(r),
+            on_save_or_reveal=(
+                (lambda: self._reveal_disk_file(Path(rec.saved_path))) if is_saved
+                else (lambda: self._save_record_now(rec))
+            ),
+            on_remove=lambda: self._remove_record(rec),
             remove_tooltip="Убрать из ленты сессии",
             mode=mode,
         )
 
     def _build_disk_card(self, item: _DiskShotItem, mode: str = "grid") -> QFrame:
-        name = item.path.name
+        path = item.path
+        name = path.name
         if mode != "list" and len(name) > 28:
             name = name[:25] + "…"
         dt_str = datetime.fromtimestamp(item.mtime).strftime("%d.%m %H:%M")
@@ -1089,11 +1104,11 @@ class ScreenshotTab(QWidget):
             subtitle=sub,
             badge_text=item.path.suffix.lstrip(".").upper(),
             badge_saved=True,
-            on_open_editor=lambda p=item.path: self.open_editor_for_disk_file(p),
-            on_copy=lambda p=item.path: self._copy_disk_file(p),
+            on_open_editor=lambda: self.open_editor_for_disk_file(path),
+            on_copy=lambda: self._copy_disk_file(path),
             save_label="В папке",
-            on_save_or_reveal=lambda p=item.path: open_in_explorer(p, select_file=True),
-            on_remove=lambda p=item.path: self._delete_disk_file(p),
+            on_save_or_reveal=lambda: self._reveal_disk_file(path),
+            on_remove=lambda: self._delete_disk_file(path),
             remove_tooltip="Удалить файл с диска",
             mode=mode,
         )

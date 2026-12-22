@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.16.2"
+APP_VERSION = "0.16.3"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
@@ -329,27 +329,30 @@ def open_file_default(file_path: str | Path) -> bool:
 
 def open_in_explorer(folder_or_file: str | Path, select_file: bool = False) -> bool:
     """Open a folder in Windows Explorer, optionally selecting a specific file reliably."""
-    if not folder_or_file:
+    if not isinstance(folder_or_file, (str, Path)) or not str(folder_or_file).strip():
         return False
     target = Path(os.path.normpath(os.path.expanduser(str(folder_or_file).strip())))
     if sys.platform == "win32":
         try:
-            if select_file and safe_is_file(target):
+            if select_file:
+                if not safe_is_file(target):
+                    return False
                 norm_file = os.path.normpath(str(target.resolve()))
                 if _win_select_in_explorer(norm_file):
                     return True
                 # Raw-string fallback keeping `/select,` unquoted and quoting ONLY the path
-                subprocess.Popen(f'explorer.exe /select,"{norm_file}"')
+                subprocess.Popen(f'explorer.exe /select,"{norm_file}"', creationflags=get_subprocess_flags())
                 return True
 
-            folder = target if safe_is_dir(target) else target.parent
+            # Only an existing file may implicitly open its containing directory.
+            folder = target.parent if safe_is_file(target) else target
             if safe_is_dir(folder):
                 norm_dir = os.path.normpath(str(folder.resolve()))
                 try:
                     os.startfile(norm_dir)  # type: ignore[attr-defined]
                     return True
                 except OSError:
-                    subprocess.Popen(["explorer.exe", norm_dir])
+                    subprocess.Popen(["explorer.exe", norm_dir], creationflags=get_subprocess_flags())
                     return True
         except Exception:
             return False
