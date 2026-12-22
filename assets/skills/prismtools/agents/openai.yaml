@@ -1,0 +1,4 @@
+interface:
+  display_name: "PrismTools"
+  short_description: "Сжатие, нарезка и загрузка медиа через PrismTools"
+  default_prompt: "Используй $prismtools, чтобы вырезать фрагмент из последней записи и сохранить его в MP4."

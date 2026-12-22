@@ -177,32 +177,69 @@ def run(app, work, language, mode, export):
             btn.click()
         assert opened.call_count == 6
     dlg = McpDialog(window.settings, "mp3", window)
+    panel = dlg.panel
     dlg.show()
-    assert set(dlg.tools) == set(sidebar.mcp_buttons)
+    assert set(panel.tools) == set(sidebar.mcp_buttons)
     for key in ("mp3", "compress"):
-        dlg.tools[key].click()
+        panel.tools[key].click()
         assert key not in config.load_settings().mcp_tools
-        dlg.tools[key].click()
+        panel.tools[key].click()
         assert key in config.load_settings().mcp_tools
-    dlg.enabled.click()
+    panel.enabled.click()
     assert config.load_settings().mcp_enabled
     with patch("app.mcp_dialog.save_settings", return_value=False):
-        dlg.enabled.click()
-        assert dlg.enabled.isChecked() and window.settings.mcp_enabled
-        assert "MCP" in dlg.state.text()
-    dlg.folders["shots"].click()
+        panel.enabled.click()
+        assert panel.enabled.isChecked() and window.settings.mcp_enabled
+        assert "MCP" in panel.state.text()
+    panel.folders["shots"].click()
     assert "shots" not in config.load_settings().mcp_folders
     render(dlg, "mcp")
-    toml = tomllib.loads(dlg.code.toPlainText())["mcp_servers"]["prismtools"]
-    dlg.format.set_value("json", emit=True)
-    entry = json.loads(dlg.code.toPlainText())["mcpServers"]["prismtools"]
+    panel.manual_btn.click()
+    assert panel.manual.isVisible()
+    toml = tomllib.loads(panel.code.toPlainText())["mcp_servers"]["prismtools"]
+    panel.format.set_value("json", emit=True)
+    entry = json.loads(panel.code.toPlainText())["mcpServers"]["prismtools"]
     assert all(toml[k] == v for k, v in entry.items())
     assert ("--dev" in entry["args"]) == config.DEV_MODE
     with patch("app.mcp_dialog.QApplication") as gui:
-        dlg.copy_btn.click()
-        gui.clipboard().setText.assert_called_once_with(dlg.code.toPlainText())
+        panel.copy_btn.click()
+        gui.clipboard().setText.assert_called_once_with(panel.code.toPlainText())
+        gui.clipboard().setText.reset_mock()
+        panel.prompt_btn.click()
+        prompt = gui.clipboard().setText.call_args.args[0]
+        assert "get_skill" in prompt and "list_folders" in prompt and json.dumps(entry["command"]) in prompt
     render(dlg, "mcp-json")
     dlg.close()
+    sidebar.refresh_mcp()
+    page = window.settings_page
+    window.navigate_to("settings")
+    page.focus_section("mcp")
+    panel = page.mcp_panel
+    panel.refresh()
+    render(window, "settings-mcp")
+    assert panel.isVisible() and panel.enabled.isChecked() and not panel.folders["shots"].isChecked()
+    assert not page.scroll.horizontalScrollBar().maximum()
+    panel.select_group(panel.tools, False)
+    assert not config.load_settings().mcp_tools and not sidebar.mcp_buttons["mp3"].property("connected")
+    panel.select_group(panel.tools, True)
+    assert sidebar.mcp_buttons["mp3"].property("connected")
+    panel.select_group(panel.folders, False)
+    assert not config.load_settings().mcp_folders
+    panel.select_group(panel.folders, True)
+    assert set(config.load_settings().mcp_folders) == set(config.MCP_FOLDERS)
+    with patch("app.mcp_setup.codex_config_path", return_value=work / "codex" / "config.toml"), \
+            patch("app.mcp_setup.user_skill_dir", return_value=work / "skills" / "prismtools"):
+        panel.connect_btn.click()
+        assert (work / "codex" / "config.toml").is_file() and (work / "skills" / "prismtools" / "SKILL.md").is_file()
+        panel.connect_btn.click()
+        render(window, "codex-connected")
+    window.resize(880, 620)
+    render(window, "settings-mcp-small")
+    assert not page.scroll.horizontalScrollBar().maximum()
+    assert panel.manual_btn.geometry().right() < panel.manual_btn.parentWidget().width()
+    window.resize(1096, 762)
+    page.focus_section()
+    window.navigate_to("overview")
     sidebar.refresh_mcp()
     render(window, "home-mcp")
     instance = "PrismTools-Test-" + work.parent.name

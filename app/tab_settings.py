@@ -43,6 +43,7 @@ from .hotkeys import (
 )
 from .i18n import LANGUAGE_OPTIONS
 from .icons import SkeuoIconLabel, get_icon
+from .mcp_dialog import McpPanel
 from .screenshot_capture import format_screenshot_filename
 from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider, set_banner
 from .toast import show_toast
@@ -110,7 +111,6 @@ class SettingsPage(QWidget):
     app_update_changed = Signal(str, bool, bool, int, str)  # version, asset, checking, progress, status
     open_changelog_requested = Signal()
     open_modules_requested = Signal()
-    open_mcp_requested = Signal()
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -125,7 +125,7 @@ class SettingsPage(QWidget):
         self.app_check_attempted = False
         self._yt_dlp_version: str = ""
 
-        self._section_cards: dict[str, QFrame] = {}
+        self._section_cards: dict[str, QWidget] = {}
 
         self._build_ui()
         self._load_from_settings()
@@ -161,6 +161,7 @@ class SettingsPage(QWidget):
                 ("video", "Видео и фото"),
                 ("yt", "Загрузчик"),
                 ("audio", "Аудио и MP3"),
+                ("mcp", "MCP"),
                 ("updates", "Обновления"),
             ],
             wrap=True,
@@ -246,11 +247,6 @@ class SettingsPage(QWidget):
             self._ws_cat_badges[key] = b
         cat_grid.setColumnStretch(3, 1)
         wc.addLayout(cat_grid)
-        self.mcp_btn = QPushButton("Доступ агентов по MCP")
-        self.mcp_btn.setObjectName("SoftSmallButton")
-        self.mcp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.mcp_btn.clicked.connect(self.open_mcp_requested.emit)
-        wc.addWidget(self.mcp_btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
         root.addWidget(ws_card)
         self._section_cards["storage"] = ws_card
@@ -989,6 +985,10 @@ class SettingsPage(QWidget):
         root.addWidget(audio_card)
         self._section_cards["audio"] = audio_card
 
+        self.mcp_panel = McpPanel(self.settings)
+        root.addWidget(self.mcp_panel)
+        self._section_cards["mcp"] = self.mcp_panel
+
         # ------------------------------------------------------------------
         # Section 5: About & GitHub Releases Auto-Updater
         # ------------------------------------------------------------------
@@ -1180,7 +1180,7 @@ class SettingsPage(QWidget):
     def focus_section(self, key: str = "all") -> None:
         if key == "images":
             key = "video"
-        if key not in ("all", "storage", "appearance", "shots", "video", "yt", "audio", "updates"):
+        if key != "all" and key not in self._section_cards:
             key = "all"
         self.category_filter.set_value(key, emit=False)
         self._on_category_changed(key)
@@ -1197,6 +1197,7 @@ class SettingsPage(QWidget):
         self.shot_name_preview.setText(f"Пример имени файла:  {sample}")
 
     def _sync_storage_path_displays(self) -> None:
+        self.mcp_panel.refresh()
         self.ws_root_edit.setText(self.settings.workspace_root)
 
         self.shot_dir_edit.setText(self.settings.get_shots_dir())

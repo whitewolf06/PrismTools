@@ -1,3 +1,4 @@
 PySide6-Essentials>=6.7.0
 PySide6-Addons>=6.7.0
 mcp>=1.30,<2
+tomlkit>=0.13,<1

@@ -16,11 +16,12 @@ from mcp.server.fastmcp import FastMCP
 from PySide6.QtCore import QCoreApplication, Qt
 
 from app import config
-from app.mcp_access import folder_path, media_path, notify_library
+from app.mcp_access import SKILL_URI, folder_path, media_path, notify_library, skill_text
 from app.tab_video import VideoCompressWorker, probe_video_details
 from app.workers import AudioExtractWorker, AudioTrimWorker, build_yt_dlp_command
 
 mcp = FastMCP("PrismTools", instructions=(
+    f"The shared PrismTools skill is available at {SKILL_URI} or via get_skill. "
     "Use list_folders, then list_media and media_info. Pass the folder ID and a single filename. "
     "Times are seconds. Confirm the requested range with the user when ambiguous."
 ))
@@ -34,6 +35,14 @@ def _settings(tool: str = "") -> config.AppSettings:
     if tool and (tool not in settings.mcp_tools or not settings.is_module_enabled(tool)):
         raise ValueError("This tool is disabled in PrismTools.")
     return settings
+
+
+@mcp.tool()
+@mcp.resource(SKILL_URI, name="PrismTools SKILL.md", mime_type="text/markdown")
+def get_skill() -> str:
+    """Read the bundled PrismTools skill for choosing tools and chaining media results."""
+    _settings()
+    return skill_text()
 
 
 @mcp.tool()

@@ -7,10 +7,19 @@ import sys
 from pathlib import Path
 
 from .config import (
-    DEV_MODE, MCP_FOLDERS, MEDIA_EXTENSIONS, AppSettings, get_app_dir, safe_is_file,
+    DEV_MODE, MCP_FOLDERS, MEDIA_EXTENSIONS, AppSettings, get_app_dir, get_assets_dir, safe_is_file,
 )
 
 INSTANCE_KEY = "WhiteWolf_PrismTools_SingleInstance_v1" + ("_dev" if DEV_MODE else "")
+SKILL_URI = "prismtools://skills/prismtools/SKILL.md"
+
+
+def skill_dir() -> Path:
+    return get_assets_dir() / "skills" / "prismtools"
+
+
+def skill_text() -> str:
+    return (skill_dir() / "SKILL.md").read_text(encoding="utf-8")
 
 
 def launch_config() -> tuple[str, list[str]]:

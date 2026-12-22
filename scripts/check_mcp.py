@@ -19,6 +19,7 @@ from mcp.client.stdio import stdio_client
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app import config
+from app.mcp_access import SKILL_URI, skill_text
 import prism_mcp
 
 
@@ -48,6 +49,7 @@ async def check(temp, bundle):
         # A unique IPC name keeps test results away from a running production or DEV window.
         shutil.copytree(ROOT / "app", temp / "app", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(ROOT / "prism_mcp.py", temp)
+        shutil.copytree(ROOT / "assets" / "skills", temp / "assets" / "skills")
         command = sys.executable
         args = ["-B", "-c", "import app.mcp_access as m,runpy; m.INSTANCE_KEY='PrismTools-Test-Only'; "
                 "runpy.run_path('prism_mcp.py',run_name='__main__')", "--dev"]
@@ -57,7 +59,7 @@ async def check(temp, bundle):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == {"list_folders", "list_media", "media_info", "trim_audio", "trim_video",
-                         "download_youtube", "video_to_mp3", "compress_video"}
+                         "download_youtube", "video_to_mp3", "compress_video", "get_skill"}
 
         async def call(tool, fail=False, **kwargs):
             reply = await client.call_tool(tool, kwargs)
@@ -65,8 +67,14 @@ async def check(temp, bundle):
             return reply.structuredContent
 
         await call("list_folders", fail=True)
+        await call("get_skill", fail=True)
         settings.mcp_enabled = True
         save()
+        resources = (await client.list_resources()).resources
+        assert [str(r.uri) for r in resources] == [SKILL_URI]
+        markdown = (await client.read_resource(resources[0].uri)).contents[0].text
+        assert markdown == skill_text() and (await client.call_tool("get_skill")).content[0].text == markdown
+        assert all(name in markdown for name in tools - {"get_skill"})
         folders = (await call("list_folders"))["folders"]
         assert set(folders) == set(config.MCP_FOLDERS), folders
         assert Path(folders["video"]) == (temp / "Экспорт").resolve(), (folders, temp)

@@ -323,7 +323,7 @@ class MainWindow(QMainWindow):
         self.overview_page.configure_keys.connect(self._open_hotkey_settings)
         self.overview_page.configure_mcp.connect(self.open_mcp_dialog)
         self.sidebar.mcp_requested.connect(self.open_mcp_dialog)
-        self.settings_page.open_mcp_requested.connect(self.open_mcp_dialog)
+        self.settings_page.mcp_panel.changed.connect(self.sidebar.refresh_mcp)
         self.sidebar.module_menu.connect(self._show_nav_context_menu)
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
@@ -713,6 +713,7 @@ class MainWindow(QMainWindow):
     def open_mcp_dialog(self, tool: str = "") -> None:
         dlg = McpDialog(self.settings, tool, self)
         dlg.exec()
+        self.settings_page.mcp_panel.refresh()
         self.sidebar.refresh_mcp()
         dlg.deleteLater()
 
@@ -756,6 +757,7 @@ class MainWindow(QMainWindow):
 
     def _apply_enabled_modules(self) -> None:
         self.sidebar.apply_enabled_modules()
+        self.settings_page.mcp_panel.refresh()
         self._refresh_navigation()
         if self._current_page == "video":
             self.video_tab.refresh_recordings_list()
