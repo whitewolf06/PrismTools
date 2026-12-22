@@ -11,9 +11,7 @@ from unittest.mock import Mock, patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from PySide6.QtCore import QEvent, QPointF
-from PySide6.QtGui import QEnterEvent
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea
 from app import config
 from app.main_window import MainWindow
 from app.hotkeys import GlobalHotkeyManager
@@ -59,26 +57,33 @@ def run(app, work, language, mode, export):
     window.show()
     settle()
     home = window.overview_page
+    sidebar = window.sidebar
     tray = window.tray_popover
     assert all(x is window or not x.isVisible() for x in app.topLevelWidgets())
     print("home", window.size().toTuple(), home.minimumSizeHint().toTuple(), flush=True)
     render(window, "empty")
     assert home.empty.isVisible()
-    btn = home.folder_buttons["shots"]
-    p = QPointF(5, 5)
-    app.sendEvent(btn, QEnterEvent(p, p, p))
-    assert not btn.effect.isEnabled()
-    app.sendEvent(btn, QEvent(QEvent.Type.Leave))
-    assert btn.effect.isEnabled()
+    folder_icons = []
+    for folder in home.folder_buttons.values():
+        assert folder.image.graphicsEffect() is None
+        icon = folder.image.pixmap().toImage()
+        assert not icon.isNull() and icon not in folder_icons
+        cover = icon.pixelColor(icon.width() // 2, icon.height() * 2 // 3)
+        assert cover.red() > 220 and cover.green() > 165 and cover.blue() < 160
+        folder_icons.append(icon)
     with patch("app.main_window.ensure_and_open_dir") as opened:
         for category, btn in home.folder_buttons.items():
             assert btn.isVisible()
             btn.click()
             opened.assert_called_with(window.settings.get_category_dir(category))
         assert opened.call_count == 6 and home.empty.isVisible()
-        home.root_button.click()
+        sidebar.root_button.click()
         tray.folder_row.click()
         assert opened.call_count == 8 and home.empty.isVisible()
+        for category, folder in tray._folder_chips.items():
+            folder.click()
+            opened.assert_called_with(window.settings.get_category_dir(category))
+        assert opened.call_count == 14 and home.empty.isVisible()
     with patch.object(window.screenshot_tab, "trigger_capture") as shot, \
             patch.object(window.video_tab, "trigger_record") as rec, \
             patch.object(window, "trigger_color_picker") as pick:
@@ -86,11 +91,22 @@ def run(app, work, language, mode, export):
             for m, button in (("area",tile.area),("full",tile.full)):
                 button.click()
                 handler.assert_called_with(m, from_ui=True)
-        home.tools["pipette"].click()
+        sidebar.tools["pipette"].click()
         pick.assert_called_once_with(from_ui=True)
-        tray.refresh_info("1920 × 1080", True, 17)
+        tray.refresh_info("Последний скрин (сохранён) · 1920×1080", True, 17)
         tray.show()
         render(tray, "tray")
+        print("tray", tray.size().toTuple())
+        assert tray.quit_row.height() >= 32 and tray.open_app_btn.height() >= 52
+        assert tray.quit_row.geometry().bottom() < tray.card.height()
+        assert all(row.isVisible() for row in tray.key_rows.values())
+        assert all(folder.isVisible() for folder in tray._folder_chips.values())
+        assert all(folder.name_label.width() >= folder.name_label.sizeHint().width()
+                   for folder in tray._folder_chips.values())
+        assert "1920" in tray.status_lbl.text()
+        tray.hide()
+        tray.refresh_info()
+        assert not tray.edit_last_row.isEnabled()
         for key, action in (("area",shot),("rec",rec),("full",shot),("picker",pick)):
             tray.show()
             calls = action.call_count
@@ -106,21 +122,48 @@ def run(app, work, language, mode, export):
     ]:
         sender.activity_logged.emit(key, name, tool, meta, hit)
     render(window, "home")
+    initial_sidebar = sidebar.geometry()
     assert home.activity_layout.count()==5
     home.activity_layout.itemAt(0).widget().click()
     hit.assert_called_once_with()
     window.resize(880,620)
     render(window,"small")
-    print("small",window.size().toTuple(), "last sidebar row", home.root_button.geometry().getRect(),flush=True)
+    print("small",window.size().toTuple(), "last sidebar row", sidebar.root_button.geometry().getRect(),flush=True)
+    def check_sidebar(key, expected):
+        assert window.sidebar is sidebar and sidebar.isVisible()
+        assert sidebar.geometry() == expected
+        assert window.stack.geometry().right() < sidebar.x()
+        assert window.page_title_lbl.width() >= window.page_title_lbl.sizeHint().width(), key
+        assert sidebar.root_button.isVisible()
+        assert all(bool(b.property("active")) == (k == key) for k, b in sidebar.tools.items())
+        assert all(b.isVisible() and b.geometry().bottom() < sidebar.root_button.y()
+                   for b in sidebar.tools.values())
+        scroll = window.stack.currentWidget().findChild(QScrollArea)
+        if scroll:
+            assert not scroll.horizontalScrollBar().maximum(), (window.width(), key)
+
+    pages = ["shots", "video", "images", "yt", "mp3", "trim", "dev", "settings"]
+    narrow = sidebar.geometry()
+    for key in pages:
+        (window.settings_btn if key == "settings" else sidebar.tools[key]).click()
+        render(window, "small-" + key)
+        check_sidebar(key, narrow)
+    sidebar.home_button.click()
+    settle()
+    assert window._current_page == "overview"
     window.resize(1096,762)
-    for key in ["shots","video","images","yt","mp3","trim","dev","settings"]:
+    settle()
+    normal = sidebar.geometry()
+    assert normal == initial_sidebar, (normal, initial_sidebar)
+    for key in pages:
         if key == "settings":
             window.settings_btn.click()
         else:
-            home.tools[key].click()
+            sidebar.tools[key].click()
         assert window._current_page == key
         render(window,key)
-        window.brand_mark.click()
+        check_sidebar(key, normal)
+        sidebar.home_button.click()
         settle()
         assert window._current_page=="overview" and home.activity_layout.count()==5
     home.clear_act_btn.click()
@@ -180,20 +223,27 @@ def run(app, work, language, mode, export):
         for cap in (home.shots.key, home.key_rows["area"][1], tray.caps["area"]):
             assert "F9" in cap.text() and cap.objectName() == "KeyConflict"
         render(window, "conflict")
+        tray.show()
+        render(tray, "tray-conflict")
+        tray.hide()
     window._sync_global_hotkeys()
     assert home.shots.key.objectName() == "Keycap"
     window._on_recording_state_changed(True)
     assert not home.video.full.isEnabled()
     window._on_recording_state_changed(False)
     assert home.video.full.isEnabled()
+    sidebar.tools["video"].click()
     for disabled in (["video", "dev", "images"], list(config.OPTIONAL_MODULE_KEYS), []):
         window.settings.disabled_modules = disabled
         window._apply_enabled_modules()
         settle()
-        assert all(b.isVisible() == (key not in disabled) for key, b in home.tools.items())
+        assert all(b.isVisible() == (key not in disabled) for key, b in sidebar.tools.items())
         assert tray.actions["rec"].isHidden() == ("video" in disabled)
+        assert tray.key_rows["rec"].isHidden() == ("video" in disabled)
+        assert tray._folder_chips["rec"].isHidden() == ("video" in disabled)
+        assert window._current_page == "overview"
         assert home.folder_buttons["rec"].isVisible() == ("video" not in disabled)
-        assert home.restore.isVisible() == (len(disabled) == 8)
+        assert sidebar.restore.isVisible() == (len(disabled) == 8)
         assert home.empty.isVisible()
     for accent in ("mint", "blue", "indigo", "cyan"):
         window.set_theme("light" if mode == "dark" else "dark", accent)
@@ -209,6 +259,7 @@ if __name__ == "__main__":
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--language", default="ru")
     parser.add_argument("--theme", default="dark")
+    parser.add_argument("--dev", action="store_true", help="Render the source build with its DEV badge")
     args = parser.parse_args()
     app = QApplication([])
     app.setStyle("Fusion")

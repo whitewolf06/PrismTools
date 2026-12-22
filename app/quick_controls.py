@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsColorizeEffect, QHBoxLayout, QLabel, QPushButton,
+    QFrame, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QVBoxLayout,
 )
 
@@ -90,21 +89,20 @@ class RowButton(QPushButton):
 
 
 class FolderButton(RowButton):
-    """Keep the original PNG. Only the icon is desaturated while the row is idle."""
+    """A yellow folder with a type-specific document visible above the cover."""
 
     def __init__(self, category, title, *, compact=False):
         super().__init__(title, margins=(4, 2, 4, 2), spacing=6, role='FolderRow')
         self.category = category
-        self.image = SkeuoIconLabel("folder_" + category, 22 if compact else 24)
+        self.image = SkeuoIconLabel("folder_" + category, 24 if compact else 28)
         self.image.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.effect = QGraphicsColorizeEffect(self.image)
-        self.effect.setColor(QColor("#929ba7"))
-        self.effect.setStrength(0.70)
-        self.image.setGraphicsEffect(self.effect)
         self.line.addWidget(self.image)
-        if not compact:
-            self.line.addWidget(label(title, "FolderName"))
-            self.line.addStretch()
+        self.name_label = label(title, "TrayFolderName" if compact else "FolderName")
+        self.line.addWidget(self.name_label)
+        self.line.addStretch()
+        if compact:
+            self.line.setSpacing(4)
+            self.line.setContentsMargins(2, 1, 2, 1)
         self.setFixedHeight(32)
         self.title = tr(title)
 
@@ -113,22 +111,6 @@ class FolderButton(RowButton):
         if getattr(settings, self.category + "_output_mode", "") == "source":
             tip += "\n" + tr("Новые файлы сохраняются рядом с исходными.")
         self.setToolTip(tip)
-
-    def enterEvent(self, event):
-        self.effect.setEnabled(False)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        self.effect.setEnabled(True)
-        super().leaveEvent(event)
-
-    def focusInEvent(self, event):
-        self.effect.setEnabled(False)
-        super().focusInEvent(event)
-
-    def focusOutEvent(self, event):
-        self.effect.setEnabled(not self.underMouse())
-        super().focusOutEvent(event)
 
 
 def set_keycap(cap, preset, error=""):

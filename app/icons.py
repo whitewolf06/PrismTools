@@ -46,8 +46,21 @@ def _illustration(name: str) -> QImage:
     return src.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
 
 
+@lru_cache(maxsize=1)
+def _folder_art():
+    from PySide6.QtSvg import QSvgRenderer
+
+    return QSvgRenderer(str(_ICONS / "folders.svg"))
+
+
 def _render_icon_pixmap(name: str, size: int, theme_name: str, accent_name: str, variant: str) -> QPixmap:
     t = get_theme(theme_name, accent_name)
+    if name.startswith("folder_") and _folder_art().elementExists(name):
+        pm = QPixmap(size, size)
+        pm.fill(Qt.GlobalColor.transparent)
+        with QPainter(pm) as painter:
+            _folder_art().render(painter, name)
+        return pm
     if variant == "on_accent":
         name = _ON_ACCENT.get(name, name)
     elif variant == "action":

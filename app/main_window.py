@@ -51,12 +51,12 @@ from .styles import (
     build_app_palette,
     get_app_stylesheet,
     get_theme,
-    make_divider,
 )
 from .tab_dev import DevPocketTab
 from .tab_images import ImageConverterTab
 from .tab_mp3 import VideoToMp3Tab
-from .tab_overview import OverviewPage, TOOLS
+from .tab_overview import OverviewPage
+from .tool_sidebar import ToolSidebar
 from .tab_screenshot import ScreenshotTab
 from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
@@ -68,7 +68,7 @@ from .workspace_dialog import WorkspaceSetupDialog
 
 
 PAGE_TITLES: dict[str, str] = {
-    "overview": "Обзор",
+    "overview": "Быстрый старт",
     "shots": "Скриншоты",
     "video": "Запись и видео",
     "images": "Изображения",
@@ -81,7 +81,7 @@ PAGE_TITLES: dict[str, str] = {
 
 
 class MainWindow(QMainWindow):
-    """Main WhiteKit desktop window with left sidebar, dark-first theming, global hotkeys, and mini tray."""
+    """Main window with persistent right navigation, global hotkeys and mini tray."""
 
     language_reload_requested = Signal()
 
@@ -105,7 +105,6 @@ class MainWindow(QMainWindow):
         self._active_qss: str = ""
         self._page_theme_stamp: dict[str, tuple[str, str]] = {}
         self._dirty_settings_tabs: set[str] = set()
-        self._sidebar: Optional[QFrame] = None
         self._header: Optional[QFrame] = None
         self._warn_wrap: Optional[QWidget] = None
         self._tray_menu: Optional[QMenu] = None
@@ -144,32 +143,6 @@ class MainWindow(QMainWindow):
             "dev": self.dev_tab,
             "settings": self.settings_page,
         }
-        self._nav_buttons: dict[str, QPushButton] = {}
-        self._nav_base_labels: dict[str, str] = {
-            "overview": " Быстрый старт",
-            "shots": " Скриншоты",
-            "video": " Запись и видео",
-            "images": " Изображения",
-            "yt": " Загрузчик",
-            "mp3": " Видео → MP3",
-            "trim": " Нарезка аудио",
-            "dev": " Dev-карман",
-            "pipette": " Пипетка",
-            "settings": " Настройки",
-        }
-        self._nav_icons: dict[str, str] = {
-            "overview": "overview",
-            "shots": "shots",
-            "video": "record",
-            "images": "images",
-            "yt": "youtube",
-            "mp3": "mp3",
-            "trim": "trim",
-            "dev": "dev",
-            "pipette": "pipette",
-            "settings": "settings",
-        }
-
         # Floating ShiftApp-style Mini Tray Popover (no CPU/RAM)
         self.tray_popover = TrayPopoverWidget(self.settings, parent=None)
         self._connect_tray_popover()
@@ -244,7 +217,8 @@ class MainWindow(QMainWindow):
         for btn in self.quick_buttons.values():
             btn.setFixedSize(32, 32)
             hl.addWidget(btn)
-        self.mini_btn = command("Мини-трей", "open_app", self._toggle_tray_popover, role="QuickLink")
+        self.mini_btn = command("Мини-трей", "open_app", self._toggle_tray_popover,
+                                role="QuickLink", tip="Мини-трей")
         self.mini_btn.setFixedHeight(34)
         hl.addWidget(self.mini_btn)
         self.modules_btn = command("Модули", "modules", self.open_modules_dialog, role="SmallButton",
@@ -281,67 +255,52 @@ class MainWindow(QMainWindow):
         workspace = QHBoxLayout()
         workspace.setSpacing(0)
         rc.addLayout(workspace, 1)
-        sidebar = self._sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(203)
-        sb = QVBoxLayout(sidebar)
-        sb.setContentsMargins(9, 13, 9, 12)
-        sb.setSpacing(4)
-        sb.addWidget(self._make_nav_button("overview"))
-        sb.addWidget(make_divider())
-        for key, _, _, _ in TOOLS:
-            btn = self._make_nav_button(key)
-            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            btn.customContextMenuRequested.connect(
-                lambda pos, k=key, b=btn: self._show_nav_context_menu(k, b, pos)
-            )
-            sb.addWidget(btn)
-        sb.addStretch()
-        sb.addWidget(make_divider())
-        sb.addWidget(self._make_nav_button("settings"))
-        workspace.addWidget(sidebar)
         self.stack = QStackedWidget()
         self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         for page in self._pages.values():
             self.stack.addWidget(page)
         workspace.addWidget(self.stack, stretch=1)
+        self.sidebar = ToolSidebar(self.settings)
+        self._sidebar_column = QVBoxLayout()
+        workspace.addLayout(self._sidebar_column)
+        self._sidebar_column.addWidget(self.sidebar)
+        self._size_sidebar()
+
+    def _size_sidebar(self) -> None:
+        # Base the split solely on window size. Hidden tabs must never move the sidebar.
+        small = self.height() < 700
+        self._sidebar_column.setContentsMargins(0, 8 if small else 16, 14 if small else 22, 9 if small else 18)
+        self.sidebar.setFixedWidth(max(220, min(395, self.width() - 730)))
+        narrow = self.width() < 980
+        self._header.layout().setSpacing(4 if narrow else 7)
+        self.mini_btn.setText("" if narrow else "  " + tr("Мини-трей"))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._size_sidebar()
 
     def _refresh_navigation(self):
         home = self._current_page == "overview"
-        self._sidebar.setVisible(not home)
+        self.sidebar.set_current_page(self._current_page)
         self.page_title_lbl.setText("" if home else PAGE_TITLES.get(self._current_page, APP_NAME))
         for name, btn in self.quick_buttons.items():
             btn.setVisible(not home and self.settings.is_module_enabled(name))
 
-    def _make_nav_button(self, key: str) -> QPushButton:
-        btn = QPushButton(self._nav_base_labels[key])
-        btn.setObjectName("NavItem")
-        icon_name = self._nav_icons.get(key)
-        if icon_name:
-            bind_icon(btn, icon_name, 24)
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setProperty("active", False)
-        if key == "pipette":
-            btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
-        else:
-            btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
-        self._nav_buttons[key] = btn
-        return btn
-
     def _connect_pages(self) -> None:
         # Overview navigation & quick capture
-        self.overview_page.navigate_requested.connect(self.navigate_to)
+        self.sidebar.navigate_requested.connect(self.navigate_to)
+        self.sidebar.open_folder_requested.connect(self._open_tray_folder)
         self.overview_page.open_folder_requested.connect(self._open_tray_folder)
-        self.overview_page.configure_modules.connect(self.open_modules_dialog)
+        self.sidebar.configure_modules.connect(self.open_modules_dialog)
         self.overview_page.configure_keys.connect(self._open_hotkey_settings)
-        self.overview_page.module_menu.connect(self._show_nav_context_menu)
+        self.sidebar.module_menu.connect(self._show_nav_context_menu)
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
         )
         self.overview_page.record_requested.connect(
             lambda mode: self.video_tab.trigger_record(mode, from_ui=True)
         )
-        self.overview_page.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
+        self.sidebar.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
 
         # Dev pocket & color picker
         self.dev_tab.pick_color_requested.connect(lambda: self.trigger_color_picker(from_ui=True))
@@ -397,7 +356,7 @@ class MainWindow(QMainWindow):
         self.settings_page.open_modules_requested.connect(self.open_modules_dialog)
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
         self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
-        self.settings_page.yt_dlp_version_changed.connect(self.overview_page.set_yt_dlp_version)
+        self.settings_page.yt_dlp_version_changed.connect(self.sidebar.set_yt_dlp_version)
         self.settings_page.quit_for_update_requested.connect(self.quit_application)
 
     def _connect_tray_popover(self) -> None:
@@ -422,8 +381,7 @@ class MainWindow(QMainWindow):
         """Apply QSS only to visible chrome (sidebar + header + tray menu) for ~15ms instant switching."""
         qss = get_app_stylesheet(theme_name, accent_name)
         self._active_qss = qss
-        if self._sidebar is not None:
-            self._sidebar.setStyleSheet(qss)
+        self.sidebar.setStyleSheet(qss)
         if self._header is not None:
             self._header.setStyleSheet(qss)
         if self._warn_wrap is not None:
@@ -453,13 +411,6 @@ class MainWindow(QMainWindow):
         self._ensure_page_themed(page_key)
         self.stack.setCurrentWidget(self._pages[page_key])
         self._refresh_navigation()
-
-        for k, btn in self._nav_buttons.items():
-            active = k == page_key
-            if btn.property("active") != active:
-                btn.setProperty("active", active)
-                btn.style().unpolish(btn)
-                btn.style().polish(btn)
 
         if page_key in self._dirty_settings_tabs:
             self._dirty_settings_tabs.discard(page_key)
@@ -502,14 +453,11 @@ class MainWindow(QMainWindow):
 
     # ---------- Live Counters & Settings Sync ----------
     def _on_shots_library_changed(self, count: int) -> None:
-        base = self._nav_base_labels["shots"]
-        self._nav_buttons["shots"].setText(f"{base}  ({count})" if count > 0 else base)
-        self.overview_page.set_shots_count(count)
+        self.sidebar.set_count("shots", count)
         self._refresh_tray_popover()
 
     def _on_mp3_queue_changed(self, count: int) -> None:
-        base = self._nav_base_labels["mp3"]
-        self._nav_buttons["mp3"].setText(f"{base}  ({count})" if count > 0 else base)
+        self.sidebar.set_count("mp3", count)
 
     def _on_dev_result_copied(self, key: str, tool: str) -> None:
         def open_tool():
@@ -542,6 +490,7 @@ class MainWindow(QMainWindow):
             self.overview_page.refresh_from_settings()
 
     def _on_settings_updated(self) -> None:
+        self.sidebar.refresh_path()
         sync_pages = ("shots", "video", "images", "yt", "mp3", "trim", "dev")
         for key in sync_pages:
             if key == self._current_page:
@@ -749,8 +698,7 @@ class MainWindow(QMainWindow):
         )
 
     def _apply_enabled_modules(self) -> None:
-        for key, _, _, _ in TOOLS:
-            self._nav_buttons[key].setVisible(self.settings.is_module_enabled(key))
+        self.sidebar.apply_enabled_modules()
         self._refresh_navigation()
         active = sum(self.settings.is_module_enabled(m[0]) for m in OPTIONAL_MODULES)
         self.modules_btn.setText("  " + tr("Модули") + f"  {active}/{len(OPTIONAL_MODULES)}")

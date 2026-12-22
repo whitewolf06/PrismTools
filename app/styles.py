@@ -497,69 +497,6 @@ QWidget#SubRowWrap {{
     background-color: transparent;
 }}
 
-/* ---------- Sidebar Shell (Clean Matte Rail) ---------- */
-QFrame#Sidebar {{
-    background-color: {t["sidebar_bg"]};
-    border-right: 1px solid {t["border"]};
-}}
-
-QLabel#BrandName {{
-    font-size: 16px;
-    font-weight: 700;
-    color: {t["text"]};
-    background-color: transparent;
-}}
-
-QLabel#BrandVer {{
-    font-size: 11px;
-    color: {t["text_3"]};
-    background-color: transparent;
-}}
-
-QLabel#NavGroupLabel {{
-    font-size: 10.5px;
-    font-weight: 600;
-    color: {t["text_3"]};
-    padding: 8px 10px 3px 10px;
-    background-color: transparent;
-}}
-
-QPushButton#NavItem {{
-    background-color: transparent;
-    color: {t["text_2"]};
-    border: 1px solid transparent;
-    border-radius: 10px;
-    padding: 6px 11px;
-    font-size: 13.5px;
-    font-weight: 500;
-    text-align: left;
-    min-height: 30px;
-}}
-
-QPushButton#NavItem:hover {{
-    background-color: {t["bg_raised"]};
-    border: 1px solid {t["border"]};
-    color: {t["text"]};
-}}
-
-QPushButton#NavItem[active="true"] {{
-    background-color: {t["accent_soft"]};
-    border: 1px solid {t["accent_border"]};
-    color: {t["accent"]};
-    font-weight: 600;
-}}
-
-QFrame#SidebarStatus {{
-    background-color: {t["bg_raised"]};
-    border: 1px solid {t["border"]};
-    border-radius: 10px;
-}}
-
-QFrame#SidebarStatus:hover {{
-    background-color: {t["bg_soft"]};
-    border: 1px solid {t["accent_border"]};
-}}
-
 /* ---------- Top Workspace Header ---------- */
 QFrame#AppHeader {{
     background-color: {t["bg_page"]};
@@ -1292,10 +1229,39 @@ QPushButton#TrayShot, QPushButton#TrayRecord {{ min-height: 38px; }}
 QPushButton#QuickIcon, QPushButton#QuickLink {{ min-height: 22px; }}
 QPushButton#BrandButton {{ font-size: 19px; font-weight: 700; color: {t["text"]}; }}
 QPushButton#QuickLink {{ padding: 0 6px; }}
-QPushButton#TrayLink {{ padding: 0 9px; text-align: left; color: {t["text"]}; }}
+QPushButton#TrayLink {{ text-align: left; color: {t["text"]}; }}
 QPushButton#TrayShot {{ background: {t["accent_soft"]}; border-color: {t["accent_border"]}; }}
 QPushButton#TrayRecord {{ background: {violet_bg}; border-color: {violet_edge}; }}
-QPushButton#TrayShot QLabel#TrayTitle, QPushButton#TrayRecord QLabel#TrayTitle {{ font-weight: 650; }}
+QFrame#MiniTray {{
+    background: {t["bg_page"]}; border-radius: 13px; border: 1px solid {t["border"]};
+}}
+QFrame#TrayShortcuts {{
+    background: {t["bg_raised"]}; border-radius: 10px; border: 1px solid {t["border"]};
+}}
+QLabel#TrayReady {{ background: {t["success"]}; border-radius: 3px; }}
+QLabel#TraySection {{ font-size: 12px; color: {t["text_2"]}; font-weight: 600; }}
+QLabel#TrayShortcutTitle {{ font-size: 13px; color: {t["text"]}; }}
+QLabel#TrayFolderName {{ font-size: 12px; color: {t["text"]}; font-weight: 500; }}
+QFrame#TrayShortcuts QLabel#Keycap {{
+    color: {t["text"]}; background: {t["bg_page"]}; border: 1px solid {t["border_2"]}; font-size: 12px;
+}}
+QPushButton#TrayRow, QPushButton#TrayShot, QPushButton#TrayRecord {{
+    color: {t["text"]}; font-weight: 600; font-size: 13px;
+}}
+QPushButton#TrayRow:hover {{ background: {t["bg_soft"]}; }}
+QPushButton#TrayOpen {{
+    padding: 0; min-height: 52px; background: {t["accent_soft"]}; border: 1px solid {t["accent_border"]}; border-radius: 10px;
+}}
+QPushButton#TrayOpen:hover, QPushButton#TrayOpen:focus {{ border-color: {t["accent"]}; }}
+QLabel#TrayOpenTitle {{ font-size: 15px; font-weight: 650; }}
+QPushButton#TrayLink QLabel#TrayTitle:disabled {{ color: {t["text_3"]}; }}
+QPushButton#TrayQuit {{
+    text-align: left; color: {t["err_text"]}; background: transparent; padding: 0 8px;
+    min-height: 32px; border: 1px solid transparent; border-radius: 8px;
+}}
+QPushButton#TrayQuit:hover, QPushButton#TrayQuit:focus {{
+    background: {t["danger_soft"]}; border-color: {t["danger_border"]};
+}}
 QPushButton#QuickRow:hover, QPushButton#QuickIcon:hover, QPushButton#QuickLink:hover,
 QPushButton#HistoryRow:hover, QPushButton#FolderRow:hover, QPushButton#TrayRow:hover,
 QPushButton#TrayLink:hover, QPushButton#BrandButton:hover {{
@@ -1323,7 +1289,10 @@ QPushButton#TrayLink:disabled, QPushButton#QuickLink:disabled, QPushButton#Quick
 QFrame#AppHeader QPushButton#SmallButton {{
     min-height: 28px; padding: 0 10px; border-radius: 8px;
 }}
-QFrame#Sidebar QPushButton#NavItem {{ padding: 4px 9px; min-height: 30px; }}
+QPushButton#QuickRow[active="true"] {{
+    background: {t["accent_soft"]}; border-color: {t["accent_border"]};
+}}
+QPushButton#QuickRow[active="true"]:focus {{ border-color: {t["accent"]}; }}
 """
     _QSS_CACHE[cache_key] = qss
     return qss

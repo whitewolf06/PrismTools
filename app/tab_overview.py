@@ -17,17 +17,6 @@ from .icons import SkeuoIconLabel, bind_icon
 from .quick_controls import FOLDERS, SHORTCUTS, FolderButton, RowButton, command, label, section, set_keycap
 from .styles import SilkHeroBanner, make_divider
 
-TOOLS = (
-    ("shots", "shots", "Скриншоты", "Область, весь экран и редактор"),
-    ("video", "record", "Запись экрана", "Запись в MP4 и GIF"),
-    ("images", "images", "Изображения", "Сжатие и смена формата"),
-    ("yt", "youtube", "YouTube, VK и другие", "Скачать видео или музыку"),
-    ("mp3", "mp3", "Видео → MP3", "Извлечь звуковую дорожку"),
-    ("trim", "trim", "Нарезка аудио", "Вырезать фрагмент"),
-    ("dev", "dev", "Dev-карман", "JSON, Diff, пароли и хеши"),
-    ("pipette", "pipette", "Пипетка", "Цвет с экрана в HEX, RGB и HSL"),
-)
-
 
 def _narrow_label(text, role):
     result = label(text, role)
@@ -91,24 +80,17 @@ class CaptureCard(SilkHeroBanner):
 
 
 class OverviewPage(QWidget):
-    navigate_requested = Signal(str)
     capture_requested = Signal(str)
     record_requested = Signal(str)
-    pick_color_requested = Signal()
     open_folder_requested = Signal(str)
-    configure_modules = Signal()
     configure_keys = Signal()
-    module_menu = Signal(str, QWidget, object)
 
     def __init__(self, settings: AppSettings, parent=None):
         super().__init__(parent)
         self.settings = settings
         self._conflicts = {}
         self.setObjectName("QuickStart")
-        self.body = QHBoxLayout(self)
-        self.body.setSpacing(16)
-        self.left = QVBoxLayout()
-        self.body.addLayout(self.left, 63)
+        self.left = QVBoxLayout(self)
         title = QHBoxLayout()
         title.addWidget(label("Быстрый старт", "StartTitle"))
         title.addStretch()
@@ -128,7 +110,6 @@ class OverviewPage(QWidget):
         self.left.addLayout(self.capture_row, 4)
         self._build_shortcuts()
         self._build_history()
-        self._build_tools()
         self._adapt()
         self.apply_enabled_modules()
 
@@ -213,58 +194,12 @@ class OverviewPage(QWidget):
         column.addWidget(self.activity_scroll, 1)
         self.left.addWidget(card, 6)
 
-    def _build_tools(self):
-        self.panel, column, _ = section("Инструменты", spacing=3)
-        self.panel.setMaximumWidth(395)
-        self.panel.setMinimumWidth(288)
-        self.panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self.tools = {}
-        for key, icon, title, desc in TOOLS:
-            btn = RowButton(title, spacing=11)
-            btn.line.addWidget(SkeuoIconLabel(icon, 40))
-            text = QVBoxLayout()
-            text.setSpacing(3)
-            text.addWidget(label(title, "ToolTitle"))
-            text.addWidget(_narrow_label(desc, "ToolHint"))
-            btn.line.addLayout(text, 1)
-            btn.line.addWidget(SkeuoIconLabel("right", 15))
-            btn.setMaximumHeight(66)
-            btn.setToolTip(desc)
-            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            btn.customContextMenuRequested.connect(
-                lambda pos, k=key, b=btn: self.module_menu.emit(k, b, pos))
-            if key == "pipette":
-                btn.clicked.connect(self.pick_color_requested.emit)
-            else:
-                btn.clicked.connect(lambda checked=False, k=key: self.navigate_requested.emit(k))
-            self.tools[key] = btn
-            column.addWidget(btn, 1)
-        self.restore = command("Настроить модули", "modules", self.configure_modules.emit)
-        column.addWidget(self.restore)
-        column.addStretch()
-        column.addWidget(make_divider())
-        self.root_button = RowButton("Рабочая папка", margins=(7, 7, 7, 4))
-        self.root_button.line.addWidget(SkeuoIconLabel("folder", 29))
-        details = QVBoxLayout()
-        details.setSpacing(2)
-        details.addWidget(label("Рабочая папка", "ToolHint"))
-        self.root_label = _narrow_label("", "PathLabel")
-        details.addWidget(self.root_label)
-        self.root_button.line.addLayout(details, 1)
-        self.root_button.line.addWidget(SkeuoIconLabel("external", 18))
-        self.root_button.clicked.connect(lambda: self.open_folder_requested.emit("workspace"))
-        column.addWidget(self.root_button)
-        self.body.addWidget(self.panel, 37)
-
     def _adapt(self):
         small = self.height() < 645
-        self.body.setContentsMargins(14 if small else 22, 8 if small else 16,
-                                     14 if small else 22, 9 if small else 18)
+        self.left.setContentsMargins(14 if small else 22, 8 if small else 16,
+                                     14 if small else 16, 9 if small else 18)
         self.left.setSpacing(8 if small else 12)
-        self.key_box.setMinimumWidth(205 if self.width() < 980 else 247)
-        self.root_label.setText(self.root_label.fontMetrics().elidedText(
-            self.settings.get_workspace_root(), Qt.TextElideMode.ElideMiddle,
-            max(160, self.panel.width() - 124)))
+        self.key_box.setMinimumWidth(205 if self.width() < 640 else 247)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -274,9 +209,6 @@ class OverviewPage(QWidget):
         enabled = self.settings.is_module_enabled
         self.shots.setVisible(enabled("shots"))
         self.video.setVisible(enabled("video"))
-        for key, button in self.tools.items():
-            button.setVisible(enabled(key))
-        self.restore.setVisible(not any(enabled(key) for key in self.tools))
         for button in self.folder_buttons.values():
             self.folder_grid.removeWidget(button)
         i = 0
@@ -318,14 +250,7 @@ class OverviewPage(QWidget):
                 cap.setVisible(preset != "none")
         for button in self.folder_buttons.values():
             button.refresh_path(self.settings)
-        self.root_button.setToolTip(self.settings.get_workspace_root())
         self._adapt()
-
-    def set_shots_count(self, count):
-        self.tools["shots"].setToolTip(tr("Скриншоты") + f"  ·  {count}")
-
-    def set_yt_dlp_version(self, version):
-        self.tools["yt"].setToolTip(tr("Скачать видео или музыку") + "  ·  yt-dlp " + version)
 
     def add_activity(self, icon, title, tool_label, meta="", callback=None):
         """Only tool result signals reach this slot. Navigation never adds history."""
