@@ -1,190 +1,191 @@
 /*
  * PrismTools Custom Theme on top of Legato UI
- * Aesthetic: Cassette Futurism × Pop-Art (ARC Raiders / TDK VHS inspired)
+ * Aesthetic: Clean Neutral Graphite Retro-Futurism × Pop-Art accents
  *
- * - Neutral deep charcoal/obsidian surfaces (zero green cast on background objects)
- * - Warm archival cream typography + restrained surgical Mint Green primary accent
- * - Iconic warm-bone inspector card surface & diagonal 4-band Prism/VHS spectrum accents
+ * - Pure neutral dark graphite/obsidian surfaces (no green tint on background elements)
+ * - Warm off-white text + disciplined Mint Green primary CTA (with high-contrast dark ink!)
+ * - Tasteful separate spot colors (mint, amber, cyan, coral) on metrics/tags/slots — NO rainbow stripes
+ * - Warm bone-cream Inspector card for high-contrast focal CTA + clean Light archival sibling
  */
 
-/* ========== DARK-FIRST: CASSETTE FUTURISM (NEUTRAL OBSIDIAN) ========== */
+/* ========== DARK-FIRST: NEUTRAL GRAPHITE RETRO-FUTURISM ========== */
 [data-wl-theme="legato-dark"] {
   color-scheme: dark;
 
-  /* Neutral Obsidian / Cool Charcoal Surfaces */
-  --wl-palette-bg: #0b0d12;
-  --wl-palette-bg-raised: #12151d;
-  --wl-palette-bg-soft: #181c26;
-  --wl-palette-bg-hover: #202533;
+  /* Neutral Graphite Surfaces */
+  --wl-palette-bg: #0c0f15;
+  --wl-palette-bg-raised: #131720;
+  --wl-palette-bg-soft: #1a1f2b;
+  --wl-palette-bg-hover: #222938;
 
   /* Neutral Crisp Instrument Borders */
-  --wl-palette-border: #262c3a;
-  --wl-palette-border-2: #414b61;
+  --wl-palette-border: #282f3f;
+  --wl-palette-border-2: #414c63;
 
-  /* Warm Archival Cream & Cool Neutral Typography */
-  --wl-palette-text: #f2ede2;
-  --wl-palette-text-2: #9ba3b4;
-  --wl-palette-text-3: #697285;
+  /* Warm Archival Off-White & Neutral Slate Ink */
+  --wl-palette-text: #f1ede4;
+  --wl-palette-text-2: #9ea6b8;
+  --wl-palette-text-3: #6c7589;
 
-  /* Restrained Surgical Green Accent (Buttons & Active Focus Only) */
+  /* Restrained Primary Mint Accent (high-contrast dark ink on green!) */
   --wl-palette-accent: #2bd685;
-  --wl-palette-text-accent: #3be394;
-  --wl-palette-accent-hover: #4ae89e;
+  --wl-palette-text-accent: #3de093;
+  --wl-palette-accent-hover: #4be69c;
   --wl-palette-action-primary-bg: #2bd685;
-  --wl-palette-action-primary-hover: #4ae89e;
-  --wl-palette-action-primary-active: #1db86e;
-  --wl-palette-action-primary-text: #08120d;
-  --wl-palette-on-accent: #08120d;
-  --wl-palette-accent-soft: #172124;
-  --wl-palette-accent-soft-hover: #1e2c30;
-  --wl-palette-accent-border: #2c4c42;
+  --wl-palette-action-primary-hover: #4be69c;
+  --wl-palette-action-primary-active: #1db96f;
+  --wl-palette-action-primary-text: #06140d;
+  --wl-palette-on-accent: #06140d;
+  --wl-palette-accent-soft: #182328;
+  --wl-palette-accent-soft-hover: #1f2e34;
+  --wl-palette-accent-border: #2c4a43;
   --wl-palette-accent-border-hover: #2bd685;
 
-  /* Status & Spectrum Spot Colors (TDK / ARC Raiders Palette) */
+  /* Distinct Functional Spot Accents */
   --wl-palette-success: #2bd685;
-  --wl-palette-success-soft: #14241e;
-  --wl-palette-success-border: #295745;
+  --wl-palette-success-soft: #142420;
+  --wl-palette-success-border: #2a5547;
   --wl-palette-ok-text: #6de8ac;
 
-  --wl-palette-warn: #f5c332;
-  --wl-palette-warn-soft: #241f14;
-  --wl-palette-warn-border: #5c4c22;
-  --wl-palette-warn-text: #f7d263;
+  --wl-palette-warn: #f2bf38;
+  --wl-palette-warn-soft: #262015;
+  --wl-palette-warn-border: #5e4c21;
+  --wl-palette-warn-text: #f7cf62;
 
-  --wl-palette-danger: #eb4438;
-  --wl-palette-danger-hover: #f55f54;
-  --wl-palette-danger-soft: #261618;
-  --wl-palette-danger-soft-hover: #331c1f;
-  --wl-palette-danger-border: #692c2d;
-  --wl-palette-err-text: #ff867d;
+  --wl-palette-danger: #f05a54;
+  --wl-palette-danger-hover: #f77570;
+  --wl-palette-danger-soft: #28171a;
+  --wl-palette-danger-soft-hover: #361e22;
+  --wl-palette-danger-border: #6c2d31;
+  --wl-palette-err-text: #ff8e89;
 
-  --wl-palette-accent-warm: #f5c332;
-  --wl-palette-accent-warm-soft: #241f14;
+  --wl-palette-accent-warm: #f2bf38;
+  --wl-palette-accent-warm-soft: #262015;
 
-  /* Sharp Industrial Radii */
-  --wl-radius-sm: 3px;
-  --wl-radius: 5px;
-  --wl-radius-lg: 6px;
-  --wl-radius-xl: 8px;
+  /* Crisp Industrial Radii */
+  --wl-radius-sm: 4px;
+  --wl-radius: 6px;
+  --wl-radius-lg: 8px;
+  --wl-radius-xl: 10px;
 
-  /* Crisp Dark Elevation (Subtle Architectural Shadow, Not Heavy Neon) */
-  --wl-shadow-card: 0 2px 0 rgba(0, 0, 0, 0.55), 0 10px 28px rgba(0, 0, 0, 0.32);
-  --wl-shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.65), 0 22px 48px rgba(0, 0, 0, 0.52);
+  /* Clean Subtle Tactile Shadows */
+  --wl-shadow-card: 0 2px 0 rgba(0, 0, 0, 0.45), 0 10px 26px rgba(0, 0, 0, 0.28);
+  --wl-shadow-pop: 0 4px 0 rgba(0, 0, 0, 0.55), 0 20px 44px rgba(0, 0, 0, 0.48);
   --wl-metric-segmented-shadow: none;
 
-  /* PrismTools Cassette-Futurism Custom Tokens */
+  /* Custom PrismTools Tokens */
   --pt-border-w: 1.5px;
-  --pt-ink: #05070a;
-  --pt-cream: #f4ecdc;
-  --pt-cream-2: #e6dcc8;
-  --pt-cream-ink: #11151d;
-  --pt-cream-muted: #525968;
-  --pt-cream-border: #cfc4ae;
-  --pt-spec-red: #ea3f36;
-  --pt-spec-yellow: #f5c332;
-  --pt-spec-green: #2bd685;
-  --pt-spec-cyan: #2ab8e6;
-  --pt-grid-dot: rgba(242, 237, 226, 0.055);
-  --pt-grid-line: rgba(242, 237, 226, 0.04);
-  --pt-tint: #0e1118;
-  --pt-rule: #212633;
-  --pt-bezel-bg: #151923;
-  --pt-keycap-bg: #f2ede2;
-  --pt-keycap-text: #0d1017;
+  --pt-ink: #06080c;
+  --pt-cream: #f3ecde;
+  --pt-cream-2: #e6ddcb;
+  --pt-cream-ink: #111620;
+  --pt-cream-muted: #4c5464;
+  --pt-cream-border: #cdc2ac;
+  --pt-spot-coral: #f05a54;
+  --pt-spot-amber: #f2bf38;
+  --pt-spot-green: #2bd685;
+  --pt-spot-cyan: #38bdf8;
+  --pt-grid-dot: rgba(241, 237, 228, 0.055);
+  --pt-tint: #0f121a;
+  --pt-rule: #222836;
+  --pt-bezel-bg: #161b26;
+  --pt-keycap-bg: #f1ede4;
+  --pt-keycap-text: #0d1118;
 }
 
-/* ========== LIGHT COUNTERPART: ARCHIVAL MANUAL / TDK PRINT ========== */
+/* ========== LIGHT COUNTERPART: WARM ARCHIVAL PAPER ========== */
 [data-wl-theme="legato"] {
   color-scheme: light;
 
-  /* Warm Archival Bone Paper + Neutral Graphite Surfaces */
-  --wl-palette-bg: #f2ede0;
-  --wl-palette-bg-raised: #faf7ef;
-  --wl-palette-bg-soft: #e6e0d1;
-  --wl-palette-bg-hover: #dcd5c4;
+  /* Warm Archival Bone Paper + Neutral Graphite Ink */
+  --wl-palette-bg: #f2ede1;
+  --wl-palette-bg-raised: #faf7f0;
+  --wl-palette-bg-soft: #e7e1d3;
+  --wl-palette-bg-hover: #dcd5c5;
 
   /* Neutral Graphite Borders */
-  --wl-palette-border: #c5beae;
+  --wl-palette-border: #c6bfb0;
   --wl-palette-border-2: #1c2230;
 
-  /* Crisp Graphite Ink */
+  /* Crisp Graphite Typography */
   --wl-palette-text: #121620;
-  --wl-palette-text-2: #485061;
-  --wl-palette-text-3: #6c7487;
+  --wl-palette-text-2: #485062;
+  --wl-palette-text-3: #6c7488;
 
-  /* Restrained Emerald Green Accent */
-  --wl-palette-accent: #1ec978;
-  --wl-palette-text-accent: #0f8a52;
-  --wl-palette-accent-hover: #2fd988;
-  --wl-palette-action-primary-bg: #1ec978;
-  --wl-palette-action-primary-hover: #2fd988;
-  --wl-palette-action-primary-active: #14ad65;
-  --wl-palette-action-primary-text: #07140d;
-  --wl-palette-on-accent: #07140d;
-  --wl-palette-accent-soft: #e5ece6;
-  --wl-palette-accent-soft-hover: #d8e5db;
-  --wl-palette-accent-border: #9fb8a8;
+  /* Disciplined Emerald Accent (dark ink on vibrant mint button) */
+  --wl-palette-accent: #20c978;
+  --wl-palette-text-accent: #0f824d;
+  --wl-palette-accent-hover: #31d988;
+  --wl-palette-action-primary-bg: #20c978;
+  --wl-palette-action-primary-hover: #31d988;
+  --wl-palette-action-primary-active: #15ad64;
+  --wl-palette-action-primary-text: #06150d;
+  --wl-palette-on-accent: #06150d;
+  --wl-palette-accent-soft: #e3ebe6;
+  --wl-palette-accent-soft-hover: #d4e3da;
+  --wl-palette-accent-border: #9cb3a6;
   --wl-palette-accent-border-hover: #121620;
 
-  /* Status & Spectrum Spot Colors */
-  --wl-palette-success: #0f8a52;
-  --wl-palette-success-soft: #dff2e7;
-  --wl-palette-success-border: #8ec9ab;
-  --wl-palette-ok-text: #0a6e40;
+  /* Distinct Spot Accents */
+  --wl-palette-success: #0f824d;
+  --wl-palette-success-soft: #dcf2e6;
+  --wl-palette-success-border: #8ec7a9;
+  --wl-palette-ok-text: #0a6b3e;
 
-  --wl-palette-warn: #d49b08;
-  --wl-palette-warn-soft: #fbf0cd;
-  --wl-palette-warn-border: #dec068;
-  --wl-palette-warn-text: #7d5700;
+  --wl-palette-warn: #c98f06;
+  --wl-palette-warn-soft: #faefcb;
+  --wl-palette-warn-border: #dcc06a;
+  --wl-palette-warn-text: #745000;
 
-  --wl-palette-danger: #d9382e;
-  --wl-palette-danger-hover: #bf2a21;
-  --wl-palette-danger-soft: #fae0de;
-  --wl-palette-danger-soft-hover: #f5cdca;
-  --wl-palette-danger-border: #e39a95;
-  --wl-palette-err-text: #9c2019;
+  --wl-palette-danger: #d9433d;
+  --wl-palette-danger-hover: #bf322c;
+  --wl-palette-danger-soft: #f9dfde;
+  --wl-palette-danger-soft-hover: #f4ccc9;
+  --wl-palette-danger-border: #df9a97;
+  --wl-palette-err-text: #9a241f;
 
-  --wl-palette-accent-warm: #e5af17;
-  --wl-palette-accent-warm-soft: #fcf0c8;
+  --wl-palette-accent-warm: #d9a014;
+  --wl-palette-accent-warm-soft: #fbf0ca;
 
-  /* Sharp Industrial Radii */
-  --wl-radius-sm: 3px;
-  --wl-radius: 5px;
-  --wl-radius-lg: 6px;
-  --wl-radius-xl: 8px;
+  /* Crisp Radii */
+  --wl-radius-sm: 4px;
+  --wl-radius: 6px;
+  --wl-radius-lg: 8px;
+  --wl-radius-xl: 10px;
 
   /* Clean Print Elevation */
   --wl-shadow-card: 3px 3px 0 #181d29;
   --wl-shadow-pop: 6px 6px 0 #181d29;
   --wl-metric-segmented-shadow: none;
 
-  /* PrismTools Custom Tokens (Light: Inverted Charcoal Inspector Card!) */
+  /* Light: High-Contrast Charcoal Inspector Card */
   --pt-border-w: 1.5px;
   --pt-ink: #121620;
-  --pt-cream: #151924;
-  --pt-cream-2: #1d2332;
-  --pt-cream-ink: #f4efe3;
-  --pt-cream-muted: #9aa3b5;
-  --pt-cream-border: #2c3447;
-  --pt-spec-red: #de372e;
-  --pt-spec-yellow: #eab41c;
-  --pt-spec-green: #18b86b;
-  --pt-spec-cyan: #149ec9;
-  --pt-grid-dot: rgba(18, 22, 32, 0.085);
-  --pt-grid-line: rgba(18, 22, 32, 0.05);
+  --pt-cream: #151a25;
+  --pt-cream-2: #1d2433;
+  --pt-cream-ink: #f3eee2;
+  --pt-cream-muted: #9ea7ba;
+  --pt-cream-border: #2e364a;
+  --pt-spot-coral: #d9433d;
+  --pt-spot-amber: #dca210;
+  --pt-spot-green: #16b569;
+  --pt-spot-cyan: #0e96c9;
+  --pt-grid-dot: rgba(18, 22, 32, 0.08);
   --pt-tint: #eae4d6;
   --pt-rule: #cfc8b8;
   --pt-bezel-bg: #151923;
-  --pt-keycap-bg: #151923;
-  --pt-keycap-text: #f4efe3;
+  --pt-keycap-bg: #151a25;
+  --pt-keycap-text: #f3eee2;
 }
 
-/* ========== LEGATO UI COMPONENT OVERRIDES (CASSETTE-FUTURIST INDUSTRIAL) ========== */
+/* ========== LEGATO UI COMPONENT OVERRIDES (GUARANTEED HIGH CONTRAST) ========== */
 
-.wl-btn {
+.wl-btn,
+a.wl-btn {
   border-width: var(--pt-border-w);
   font-weight: 650;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
+  text-decoration: none;
   transition:
     transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 0.12s ease,
@@ -193,56 +194,56 @@
     color 0.12s ease;
 }
 
-.wl-btn--primary {
-  border-color: transparent;
+.wl-btn--primary,
+a.wl-btn--primary {
+  background: var(--wl-palette-action-primary-bg);
+  border-color: var(--wl-palette-action-primary-bg);
+  color: var(--wl-palette-action-primary-text);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
 }
 
-[data-wl-theme="legato"] .wl-btn--primary {
+[data-wl-theme="legato"] .wl-btn--primary,
+[data-wl-theme="legato"] a.wl-btn--primary {
   border-color: var(--pt-ink);
   box-shadow: 3px 3px 0 var(--pt-ink);
 }
 
-.wl-btn--primary:hover {
+.wl-btn--primary:hover,
+a.wl-btn--primary:hover {
+  background: var(--wl-palette-action-primary-hover);
+  border-color: var(--wl-palette-action-primary-hover);
+  color: var(--wl-palette-action-primary-text);
   transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(43, 214, 133, 0.24), 0 3px 0 rgba(0, 0, 0, 0.45);
+  box-shadow: 0 5px 16px rgba(43, 214, 133, 0.22), 0 3px 0 rgba(0, 0, 0, 0.45);
 }
 
-[data-wl-theme="legato"] .wl-btn--primary:hover {
+[data-wl-theme="legato"] .wl-btn--primary:hover,
+[data-wl-theme="legato"] a.wl-btn--primary:hover {
+  border-color: var(--pt-ink);
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--pt-ink);
 }
 
-.wl-btn--primary:active {
+.wl-btn--primary:active,
+a.wl-btn--primary:active {
+  background: var(--wl-palette-action-primary-active);
+  color: var(--wl-palette-action-primary-text);
   transform: translateY(1px);
   box-shadow: none;
 }
 
-/* Neutral Secondary / Outline Button (ARC Raiders style: cream-white border on dark charcoal) */
-.wl-btn--soft {
-  background: var(--wl-bg-soft);
-  border-color: var(--wl-border-2);
-  color: var(--wl-text);
+.wl-btn--soft,
+a.wl-btn--soft {
+  background: var(--wl-palette-bg-soft);
+  border-color: var(--wl-palette-border-2);
+  color: var(--wl-palette-text);
 }
 
-.wl-btn--soft:hover {
-  background: var(--wl-bg-hover);
-  border-color: var(--wl-text);
-  color: var(--wl-text);
-  transform: translateY(-1px);
-}
-
-/* Warm-Cream Highlight Action Button (like ARC Raiders "READY UP" / bright CTA) */
-.pt-btn-amber {
-  background: var(--pt-spec-yellow);
-  border-color: var(--pt-spec-yellow);
-  color: #11141c;
-}
-
-.pt-btn-amber:hover {
-  background: #ffd357;
-  border-color: #ffd357;
-  color: #11141c;
+.wl-btn--soft:hover,
+a.wl-btn--soft:hover {
+  background: var(--wl-palette-bg-hover);
+  border-color: var(--wl-palette-text);
+  color: var(--wl-palette-text);
   transform: translateY(-1px);
 }
 
@@ -256,49 +257,58 @@
   font-weight: 600;
   height: auto;
   min-height: 22px;
-  padding: 2px 7px;
-  background: var(--wl-bg-soft);
-  border-color: var(--wl-border);
-  color: var(--wl-text-2);
+  padding: 2px 8px;
+  background: var(--wl-palette-bg-soft);
+  border-color: var(--wl-palette-border);
+  color: var(--wl-palette-text-2);
 }
 
 .wl-tag--blue {
   background: rgba(43, 214, 133, 0.11);
   border-color: rgba(43, 214, 133, 0.36);
-  color: var(--wl-text-accent);
+  color: var(--wl-palette-text-accent);
 }
 
 .wl-tag--amber {
-  background: var(--wl-warn-soft);
-  border-color: var(--wl-warn-border);
-  color: var(--wl-warn-text);
+  background: var(--wl-palette-warn-soft);
+  border-color: var(--wl-palette-warn-border);
+  color: var(--wl-palette-warn-text);
 }
 
 .wl-tag--cyan {
-  background: rgba(42, 184, 230, 0.12);
-  border-color: rgba(42, 184, 230, 0.35);
-  color: var(--pt-spec-cyan);
+  background: rgba(56, 189, 248, 0.11);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: var(--pt-spot-cyan);
 }
 
 .wl-segmented {
-  border: 1.5px solid var(--wl-border);
-  background: var(--wl-bg-raised);
+  border: 1.5px solid var(--wl-palette-border);
+  background: var(--wl-palette-bg-raised);
   padding: 3px;
   border-radius: var(--wl-radius-full);
 }
 
-.wl-segmented__item {
+.wl-segmented__item,
+a.wl-segmented__item {
   font-family: var(--wl-mono);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   border-radius: var(--wl-radius-full);
   padding-inline: 10px;
+  color: var(--wl-palette-text-2);
+  text-decoration: none;
 }
 
-.wl-segmented__item[aria-pressed="true"] {
-  background: var(--wl-text);
-  color: var(--wl-bg);
+.wl-segmented__item:hover,
+a.wl-segmented__item:hover {
+  color: var(--wl-palette-text);
+}
+
+.wl-segmented__item[aria-pressed="true"],
+a.wl-segmented__item[aria-pressed="true"] {
+  background: var(--wl-palette-text);
+  color: var(--wl-palette-bg);
   box-shadow: none;
 }
 
