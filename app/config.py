@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.18.1"
+APP_VERSION = "0.19.0"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
@@ -40,7 +40,7 @@ OPTIONAL_MODULES: tuple[tuple[str, str, str, str], ...] = (
 )
 
 OPTIONAL_MODULE_KEYS: frozenset[str] = frozenset(m[0] for m in OPTIONAL_MODULES)
-MCP_TOOLS = ("video_trim", "trim", "yt")
+MCP_TOOLS = ("compress", "video_trim", "mp3", "trim", "yt")
 MCP_FOLDERS = ("workspace", "shots", "rec", "video", "img", "yt", "mp3", "trim")
 
 SHOT_FORMAT_OPTIONS = [

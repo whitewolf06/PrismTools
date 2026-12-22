@@ -5,24 +5,27 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .config import AppSettings, MCP_TOOLS
+from .config import APP_VERSION, AppSettings, MCP_TOOLS
 from .i18n import tr
 from .icons import SkeuoIconLabel
 from .quick_controls import RowButton, command, label
 from .styles import make_divider
 
-TOOLS = (
+TOOL_GROUPS = ((
     ("shots", "shots", "Скриншоты", "Область, весь экран и редактор"),
     ("video", "record", "Запись экрана", "Запись в MP4 и GIF"),
+), (
     ("compress", "video", "Сжатие видео", "Размер, качество, звук и GIF"),
-    ("images", "images", "Изображения", "Сжатие и смена формата"),
-    ("yt", "youtube", "YouTube, VK и другие", "Скачать видео или музыку"),
+    ("video_trim", "video_cut", "Нарезка видео", "Выбрать фрагмент и сохранить в MP4"),
     ("mp3", "mp3", "Видео → MP3", "Извлечь звуковую дорожку"),
     ("trim", "trim", "Нарезка аудио", "Вырезать фрагмент"),
-    ("video_trim", "video_cut", "Нарезка видео", "Выбрать фрагмент и сохранить в MP4"),
+), (
+    ("yt", "youtube", "YouTube, VK и другие", "Скачать видео или музыку"),
+), (
+    ("images", "images", "Изображения", "Сжатие и смена формата"),
     ("dev", "dev", "Dev-карман", "JSON, Diff, пароли и хеши"),
     ("pipette", "pipette", "Пипетка", "Цвет с экрана в HEX, RGB и HSL"),
-)
+))
 
 
 TOOL_HELP = {
@@ -63,80 +66,89 @@ class ToolSidebar(QFrame):
         self.home_button.setFixedHeight(36)
         self.home_button.clicked.connect(lambda: self.navigate_requested.emit("overview"))
         column.addWidget(self.home_button)
-        column.addWidget(make_divider())
-
+        self.group_lines = {}
         self.tools = {}
+        self._titles = []
         self._icons = []
         self._details = []
         self._counts = {}
         self.help_buttons = {}
         self.mcp_buttons = {}
-        for key, icon, title, desc in TOOLS:
-            btn = RowButton(title, spacing=11)
-            mark = SkeuoIconLabel(icon, 40)
-            mark.setScaledContents(True)
-            self._icons.append(mark)
-            btn.line.addWidget(mark)
-            text = QVBoxLayout()
-            text.setSpacing(3)
-            heading = QHBoxLayout()
-            heading.setSpacing(6)
-            tool_title = label(title, "ToolTitle")
-            heading.addWidget(tool_title)
-            if key == "yt":
-                self.yt_title = tool_title
-            if key in ("shots", "mp3"):
-                count = label("", "QuickHint")
-                count.hide()
-                self._counts[key] = count
-                heading.addWidget(count)
-            heading.addStretch()
-            text.addLayout(heading)
-            hint = label(desc, "ToolHint")
-            hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-            text.addWidget(hint)
-            btn.line.addLayout(text, 1)
-            if key in MCP_TOOLS:
-                mcp = command("", "mcp", lambda checked=False, k=key: self.mcp_requested.emit(k),
-                              role="QuickIcon", tip="Доступ агентов по MCP")
-                mcp.setAccessibleName("MCP · " + tr(title))
-                mcp.setFixedSize(24, 26)
-                self.mcp_buttons[key] = mcp
-                btn.line.addWidget(mcp)
-            info = command("", "info", lambda checked=False, k=key: self._show_help(k),
-                           role="QuickIcon", tip="Что умеет инструмент?")
-            info.setAccessibleName(tr("Что умеет инструмент?") + " " + tr(title))
-            info.setFixedSize(26, 26)
-            self.help_buttons[key] = info
-            btn.line.addWidget(info)
-            self._details.append(hint)
-            btn.setMaximumHeight(66)
-            btn.setToolTip(desc)
-            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            btn.customContextMenuRequested.connect(
-                lambda pos, k=key, b=btn: self.module_menu.emit(k, b, pos))
-            if key == "pipette":
-                btn.clicked.connect(self.pick_color_requested.emit)
-            else:
-                btn.clicked.connect(lambda checked=False, k=key: self.navigate_requested.emit(k))
-            self.tools[key] = btn
-            column.addWidget(btn, 1)
-
+        for group in TOOL_GROUPS:
+            line = make_divider()
+            line.setFixedHeight(1)
+            self.group_lines[tuple(item[0] for item in group)] = line
+            column.addWidget(line)
+            for key, icon, title, desc in group:
+                self._add_tool(key, icon, title, desc)
         column.addStretch()
-        column.addWidget(make_divider())
+        self._build_footer(column)
+
+    def _add_tool(self, key, icon, title, desc):
+        btn = RowButton(title, spacing=11)
+        mark = SkeuoIconLabel(icon, 40)
+        mark.setScaledContents(True)
+        self._icons.append(mark)
+        btn.line.addWidget(mark)
+        text = QVBoxLayout()
+        text.setSpacing(3)
+        heading = QHBoxLayout()
+        heading.setSpacing(6)
+        tool_title = label(title, "ToolTitle")
+        self._titles.append(tool_title)
+        heading.addWidget(tool_title)
+        if key == "yt":
+            self.yt_title = tool_title
+        if key in ("shots", "mp3"):
+            count = label("", "QuickHint")
+            count.hide()
+            self._counts[key] = count
+            heading.addWidget(count)
+        heading.addStretch()
+        text.addLayout(heading)
+        hint = label(desc, "ToolHint")
+        hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        text.addWidget(hint)
+        btn.line.addLayout(text, 1)
+        if key in MCP_TOOLS:
+            mcp = command("", "mcp", lambda checked=False, k=key: self.mcp_requested.emit(k),
+                          role="QuickIcon", tip="Доступ агентов по MCP")
+            mcp.setAccessibleName("MCP · " + tr(title))
+            mcp.setFixedSize(24, 26)
+            self.mcp_buttons[key] = mcp
+            btn.line.addWidget(mcp)
+        info = command("", "info", lambda checked=False, k=key: self._show_help(k),
+                       role="QuickIcon", tip="Что умеет инструмент?")
+        info.setAccessibleName(tr("Что умеет инструмент?") + " " + tr(title))
+        info.setFixedSize(26, 26)
+        self.help_buttons[key] = info
+        btn.line.addWidget(info)
+        self._details.append(hint)
+        btn.setMaximumHeight(66)
+        btn.setToolTip(desc)
+        btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        btn.customContextMenuRequested.connect(
+            lambda pos, k=key, b=btn: self.module_menu.emit(k, b, pos))
+        if key == "pipette":
+            btn.clicked.connect(self.pick_color_requested.emit)
+        else:
+            btn.clicked.connect(lambda checked=False, k=key: self.navigate_requested.emit(k))
+        self.tools[key] = btn
+        self.layout().addWidget(btn, 1)
+
+    def _build_footer(self, column):
         self.update_panel = QFrame()
-        self.update_panel.setObjectName("ClearFrame")
+        self.update_panel.setObjectName("UpdatePanel")
         update_layout = QVBoxLayout(self.update_panel)
-        update_layout.setContentsMargins(4, 4, 4, 4)
-        update_layout.setSpacing(5)
+        update_layout.setContentsMargins(6, 5, 6, 6)
+        update_layout.setSpacing(4)
         self.update_label = label("", "FolderName")
         self.update_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         update_layout.addWidget(self.update_label)
-        self.update_btn = command("Начать обновление", "update", self.update_requested.emit,
-                                  role="SoftSmallButton", size=16)
+        self.update_btn = command("", "update", self.update_requested.emit, role="UpdateAction", size=16)
         update_layout.addWidget(self.update_btn)
         column.addWidget(self.update_panel)
-        self.update_panel.hide()
+        self.show_update("", False, False, -1)
         self.modules_btn = command("Настроить модули", "modules", self.configure_modules.emit,
                                    role="QuickLink", tip="Включить или скрыть инструменты в меню и мини-трее")
         self.modules_btn.setFixedHeight(32)
@@ -169,38 +181,46 @@ class ToolSidebar(QFrame):
         self._fit_rows()
         self._elide_path()
 
-    def show_update(self, version: str, has_asset: bool, checking: bool, progress: int) -> None:
-        visible = bool(version)
-        if visible:
+    def show_update(self, version: str, has_asset: bool, checking: bool, progress: int, status: str = "") -> None:
+        title = tr(status or "Обновления") + f"  ·  v{APP_VERSION}"
+        action = tr("Проверить обновления")
+        if version:
             title = tr(f"Доступно обновление v{version}")
             action = tr("Начать обновление" if has_asset else "Открыть релиз")
-            if progress >= 0:
-                action = tr("Загрузка") + f"  {progress}%"
-            self.update_label.setText(title)
-            self.update_btn.setText("  " + action)
-            self.update_btn.setAccessibleName(action)
-            self.update_btn.setEnabled(progress < 0 and not checking)
-        if self.update_panel.isHidden() == visible:
-            self.update_panel.setVisible(visible)
-            self._fit_rows()
+        if checking:
+            action = tr("Проверка…")
+        elif progress >= 0:
+            action = tr("Загрузка") + f"  {progress}%"
+        self.update_label.setText(title)
+        self.update_btn.setText("  " + action)
+        self.update_btn.setAccessibleName(action)
+        self.update_btn.setEnabled(progress < 0 and not checking)
+        self.update_btn.setProperty("available", bool(version))
+        self.update_btn.style().unpolish(self.update_btn)
+        self.update_btn.style().polish(self.update_btn)
 
     def _fit_rows(self):
-        has_update = not self.update_panel.isHidden()
-        compact = self.width() < 310 or self.height() < (725 if has_update else 665)
-        self.layout().setSpacing(1 if has_update and compact else 3)
+        compact = self.width() < 310 or self.height() < 646
+        self.layout().setSpacing(1 if self.height() < 720 else 3)
         if compact != self._compact:
             self._compact = compact
             self.yt_title.setText("YouTube, VK…" if compact else "YouTube, VK и другие")
             inset = 6 if compact else 12
-            self.layout().setContentsMargins(inset, 12, inset, 12)
+            self.layout().setContentsMargins(inset, 8, inset, 8)
+            for title in self._titles:
+                title.setProperty("compact", compact)
+                title.style().unpolish(title)
+                title.style().polish(title)
+                title.updateGeometry()
+            self._counts["mp3"].setVisible(not compact and bool(self._counts["mp3"].text()))
             for mark in self._icons:
-                size = 27 if compact else 36
+                size = 26 if compact else 36
                 mark.setFixedSize(size, size)
             for item in self._details:
                 item.setVisible(not compact)
             for btn in self.tools.values():
                 margin = 4 if compact else 6
-                btn.line.setContentsMargins(margin, 4, margin, 4)
+                btn.line.setContentsMargins(margin, 2, margin, 2)
                 btn.line.setSpacing(3 if compact else 9)
 
     def _show_help(self, key):
@@ -240,6 +260,8 @@ class ToolSidebar(QFrame):
     def apply_enabled_modules(self):
         for key, button in self.tools.items():
             button.setVisible(self.settings.is_module_enabled(key))
+        for keys, line in self.group_lines.items():
+            line.setVisible(any(self.settings.is_module_enabled(k) for k in keys))
         active = sum(self.settings.is_module_enabled(k) for k in self.tools)
         self.modules_btn.setText("  " + tr("Модули") + f"  {active}/{len(self.tools)}")
 
@@ -254,8 +276,8 @@ class ToolSidebar(QFrame):
 
     def set_count(self, key: str, value: int):
         counter = self._counts[key]
-        counter.setText(str(value))
-        counter.setVisible(value > 0)
+        counter.setText(str(value) if value > 0 else "")
+        counter.setVisible(value > 0 and not (key == "mp3" and self._compact))
 
     def set_yt_dlp_version(self, version):
         self.tools["yt"].setToolTip(tr("Скачать видео или музыку") + "  ·  yt-dlp " + version)

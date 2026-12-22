@@ -168,15 +168,22 @@ def run(app, work, language, mode, export):
         sender.activity_logged.emit(key, name, tool, meta, hit)
     render(window, "home")
     initial_sidebar = sidebar.geometry()
-    assert set(sidebar.mcp_buttons) == {"yt", "trim", "video_trim"}
+    assert set(sidebar.mcp_buttons) == {"yt", "trim", "video_trim", "mp3", "compress"}
+    assert list(sidebar.tools)[:6] == ["shots", "video", "compress", "video_trim", "mp3", "trim"]
     assert home.mcp_btn.isVisible() and not prefs.mcp_enabled
     with patch.object(McpDialog, "exec", return_value=0) as opened:
         home.mcp_btn.click()
         for btn in sidebar.mcp_buttons.values():
             btn.click()
-        assert opened.call_count == 4
-    dlg = McpDialog(window.settings, "video_trim", window)
+        assert opened.call_count == 6
+    dlg = McpDialog(window.settings, "mp3", window)
     dlg.show()
+    assert set(dlg.tools) == set(sidebar.mcp_buttons)
+    for key in ("mp3", "compress"):
+        dlg.tools[key].click()
+        assert key not in config.load_settings().mcp_tools
+        dlg.tools[key].click()
+        assert key in config.load_settings().mcp_tools
     dlg.enabled.click()
     assert config.load_settings().mcp_enabled
     with patch("app.mcp_dialog.save_settings", return_value=False):
@@ -205,34 +212,50 @@ def run(app, work, language, mode, export):
         server = desktop._start_instance_server({"win": window})
         try:
             target = Path(window.settings.get_trim_dir()) / "Тест.mp3"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(b"test")
+            extracted = Path(window.settings.get_mp3_dir()) / "Дорожка.mp3"
+            gif = Path(window.settings.get_video_out_dir()) / "Анимация.gif"
+            for artifact in (target, extracted, gif):
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_bytes(b"test")
             assert server.isListening(), server.errorString()
             sender = subprocess.Popen(
                 [sys.executable, "-B", "-c",
                  "import sys; from PySide6.QtCore import QCoreApplication; from app import mcp_access; "
                  "app = QCoreApplication(sys.argv); mcp_access.INSTANCE_KEY = sys.argv[1]; "
-                 "mcp_access.notify_library('trim', 'trim', sys.argv[2])", instance, target.name],
+                 "mcp_access.notify_library('trim', 'trim', sys.argv[2]); "
+                 "mcp_access.notify_library('mp3', 'mp3', sys.argv[3]); "
+                 "mcp_access.notify_library('rec', 'video', sys.argv[4])",
+                 instance, target.name, extracted.name, gif.name],
                 cwd=ROOT, creationflags=config.get_subprocess_flags())
             while sender.poll() is None:
                 app.processEvents()
                 time.sleep(.01)
             assert sender.returncode == 0
             settle()
-            register.assert_called_once()
-            assert Path(register.call_args.args[1]) == target.resolve()
+            assert [(call.args[0], Path(call.args[1])) for call in register.call_args_list] == [
+                ("trim", target.resolve()), ("mp3", extracted.resolve()), ("rec", gif.resolve())]
             restore.assert_not_called()
         finally:
             server.close()
     page = window.settings_page
-    assert sidebar.update_panel.isHidden()
-    release = dict(has_update=True, latest_version="0.19.0", asset_name="PrismTools-Setup.exe",
+    assert sidebar.update_panel.isVisible() and sidebar.update_btn.isEnabled()
+    assert sidebar.update_panel.geometry().bottom() < sidebar.modules_btn.y()
+    render(sidebar, "sidebar")
+    initial_action = sidebar.update_btn.text()
+    release = dict(has_update=True, latest_version="0.20.0", asset_name="PrismTools-Setup.exe",
                    asset_url="https://example.invalid/setup.exe", html_url="https://example.invalid/release")
     with patch("app.tab_settings.UpdateCheckWorker") as check, \
             patch("app.tab_settings.UpdateDownloadWorker") as download, \
             patch("app.tab_settings.show_toast"), patch("app.tab_settings.QDesktopServices.openUrl") as web:
         check.return_value.repo = window.settings.update_repo
-        page.check_app_updates(silent=True)
+        sidebar.update_btn.click()
+        assert not sidebar.update_btn.isEnabled() and sidebar.update_btn.text() != initial_action
+        check.return_value.start.assert_called_once()
+        check.return_value.check_finished.connect.call_args.args[0](False, {}, "Offline")
+        page._on_app_update_check_done()
+        assert sidebar.update_btn.isEnabled() and sidebar.update_btn.text() == initial_action
+        render(window, "update-failed")
+        sidebar.update_btn.click()
         check.return_value.check_finished.connect.call_args.args[0](True, release, "")
         assert not sidebar.update_btn.isEnabled()
         page._on_app_update_check_done()
@@ -254,11 +277,23 @@ def run(app, work, language, mode, export):
         page._on_app_update_downloaded(False, "", "Test")
         page._on_app_update_dl_done()
         assert sidebar.update_btn.isEnabled()
+        with patch("app.tab_settings.launch_downloaded_installer", return_value=True) as launch, \
+                patch.object(page, "quit_for_update_requested") as quit_signal:
+            sidebar.update_btn.click()
+            download.return_value.download_finished.connect.call_args.args[0](True, "test-setup.exe", "")
+            launch.assert_called_once_with("test-setup.exe")
+            quit_signal.emit.assert_called_once()
+            page._on_app_update_dl_done()
         page._on_app_update_checked(True, dict(release, asset_url=""), "", False)
         sidebar.update_btn.click()
         web.assert_called_once()
         page._on_app_update_checked(True, dict(release, has_update=False), "", False)
-        assert sidebar.update_panel.isHidden()
+        assert sidebar.update_panel.isVisible() and sidebar.update_btn.text() == initial_action
+        render(window, "update-current")
+        window.settings.update_auto_check = True
+        window._check_updates_silently()
+        assert check.call_count == 2
+        window.settings.update_auto_check = False
     window.navigate_to("shots")
     shots = window.screenshot_tab
     for kind in ("success", "normal", "warning", "error", "success"):
@@ -386,6 +421,13 @@ def run(app, work, language, mode, export):
     canvas = editor.canvas
     buttons = editor._tool_buttons
     assert canvas._tool == "pen" and buttons["pen"].isChecked()
+    render(buttons["pen"].parentWidget(), "editor-tools")
+    icons = set()
+    for btn in buttons.values():
+        bitmap = btn.icon().pixmap(btn.iconSize()).toImage()
+        pixels = tuple(bitmap.pixel(x, y) for x in range(bitmap.width()) for y in range(bitmap.height()))
+        assert sum((px >> 24) > 64 for px in pixels) > 45 and pixels not in icons
+        icons.add(pixels)
     editor._set_status("Скопировано в буфер обмена ✓  Можно вставлять (Ctrl+V)", "success")
     render(editor, "editor-copied")
     assert editor.status_lbl.contentsMargins().left() >= 12
@@ -441,7 +483,7 @@ def run(app, work, language, mode, export):
     window._on_recording_state_changed(False)
     assert home.video.full.isEnabled()
     sidebar.tools["video"].click()
-    for disabled in (["video", "dev", "images"], list(config.OPTIONAL_MODULE_KEYS), []):
+    for disabled in (["video", "dev", "images"], ["yt"], list(config.OPTIONAL_MODULE_KEYS), []):
         window.settings.disabled_modules = disabled
         window._apply_enabled_modules()
         settle()
@@ -452,6 +494,8 @@ def run(app, work, language, mode, export):
         assert window._current_page == "overview"
         assert home.folder_buttons["rec"].isVisible() == ("video" not in disabled)
         assert sidebar.modules_btn.isVisible() and f"{len(sidebar.tools)-len(disabled)}/{len(sidebar.tools)}" in sidebar.modules_btn.text()
+        assert all(line.isVisible() == any(k not in disabled for k in keys)
+                   for keys, line in sidebar.group_lines.items())
         assert home.empty.isVisible()
     for accent in ("mint", "blue", "indigo", "cyan"):
         window.set_theme("light" if mode == "dark" else "dark", accent)

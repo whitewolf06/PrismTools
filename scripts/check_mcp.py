@@ -28,8 +28,9 @@ async def check(temp, bundle):
                                   video_output_mode="custom", video_custom_dir=str(temp / "Экспорт"))
     settings.ensure_workspace_folders()
     src = Path(settings.get_recordings_dir()) / "Тест 01.mp4"
-    subprocess.run([config.find_ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=blue:s=160x96:r=25",
+    subprocess.run([config.find_ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x800:r=25",
                     "-f", "lavfi", "-i", "sine=frequency=440", "-t", "2", "-c:v", "libx264", "-c:a", "aac",
+                    "-threads", "2", "-preset", "ultrafast", "-crf", "10",
                     str(src)], check=True, timeout=20, creationflags=config.get_subprocess_flags())
     original = src.read_bytes()
 
@@ -55,7 +56,8 @@ async def check(temp, bundle):
     async with stdio_client(params) as pipes, ClientSession(*pipes, read_timeout_seconds=timedelta(seconds=40)) as client:
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
-        assert tools == {"list_folders", "list_media", "media_info", "trim_audio", "trim_video", "download_youtube"}
+        assert tools == {"list_folders", "list_media", "media_info", "trim_audio", "trim_video",
+                         "download_youtube", "video_to_mp3", "compress_video"}
 
         async def call(tool, fail=False, **kwargs):
             reply = await client.call_tool(tool, kwargs)
@@ -77,16 +79,48 @@ async def check(temp, bundle):
         await call("list_media", fail=True, folder="unknown")
         await call("download_youtube", fail=True, url="https://example.invalid/video")
         await call("trim_audio", fail=True, **media, start=0, end=3)
+        await call("video_to_mp3", fail=True, **media, bitrate=96)
+        await call("compress_video", fail=True, **media, preset="invalid")
         settings.mcp_folders.remove("video")
+        settings.mcp_folders.remove("mp3")
         save()
         await call("trim_video", fail=True, **media, start=0, end=1)
-        settings.mcp_folders.append("video")
-        settings.mcp_tools.remove("trim")
+        await call("compress_video", fail=True, **media)
+        await call("video_to_mp3", fail=True, **media)
+        settings.mcp_folders.extend(["video", "mp3"])
+        settings.mcp_tools = ["video_trim", "yt"]
         save()
         await call("trim_audio", fail=True, **media, start=0, end=1)
-        settings.mcp_tools.append("trim")
+        await call("video_to_mp3", fail=True, **media)
+        await call("compress_video", fail=True, **media)
+        settings.mcp_tools = list(config.MCP_TOOLS)
+        settings.disabled_modules = ["mp3", "compress"]
+        save()
+        await call("video_to_mp3", fail=True, **media)
+        await call("compress_video", fail=True, **media)
+        settings.disabled_modules = []
         save()
         if not bundle:
+            compressed = await call("compress_video", **media, preset="compact720")
+            assert compressed["folder"] == "video" and compressed["bytes"] < len(original)
+            comp = dict(folder="video", name=compressed["name"])
+            info = await call("media_info", **comp)
+            assert info["height"] == 720 and info["has_audio"] and 1.9 < info["duration"] < 2.1
+            print("compress_video", len(original), "->", compressed["bytes"], info)
+            audio = await call("video_to_mp3", **comp, bitrate=256)
+            assert audio["folder"] == "mp3" and Path(audio["path"]).parent == Path(folders["mp3"])
+            info = await call("media_info", folder="mp3", name=audio["name"])
+            assert info["has_audio"] and not info["width"] and 1.9 < info["duration"] < 2.1
+            assert 60000 < audio["bytes"] < 71000, audio
+            print("video_to_mp3", audio["name"], info)
+            clip = await call("trim_audio", folder="mp3", name=audio["name"], start=0.3, end=1.5)
+            assert clip["folder"] == "trim"
+            await call("compress_video", fail=True, folder="mp3", name=audio["name"])
+            again = await call("video_to_mp3", **comp)
+            assert again["name"] != audio["name"] and again["bytes"] < audio["bytes"]
+            gif = await call("compress_video", **media, preset="gif")
+            assert Path(gif["path"]).read_bytes().startswith(b"GIF")
+            assert any(item["name"] == gif["name"] for item in (await call("list_media", folder="video"))["files"])
             for tool, dest in [("trim_audio", "trim"), ("trim_video", "video")]:
                 result = await call(tool, **media, start=0.2, end=1.2)
                 assert result["folder"] == dest and Path(result["path"]).parent == Path(folders[dest])
@@ -94,7 +128,12 @@ async def check(temp, bundle):
                 assert .90 < details["duration"] < 1.1 and details["has_audio"], details
                 print(tool, result["name"], details)
             settings.video_output_mode = "source"
+            settings.mp3_output_mode = "source"
             save()
+            assert (await call("video_to_mp3", **media))["folder"] == "rec"
+            silent = await call("compress_video", **media, mute=True)
+            assert silent["folder"] == "rec"
+            await call("video_to_mp3", fail=True, folder="rec", name=silent["name"])
             muted = await call("trim_video", **media, start=0.2, end=1.2, mute=True)
             assert muted["folder"] == "rec"
             assert not (await call("media_info", folder="rec", name=muted["name"]))["has_audio"]

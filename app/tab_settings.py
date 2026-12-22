@@ -107,7 +107,7 @@ class SettingsPage(QWidget):
     storage_paths_changed = Signal()
     yt_dlp_version_changed = Signal(str)
     quit_for_update_requested = Signal()
-    app_update_changed = Signal(str, bool, bool, int)  # version, asset, checking, progress (-1 if idle)
+    app_update_changed = Signal(str, bool, bool, int, str)  # version, asset, checking, progress, status
     open_changelog_requested = Signal()
     open_modules_requested = Signal()
     open_mcp_requested = Signal()
@@ -121,6 +121,8 @@ class SettingsPage(QWidget):
         self._app_update_check_worker: Optional[UpdateCheckWorker] = None
         self._app_update_dl_worker: Optional[UpdateDownloadWorker] = None
         self._latest_release_info: dict = {}
+        self._app_check_failed = False
+        self.app_check_attempted = False
         self._yt_dlp_version: str = ""
 
         self._section_cards: dict[str, QFrame] = {}
@@ -1338,6 +1340,7 @@ class SettingsPage(QWidget):
         if new_repo != self.settings.update_repo:
             self.settings.update_repo = new_repo
             self._latest_release_info = {}
+            self._app_check_failed = False
             self._set_app_upd_banner("")
             self._sync_app_update_actions()
         save_settings(self.settings)
@@ -1593,14 +1596,27 @@ class SettingsPage(QWidget):
         self.open_release_btn.setVisible(has_page)
         self.upd_repo_edit.setEnabled(not downloading)
         self.app_upd_progress.setVisible(downloading)
-        self.app_update_changed.emit(version, has_asset, checking, self.app_upd_progress.value() if downloading else -1)
+        status = "Сбой проверки" if self._app_check_failed else ("Обновлений нет" if info else "")
+        self.app_update_changed.emit(version, has_asset, checking,
+                                     self.app_upd_progress.value() if downloading else -1, status)
+
+    def sidebar_update_action(self) -> None:
+        if self._latest_release_info.get("has_update"):
+            self.start_app_update()
+        else:
+            self.check_app_updates()
 
     def check_app_updates(self, silent: bool = False, on_available=None) -> None:
         if self._app_update_check_worker is not None or self._app_update_dl_worker is not None:
             return
+        self.app_check_attempted = True
         repo = normalize_github_repo(self.upd_repo_edit.text() or self.settings.update_repo)
         if not repo:
+            self._app_check_failed = True
+            self._latest_release_info = {}
+            self._sync_app_update_actions()
             if not silent:
+                show_toast("Ошибка проверки обновлений", "Укажите репозиторий GitHub в настройках обновлений.", kind="warning")
                 self._set_app_upd_banner(
                     "Сначала укажите репозиторий GitHub (например: whitewolf/PrismTools).",
                     "warning",
@@ -1611,6 +1627,7 @@ class SettingsPage(QWidget):
             self.check_app_upd_btn.setText("Проверка…")
             self._set_app_upd_banner(f"Проверяем релизы в {repo}…", "normal")
 
+        self._app_check_failed = False
         w = UpdateCheckWorker(repo=repo, proxy=self.settings.yt_proxy, parent=self)
         w.check_finished.connect(
             lambda ok, info, err, s=silent, cb=on_available: self._on_app_update_checked(ok, info, err, s, cb)
@@ -1629,9 +1646,12 @@ class SettingsPage(QWidget):
         on_available=None,
     ) -> None:
         worker = self._app_update_check_worker
-        if worker is not None and worker.repo != normalize_github_repo(self.upd_repo_edit.text()):
+        if worker is not None and worker.repo != normalize_github_repo(self.upd_repo_edit.text() or self.settings.update_repo):
             return  # Ignore a response from a previously configured repository.
+        self._app_check_failed = not ok
         if not ok:
+            self._latest_release_info = {}
+            self._sync_app_update_actions()
             if not silent:
                 self._set_app_upd_banner(err, "error")
                 show_toast("Ошибка проверки обновлений", err, kind="error")

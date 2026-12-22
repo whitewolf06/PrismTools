@@ -15,6 +15,8 @@ from .quick_controls import command, label, section
 from .styles import SegmentedControl, ToggleSwitch, apply_windows_titlebar_theme, get_app_stylesheet
 
 TOOLS = {
+    "compress": ("Сжатие видео", "compress_video", "Агент может сжать ролик, убрать звук или сделать GIF. Исходное видео останется на месте."),
+    "mp3": ("Видео → MP3", "video_to_mp3", "Агент может сохранить всю звуковую дорожку видео в MP3 и выбрать битрейт от 128 до 320 кбит/с."),
     "trim": ("Нарезка аудио", "trim_audio", "Агент может вырезать звук из аудио или видео и сохранить фрагмент в MP3."),
     "video_trim": ("Нарезка видео", "trim_video", "Агент может вырезать фрагмент видео и сохранить новый MP4 со звуком или без него."),
     "yt": ("YouTube", "download_youtube", "Агент может скачать одно публичное видео с YouTube или его звук в MP3. Без плейлистов и cookies браузера."),
@@ -70,8 +72,9 @@ class McpDialog(QDialog):
         self.tools = {}
         self.folders = {}
         access, layout, _ = section("Инструменты и папки", pad=13, spacing=9)
-        tools = QHBoxLayout()
-        for key in MCP_TOOLS:
+        tools = QGridLayout()
+        tools.setVerticalSpacing(8)
+        for index, key in enumerate(MCP_TOOLS):
             name, function, description = TOOLS[key]
             check = QCheckBox(name)
             check.setToolTip(function + "\n" + tr(description))
@@ -79,7 +82,7 @@ class McpDialog(QDialog):
             if not settings.is_module_enabled(key):
                 check.setEnabled(False)
                 check.setToolTip("Сначала включите инструмент в разделе «Модули».")
-            tools.addWidget(check)
+            tools.addWidget(check, index // 3, index % 3)
             self.tools[key] = check
         layout.addLayout(tools)
         layout.addWidget(note("Агент видит названия медиафайлов и их свойства. Отметьте папки с исходниками и результатами. Наведите курсор на папку, чтобы увидеть путь."))

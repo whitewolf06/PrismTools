@@ -202,7 +202,7 @@ class AudioExtractWorker(QThread):
                 f"Файл {idx + 1} из {total}: {src_path.name}",
             )
 
-            if not src_path.is_file():
+            if not safe_is_file(src_path):
                 failed += 1
                 err_msg = "Файл не найден"
                 self.log_line.emit(f"[ОШИБКА] {src_path}: файл не существует.")
@@ -256,6 +256,7 @@ class AudioExtractWorker(QThread):
             try:
                 proc = subprocess.Popen(
                     cmd,
+                    stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,

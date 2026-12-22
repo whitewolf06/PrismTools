@@ -38,10 +38,11 @@ def folder_path(settings: AppSettings, folder: str) -> Path:
     return path.resolve()
 
 
-def media_path(settings: AppSettings, folder: str, name: str) -> Path:
+def media_path(settings: AppSettings, folder: str, name: str, *, allow_gif: bool = False) -> Path:
     root = folder_path(settings, folder)
+    extensions = MEDIA_EXTENSIONS | {".gif"} if allow_gif else MEDIA_EXTENSIONS
     if (not name or name != name.strip() or any(char in name for char in "/\\:\0")
-            or Path(name).suffix.lower() not in MEDIA_EXTENSIONS or Path(name).is_reserved()):
+            or Path(name).suffix.lower() not in extensions or Path(name).is_reserved()):
         raise ValueError("Choose an audio or video filename returned by list_media.")
     path = root / name
     if path.is_symlink() or path.resolve().parent != root or not safe_is_file(path):
@@ -68,9 +69,9 @@ def notify_library(category: str, folder: str, name: str) -> None:
 def register_output(window, payload: bytes) -> None:
     try:
         category, folder, name = json.loads(payload)
-        if category not in ("rec", "trim", "yt") or not isinstance(name, str):
+        if category not in ("rec", "trim", "mp3", "yt") or not isinstance(name, str):
             return
-        path = media_path(window.settings, folder, name)
+        path = media_path(window.settings, folder, name, allow_gif=category == "rec")
     except (TypeError, ValueError, RuntimeError, OSError):
         return
     window.media_library.register_file(category, str(path))

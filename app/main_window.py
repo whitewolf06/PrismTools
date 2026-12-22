@@ -178,6 +178,9 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(4500, self._check_updates_silently)
 
     def _check_updates_silently(self) -> None:
+        if not self.settings.update_auto_check or self.settings_page.app_check_attempted:
+            return
+
         def _notify(ver: str) -> None:
             self.toasts.show_toast(
                 f"Доступно обновление {APP_NAME} v{ver}",
@@ -392,7 +395,7 @@ class MainWindow(QMainWindow):
         self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
         self.settings_page.yt_dlp_version_changed.connect(self.sidebar.set_yt_dlp_version)
         self.settings_page.app_update_changed.connect(self.sidebar.show_update)
-        self.sidebar.update_requested.connect(self.settings_page.start_app_update)
+        self.sidebar.update_requested.connect(self.settings_page.sidebar_update_action)
         self.settings_page.quit_for_update_requested.connect(self.quit_application)
 
     def _connect_tray_popover(self) -> None:

@@ -18,7 +18,7 @@ from PySide6.QtCore import QCoreApplication, Qt
 from app import config
 from app.mcp_access import folder_path, media_path, notify_library
 from app.tab_video import VideoCompressWorker, probe_video_details
-from app.workers import AudioTrimWorker, build_yt_dlp_command
+from app.workers import AudioExtractWorker, AudioTrimWorker, build_yt_dlp_command
 
 mcp = FastMCP("PrismTools", instructions=(
     "Use list_folders, then list_media and media_info. Pass the folder ID and a single filename. "
@@ -42,7 +42,8 @@ def list_folders() -> dict[str, Any]:
     settings = _settings()
     folders = {key: str(folder_path(settings, key)) for key in settings.mcp_folders}
     return {"folders": folders, "audio_clip_mode": settings.trim_output_mode,
-            "video_clip_mode": settings.video_output_mode}
+            "video_clip_mode": settings.video_output_mode, "video_output_mode": settings.video_output_mode,
+            "mp3_output_mode": settings.mp3_output_mode}
 
 
 @mcp.tool()
@@ -82,18 +83,71 @@ def _probe(path: Path) -> dict[str, Any]:
 
 
 def _result(settings, category: str, folder: str, path: Path) -> dict[str, Any]:
-    output = media_path(settings, folder, path.name)
+    output = media_path(settings, folder, path.name, allow_gif=category == "rec")
     if output != path.resolve():
         raise ValueError("Unexpected result path.")
     notify_library(category, folder, output.name)
     return {"folder": folder, "name": output.name, "path": str(output), "bytes": output.stat().st_size}
 
 
+def _export(settings: config.AppSettings, category: str, dest: str, worker) -> dict[str, Any]:
+    """Run one desktop encoder synchronously, without starting a GUI event loop."""
+    results = []
+    if isinstance(worker, AudioExtractWorker):
+        worker.file_finished.connect(
+            lambda _, state, message, path: results.append((state == "done", message, path)),
+            Qt.ConnectionType.DirectConnection,
+        )
+    else:
+        finished = worker.finished_trim if isinstance(worker, AudioTrimWorker) else worker.finished_work
+        finished.connect(lambda ok, message, path, *_: results.append((ok, message, path)),
+                         Qt.ConnectionType.DirectConnection)
+    worker.run()
+    if not results or not results[0][0]:
+        raise ValueError(results[0][1] if results else "Media export failed.")
+    return _result(settings, category, dest, Path(results[0][2]))
+
+
+def _video_path(settings: config.AppSettings, folder: str, name: str) -> Path:
+    src = media_path(settings, folder, name)
+    if src.suffix.lower() not in config.VIDEO_EXTENSIONS:
+        raise ValueError("Select a video file.")
+    return src
+
+
+@mcp.tool()
+def video_to_mp3(folder: str, name: str, bitrate: Literal[128, 192, 256, 320] | None = None) -> dict[str, Any]:
+    """Extract the full soundtrack of one video to a new MP3. Bitrate in kbps defaults to the app setting."""
+    settings = _settings("mp3")
+    src = _video_path(settings, folder, name)
+    dest = folder if settings.mp3_output_mode == "source" else "mp3"
+    out = folder_path(settings, dest)
+    worker = AudioExtractWorker([str(src)], bitrate or settings.mp3_bitrate, False, str(out))
+    return _export(settings, "mp3", dest, worker)
+
+
+@mcp.tool()
+def compress_video(
+    folder: str, name: str,
+    preset: Literal["balanced", "compact720", "tg20", "hq", "gif"] = "balanced",
+    mute: bool = False,
+) -> dict[str, Any]:
+    """Encode a complete video as a new MP4 or silent GIF. compact720 limits height, tg20 targets
+    19 MB (not guaranteed), balanced keeps resolution, hq favors quality. Set mute to remove audio."""
+    settings = _settings("compress")
+    src = _video_path(settings, folder, name)
+    dest = folder if settings.video_output_mode == "source" else "video"
+    out = folder_path(settings, dest)
+    info = _probe(src)
+    if not info["width"] or not info["height"]:
+        raise ValueError("This file has no video track.")
+    worker = VideoCompressWorker(str(src), str(out), preset, None, None, mute, info["duration"])
+    return _export(settings, "rec", dest, worker)
+
+
 def _trim(folder: str, name: str, start: float, end: float, *, video: bool, mute: bool = False) -> dict[str, Any]:
     settings = _settings("video_trim" if video else "trim")
-    src = media_path(settings, folder, name)
-    if video and src.suffix.lower() not in config.VIDEO_EXTENSIONS:
-        raise ValueError("Select a video file.")
+    src = _video_path(settings, folder, name) if video else media_path(settings, folder, name)
     info = _probe(src)
     if not video and not info["has_audio"]:
         raise ValueError("This file has no audio track.")
@@ -106,19 +160,10 @@ def _trim(folder: str, name: str, start: float, end: float, *, video: bool, mute
     if video:
         worker = VideoCompressWorker(str(src), out, "hq", start, end, mute, info["duration"],
                                      output_name=f"{src.stem}_{round(start*1000)}-{round(end*1000)}")
-        finished = worker.finished_work
     else:
         worker = AudioTrimWorker(str(src), round(start * 1000), round(end * 1000),
                                  settings.trim_bitrate, out, "")
-        finished = worker.finished_trim
-    # Reuse the exact desktop encoders. No UI or Qt event loop is required.
-    results = []
-    finished.connect(lambda ok, message, path, *_: results.append((ok, message, path)),
-                     Qt.ConnectionType.DirectConnection)
-    worker.run()
-    if not results or not results[0][0]:
-        raise ValueError(results[0][1] if results else "Clip export failed.")
-    return _result(settings, "rec" if video else "trim", dest, Path(results[0][2]))
+    return _export(settings, "rec" if video else "trim", dest, worker)
 
 
 @mcp.tool()

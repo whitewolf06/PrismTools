@@ -53,8 +53,29 @@ def _folder_art():
     return QSvgRenderer(str(_ICONS / "folders.svg"))
 
 
+@lru_cache(maxsize=2)
+def _editor_art(dark: bool):
+    from PySide6.QtSvg import QSvgRenderer
+
+    svg = (_ICONS / "editor.svg").read_bytes()
+    if not dark:
+        for color, ink in ((b"#D8E5F5", b"#2A405E"), (b"#95D8FF", b"#096AB3"),
+                           (b"#94FFDD", b"#008261"), (b"#23D9A1", b"#009C71"),
+                           (b"#47BBFF", b"#0876C7"), (b"#BB91FF", b"#8553D4")):
+            svg = svg.replace(color, ink)
+    return QSvgRenderer(QByteArray(svg))
+
+
 def _render_icon_pixmap(name: str, size: int, theme_name: str, accent_name: str, variant: str) -> QPixmap:
     t = get_theme(theme_name, accent_name)
+    if name.startswith("editor_"):
+        art = _editor_art(t["is_dark"])
+        pm = QPixmap(size, size)
+        pm.fill(Qt.GlobalColor.transparent)
+        with QPainter(pm) as painter:
+            painter.scale(size / 24, size / 24)
+            art.render(painter, name, art.boundsOnElement(name))
+        return pm
     if name.startswith("folder_") and _folder_art().elementExists(name):
         pm = QPixmap(size, size)
         pm.fill(Qt.GlobalColor.transparent)
