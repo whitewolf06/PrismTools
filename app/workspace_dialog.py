@@ -29,6 +29,7 @@ from .icons import SkeuoIconLabel
 from .styles import (
     ToggleSwitch,
     apply_windows_titlebar_theme,
+    get_app_stylesheet,
     get_theme,
     make_card,
     make_divider,
@@ -53,6 +54,7 @@ class WorkspaceSetupDialog(QDialog):
         self.setWindowTitle(f"Рабочая папка — {APP_NAME} v{APP_VERSION}")
         self.setModal(True)
         self.setFixedWidth(560)
+        self.setStyleSheet(get_app_stylesheet(self.settings.ui_theme, self.settings.ui_accent))
 
         self._build_ui()
         self._refresh_preview()

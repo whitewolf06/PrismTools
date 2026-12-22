@@ -46,6 +46,7 @@ from .screenshot_capture import (
 )
 from .styles import (
     apply_windows_titlebar_theme,
+    get_app_stylesheet,
     get_theme,
     load_legato_fonts,
     make_divider,
@@ -674,6 +675,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self._fitted_once = False
 
         self.setWindowTitle("Редактор скриншота — PrismTools")
+        self.setStyleSheet(get_app_stylesheet(self._theme_name, self._accent_name))
         icon_path = get_assets_dir() / "icon.ico"
         if icon_path.is_file():
             self.setWindowIcon(QIcon(str(icon_path)))
@@ -927,6 +929,7 @@ class ScreenshotEditorWindow(QMainWindow):
         self._theme_name = theme_name
         if accent_name:
             self._accent_name = accent_name
+        self.setStyleSheet(get_app_stylesheet(theme_name, self._accent_name))
         self.canvas.set_theme(theme_name, self._accent_name)
         self._refresh_color_swatches()
         apply_windows_titlebar_theme(

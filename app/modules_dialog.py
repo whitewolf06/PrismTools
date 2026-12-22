@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from .config import APP_NAME, OPTIONAL_MODULES, AppSettings, save_settings
 from .icons import SkeuoIconLabel
-from .styles import FlowLayout, ToggleSwitch, apply_windows_titlebar_theme, get_theme, make_card
+from .styles import FlowLayout, ToggleSwitch, apply_windows_titlebar_theme, get_app_stylesheet, get_theme, make_card
 
 MODULE_PRESETS: list[tuple[str, str, set[str]]] = [
     (
@@ -55,6 +55,7 @@ class ModulesDialog(QDialog):
         self.setWindowTitle(f"Модули — {APP_NAME}")
         self.setMinimumSize(520, 480)
         self.resize(560, 560)
+        self.setStyleSheet(get_app_stylesheet(self.settings.ui_theme, self.settings.ui_accent))
         self._build_ui()
         self._sync_switches()
 

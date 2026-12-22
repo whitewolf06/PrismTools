@@ -455,15 +455,22 @@ def _mix_hex(hex_a: str, hex_b: str, weight_b: float) -> str:
     return f"#{r:02x}{g:02x}{bl:02x}"
 
 
+_QSS_CACHE: dict[tuple[str, str], str] = {}
+
+
 def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> str:
-    """Build complete WhiteKit Dark-First QSS stylesheet (modern matte Linear/ShiftApp aesthetic)."""
+    """Build (and cache) complete PrismTools QSS stylesheet for instant scoped theme switching."""
     set_active_theme_state(theme_name, accent_name)
     t = get_theme(theme_name, accent_name)
+    cache_key = (t["name"], t["accent_name"])
+    cached = _QSS_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     font = load_legato_fonts()
     chevron_url = _ensure_chevron_icon(t["name"]).as_posix()
     check_url = _ensure_check_icon(t["name"], t["accent_name"]).as_posix()
 
-    return f"""
+    qss = f"""
 QMainWindow, QWidget {{
     background-color: {t["bg_page"]};
     color: {t["text"]};
@@ -1243,6 +1250,8 @@ QMenu::separator {{
     margin: 4px 6px;
 }}
 """
+    _QSS_CACHE[cache_key] = qss
+    return qss
 
 
 class TactileCard(QFrame):

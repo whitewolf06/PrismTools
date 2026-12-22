@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from .config import APP_NAME, APP_VERSION, get_app_dir, get_assets_dir
-from .styles import apply_windows_titlebar_theme, get_theme, make_card
+from .styles import apply_windows_titlebar_theme, get_app_stylesheet, get_theme, make_card
 
 _HEADER_RE = re.compile(r"^##\s+\[([^\]]+)\]\s*[—–-]\s*(\d{4}-\d{2}-\d{2})\s*$")
 _LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
@@ -95,6 +95,7 @@ class ChangelogDialog(QDialog):
         self.setWindowTitle(f"История изменений — {APP_NAME} v{APP_VERSION}")
         self.setMinimumSize(620, 480)
         self.resize(700, 560)
+        self.setStyleSheet(get_app_stylesheet(self._theme_name, self._accent_name))
         self._build_ui()
 
     def showEvent(self, event: QShowEvent) -> None:

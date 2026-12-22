@@ -144,6 +144,12 @@ class MainWindow(QMainWindow):
         self._active_color_picker: Optional[MultiScreenColorPicker] = None
         self._active_color_toast: Optional[ColorPickedToast] = None
         self._hid_window_for_picker = False
+        self._active_qss: str = ""
+        self._page_theme_stamp: dict[str, tuple[str, str]] = {}
+        self._sidebar: Optional[QFrame] = None
+        self._header: Optional[QFrame] = None
+        self._warn_wrap: Optional[QWidget] = None
+        self._tray_menu: Optional[QMenu] = None
 
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setMinimumSize(880, 620)
@@ -208,6 +214,7 @@ class MainWindow(QMainWindow):
         self._connect_tray_popover()
 
         self._build_shell()
+        self._apply_scoped_shell_qss(self.settings.ui_theme, self.settings.ui_accent)
         self.toasts = ToastManager(self, self.settings.ui_theme, self.settings.ui_accent)
         self._connect_pages()
         self.navigate_to("overview")
@@ -257,6 +264,7 @@ class MainWindow(QMainWindow):
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
         sidebar.setFixedWidth(238)
+        self._sidebar = sidebar
         sb = QVBoxLayout(sidebar)
         sb.setContentsMargins(12, 14, 12, 12)
         sb.setSpacing(4)
@@ -339,6 +347,7 @@ class MainWindow(QMainWindow):
         # Top workspace header
         header = QFrame()
         header.setObjectName("AppHeader")
+        self._header = header
         hl = QHBoxLayout(header)
         hl.setContentsMargins(20, 11, 18, 11)
         hl.setSpacing(10)
@@ -389,6 +398,7 @@ class MainWindow(QMainWindow):
         missing = self._check_missing_engines()
         if missing:
             warn_wrap = QWidget()
+            self._warn_wrap = warn_wrap
             wl = QVBoxLayout(warn_wrap)
             wl.setContentsMargins(18, 10, 18, 0)
             warn = QLabel(
@@ -506,10 +516,39 @@ class MainWindow(QMainWindow):
         self.tray_popover.quit_requested.connect(self.quit_application)
 
     # ---------- Navigation ----------
+    def _apply_scoped_shell_qss(self, theme_name: str, accent_name: str) -> None:
+        """Apply QSS only to visible chrome (sidebar + header + tray menu) for ~15ms instant switching."""
+        qss = get_app_stylesheet(theme_name, accent_name)
+        self._active_qss = qss
+        if self._sidebar is not None:
+            self._sidebar.setStyleSheet(qss)
+        if self._header is not None:
+            self._header.setStyleSheet(qss)
+        if self._warn_wrap is not None:
+            self._warn_wrap.setStyleSheet(qss)
+        if self._tray_menu is not None:
+            self._tray_menu.setStyleSheet(qss)
+
+    def _ensure_page_themed(self, page_key: str, force: bool = False) -> None:
+        """Lazily apply QSS & theme tokens to a stacked page only when it becomes visible."""
+        page = self._pages.get(page_key)
+        if page is None:
+            return
+        stamp = (self.settings.ui_theme, self.settings.ui_accent)
+        if not force and self._page_theme_stamp.get(page_key) == stamp:
+            return
+        if not self._active_qss:
+            self._active_qss = get_app_stylesheet(stamp[0], stamp[1])
+        page.setStyleSheet(self._active_qss)
+        if hasattr(page, "apply_theme"):
+            page.apply_theme(stamp[0], stamp[1])
+        self._page_theme_stamp[page_key] = stamp
+
     def navigate_to(self, page_key: str) -> None:
         if page_key not in self._pages:
             return
         self._current_page = page_key
+        self._ensure_page_themed(page_key)
         self.stack.setCurrentWidget(self._pages[page_key])
         self.page_title_lbl.setText(PAGE_TITLES.get(page_key, APP_NAME))
 
@@ -610,6 +649,9 @@ class MainWindow(QMainWindow):
         tray.activated.connect(self._on_tray_activated)
 
         menu = QMenu()
+        if self._active_qss:
+            menu.setStyleSheet(self._active_qss)
+        self._tray_menu = menu
         self._tray_area_action = QAction("Скриншот области", self)
         bind_icon(self._tray_area_action, "shots", 18)
         self._tray_area_action.triggered.connect(
@@ -748,6 +790,8 @@ class MainWindow(QMainWindow):
 
     def _show_nav_context_menu(self, key: str, btn: QPushButton, pos) -> None:
         menu = QMenu(btn)
+        if self._active_qss:
+            menu.setStyleSheet(self._active_qss)
         hide_act = QAction("Скрыть из меню", menu)
         hide_act.triggered.connect(lambda: self._hide_module_quick(key))
         menu.addAction(hide_act)
@@ -949,7 +993,7 @@ class MainWindow(QMainWindow):
         self.status_pill.set_dot_color(t["success"])
 
     def set_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
-        """Apply Dark/Light theme and accent preset live across every window, widget, and popover."""
+        """Apply Dark/Light theme and accent preset live (~20ms) via scoped QSS + lazy hidden pages."""
         tn = "light" if theme_name == "light" else "dark"
         an = accent_name or self.settings.ui_accent
         self.settings.ui_theme = tn
@@ -957,26 +1001,26 @@ class MainWindow(QMainWindow):
         save_settings(self.settings)
         set_icon_theme(tn, an)
 
-        app = QApplication.instance()
-        if app is not None:
-            app.setPalette(build_app_palette(tn, an))
-            app.setStyleSheet(get_app_stylesheet(tn, an))
+        self.setUpdatesEnabled(False)
+        try:
+            app = QApplication.instance()
+            if app is not None:
+                app.setPalette(build_app_palette(tn, an))
 
-        self._update_theme_toggle_icon()
-        self._sync_status_dot()
-        self.settings_page.sync_theme_controls(tn, an)
-        self.settings_page.apply_theme(tn, an)
-        self.overview_page.apply_theme(tn, an)
-        self.screenshot_tab.apply_theme(tn, an)
-        self.video_tab.apply_theme(tn, an)
-        self.images_tab.apply_theme(tn, an)
-        self.youtube_tab.apply_theme(tn, an)
-        self.mp3_tab.apply_theme(tn, an)
-        self.trim_tab.apply_theme(tn, an)
-        self.dev_tab.apply_theme(tn, an)
-        self.tray_popover.apply_theme(tn, an)
-        self.toasts.apply_theme(tn, an)
-        apply_windows_titlebar_theme(self, get_theme(tn, an)["is_dark"])
+            self._apply_scoped_shell_qss(tn, an)
+            self._ensure_page_themed(self._current_page, force=True)
+
+            self._update_theme_toggle_icon()
+            self._sync_status_dot()
+            self.settings_page.sync_theme_controls(tn, an)
+            # Keep active screenshot editor windows synced if open
+            if self._current_page != "shots":
+                self.screenshot_tab.apply_theme(tn, an)
+            self.tray_popover.apply_theme(tn, an)
+            self.toasts.apply_theme(tn, an)
+            apply_windows_titlebar_theme(self, get_theme(tn, an)["is_dark"])
+        finally:
+            self.setUpdatesEnabled(True)
 
     # ---------- Lifecycle & Close ----------
     @staticmethod

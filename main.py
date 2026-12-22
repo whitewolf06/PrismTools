@@ -76,7 +76,6 @@ def main() -> int:
     settings = load_settings()
     set_language(settings.ui_language)
     app.setPalette(build_app_palette(settings.ui_theme, settings.ui_accent))
-    app.setStyleSheet(get_app_stylesheet(settings.ui_theme, settings.ui_accent))
 
     icon_path = get_assets_dir() / "icon.ico"
     if icon_path.is_file():
