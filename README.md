@@ -1,4 +1,4 @@
-# PrismTools v0.14.6 — быстрый настольный мультитул для Windows / Fast Desktop Multitool for Windows
+# PrismTools v0.14.7 — быстрый настольный мультитул для Windows / Fast Desktop Multitool for Windows
 
 🌐 **Сайт / Website:** https://prismtools.gorbach-dev.ru · **Автор / Author:** https://gorbach-dev.ru
 

@@ -497,6 +497,170 @@ img {
   display: block;
 }
 
+/* ---------- Interactive Screenshot Zoom Lightbox ---------- */
+.pt-zoomable {
+  position: relative;
+  cursor: zoom-in;
+}
+
+.pt-zoom-hint {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: var(--wl-radius-sm);
+  border: var(--pt-border-w) solid var(--wl-palette-border);
+  background: color-mix(in srgb, var(--wl-bg-raised) 92%, transparent);
+  color: var(--wl-text);
+  box-shadow: 2px 2px 0 var(--pt-shadow-color);
+  font-family: var(--wl-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  opacity: 0.86;
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
+}
+
+.pt-zoomable:hover .pt-zoom-hint,
+.pt-zoomable:focus-visible .pt-zoom-hint {
+  opacity: 1;
+  transform: translate(-1px, -1px);
+  border-color: var(--pt-spot-green);
+}
+
+.pt-zoom-hint svg {
+  width: 0.92rem;
+  height: 0.92rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+dialog.pt-lightbox {
+  margin: auto;
+  padding: 0;
+  max-width: min(94vw, 1240px);
+  max-height: 92vh;
+  width: fit-content;
+  border: var(--pt-border-w) solid var(--wl-palette-border);
+  border-radius: var(--wl-radius-xl);
+  background: var(--wl-bg-raised);
+  color: var(--wl-text);
+  box-shadow: 4px 4px 0 var(--pt-shadow-color), 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+dialog.pt-lightbox::backdrop {
+  background: rgba(7, 10, 15, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+dialog.pt-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pt-lb-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pt-lb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pt-lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--pt-bezel-bg);
+  border-bottom: 1px solid #262e40;
+  color: #f1ede4;
+  font-family: var(--wl-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.pt-lb-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pt-lb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+}
+
+.pt-lb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--wl-radius-sm);
+  border: 1px solid #3c465d;
+  background: #1e2535;
+  color: #f1ede4;
+  font-family: var(--wl-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pt-lb-btn:hover {
+  background: var(--pt-spot-green);
+  border-color: var(--pt-spot-green);
+  color: #06140d;
+}
+
+.pt-lb-stage {
+  overflow: auto;
+  max-height: calc(92vh - 48px);
+  background: #0b0e14;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+}
+
+.pt-lb-img {
+  display: block;
+  max-width: calc(94vw - 1.5rem);
+  max-height: calc(92vh - 76px);
+  width: auto;
+  height: auto;
+  border-radius: var(--wl-radius);
+  cursor: zoom-in;
+  transition: transform 0.16s ease;
+}
+
+.pt-lb-stage.is-actual {
+  place-items: start;
+}
+
+.pt-lb-stage.is-actual .pt-lb-img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
 /* ---------- HUD Telemetry Plates (Tier-2 Tactile Elevation + Color Shadow Hover) ---------- */
 .pt-metrics {
   border-top: var(--pt-border-w) solid var(--pt-rule);

@@ -50,7 +50,76 @@
     });
   });
 
-  // 4. Live GitHub Releases API fetch (non-blocking)
+  // 4. Screenshot zoom lightbox (native <dialog> with Fit / 1:1 toggle)
+  var zoomTargets = document.querySelectorAll("[data-lightbox]");
+  if (zoomTargets.length) {
+    var isEnPage = (root.lang || "").toLowerCase().indexOf("en") === 0;
+    var dlg = document.createElement("dialog");
+    dlg.className = "pt-lightbox";
+    dlg.setAttribute("aria-label", isEnPage ? "Screenshot preview" : "Просмотр скриншота");
+    dlg.innerHTML =
+      '<div class="pt-lb-bar">' +
+      '  <span class="pt-lb-title" data-lb-title></span>' +
+      '  <div class="pt-lb-actions">' +
+      '    <button type="button" class="pt-lb-btn" data-lb-scale>1:1</button>' +
+      '    <button type="button" class="pt-lb-btn" data-lb-close aria-label="' + (isEnPage ? "Close" : "Закрыть") + '">✕</button>' +
+      "  </div>" +
+      "</div>" +
+      '<div class="pt-lb-stage" data-lb-stage><img class="pt-lb-img" data-lb-img alt=""></div>';
+    document.body.appendChild(dlg);
+
+    var lbTitle = dlg.querySelector("[data-lb-title]");
+    var lbStage = dlg.querySelector("[data-lb-stage]");
+    var lbImg = dlg.querySelector("[data-lb-img]");
+    var lbScale = dlg.querySelector("[data-lb-scale]");
+    var lbClose = dlg.querySelector("[data-lb-close]");
+
+    var setActual = function (actual) {
+      lbStage.classList.toggle("is-actual", actual);
+      lbScale.textContent = actual ? (isEnPage ? "Fit" : "Вписать") : "1:1";
+    };
+
+    var openLightbox = function (trigger) {
+      var img = trigger.tagName === "IMG" ? trigger : trigger.querySelector("img");
+      if (!img) return;
+      lbImg.src = img.currentSrc || img.getAttribute("src") || "";
+      lbImg.alt = img.alt || "";
+      lbTitle.textContent = trigger.getAttribute("data-lightbox-title") || img.alt || "PrismTools";
+      setActual(false);
+      if (typeof dlg.showModal === "function") {
+        dlg.showModal();
+      } else {
+        dlg.setAttribute("open", "");
+      }
+    };
+
+    zoomTargets.forEach(function (el) {
+      el.addEventListener("click", function () {
+        openLightbox(el);
+      });
+      el.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          openLightbox(el);
+        }
+      });
+    });
+
+    lbScale.addEventListener("click", function () {
+      setActual(!lbStage.classList.contains("is-actual"));
+    });
+    lbImg.addEventListener("click", function () {
+      setActual(!lbStage.classList.contains("is-actual"));
+    });
+    lbClose.addEventListener("click", function () {
+      dlg.close();
+    });
+    dlg.addEventListener("click", function (ev) {
+      if (ev.target === dlg) dlg.close();
+    });
+  }
+
+  // 5. Live GitHub Releases API fetch (non-blocking)
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
     headers: { Accept: "application/vnd.github+json" }
   })
