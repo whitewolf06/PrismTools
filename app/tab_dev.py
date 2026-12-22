@@ -42,7 +42,7 @@ from .config import AppSettings, save_settings
 from .hotkeys import get_hotkey_label
 from .i18n import tr
 from .icons import SkeuoIconLabel, bind_icon, get_icon
-from .styles import FlowLayout, SegmentedControl, get_theme, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, get_theme, make_card, make_divider, set_banner
 from .toast import show_toast
 
 
@@ -540,11 +540,7 @@ class DevPocketTab(QWidget):
         return w
 
     def _set_json_banner(self, text: str, kind: str = "normal") -> None:
-        names = {"normal": "BannerNormal", "success": "BannerSuccess", "error": "BannerError", "warning": "BannerWarning"}
-        self.json_banner.setText(text)
-        self.json_banner.setObjectName(names.get(kind, "BannerNormal"))
-        self.json_banner.style().unpolish(self.json_banner)
-        self.json_banner.style().polish(self.json_banner)
+        set_banner(self.json_banner, text, kind)
 
     def _paste_and_format_json(self) -> None:
         txt = QApplication.clipboard().text().strip()

@@ -12,12 +12,15 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 from app import config
 from app.main_window import MainWindow
 from app.hotkeys import GlobalHotkeyManager
 from app.screenshot_editor import ScreenshotEditorWindow
+from app.screenshot_capture import ScreenshotToast
+from app.color_picker import ColorPickedToast
 from app.styles import build_app_palette, load_legato_fonts
 from app.tab_settings import SettingsPage
 
@@ -159,6 +162,60 @@ def run(app, work, language, mode, export):
         sender.activity_logged.emit(key, name, tool, meta, hit)
     render(window, "home")
     initial_sidebar = sidebar.geometry()
+    page = window.settings_page
+    assert sidebar.update_panel.isHidden()
+    release = dict(has_update=True, latest_version="0.19.0", asset_name="PrismTools-Setup.exe",
+                   asset_url="https://example.invalid/setup.exe", html_url="https://example.invalid/release")
+    with patch("app.tab_settings.UpdateCheckWorker") as check, \
+            patch("app.tab_settings.UpdateDownloadWorker") as download, \
+            patch("app.tab_settings.show_toast"), patch("app.tab_settings.QDesktopServices.openUrl") as web:
+        check.return_value.repo = window.settings.update_repo
+        page.check_app_updates(silent=True)
+        check.return_value.check_finished.connect.call_args.args[0](True, release, "")
+        assert not sidebar.update_btn.isEnabled()
+        page._on_app_update_check_done()
+        render(window, "update")
+        for w, h in [(880, 620), (1096, 762)]:
+            window.resize(w, h)
+            render(window, f"update-{w}")
+            assert sidebar.update_panel.isVisible() and sidebar.update_btn.isEnabled()
+            assert sidebar.update_label.width() >= sidebar.update_label.sizeHint().width()
+            assert sidebar.root_button.geometry().bottom() < sidebar.height()
+            assert all(b.isVisible() and b.geometry().bottom() < sidebar.update_panel.y()
+                       for b in sidebar.tools.values())
+        sidebar.update_btn.click()
+        page.install_app_upd_btn.click()
+        download.assert_called_once()
+        download.return_value.start.assert_called_once()
+        page._on_app_update_dl_progress(36, "36%")
+        assert "36%" in sidebar.update_btn.text() and not sidebar.update_btn.isEnabled()
+        page._on_app_update_downloaded(False, "", "Test")
+        page._on_app_update_dl_done()
+        assert sidebar.update_btn.isEnabled()
+        page._on_app_update_checked(True, dict(release, asset_url=""), "", False)
+        sidebar.update_btn.click()
+        web.assert_called_once()
+        page._on_app_update_checked(True, dict(release, has_update=False), "", False)
+        assert sidebar.update_panel.isHidden()
+    window.navigate_to("shots")
+    shots = window.screenshot_tab
+    for kind in ("success", "normal", "warning", "error", "success"):
+        shots._set_banner("Скопировано в буфер обмена ✓  Можно вставлять (Ctrl+V)", kind)
+        settle()
+        if kind != "normal":
+            margins = shots.status_banner.contentsMargins()
+            assert min(margins.left(), margins.right()) >= 12 and min(margins.top(), margins.bottom()) >= 8
+        else:
+            assert shots.status_banner.contentsMargins().left() == 0
+    render(window, "clipboard")
+    for card, name in ((ScreenshotToast(home.grab(), str(work), mode, "cyan"), "screenshot-toast"),
+                       (ColorPickedToast(QColor("#7851EE"), "hsl", mode, "cyan"), "color-toast")):
+        card.show_on_screen()
+        render(card, name)
+        card.close()
+    shots._set_banner("")
+    window.navigate_to("overview")
+    settle()
     assert home.activity_layout.count()==5
     home.activity_layout.itemAt(0).widget().click()
     hit.assert_called_once_with()
@@ -251,6 +308,9 @@ def run(app, work, language, mode, export):
     editor = ScreenshotEditorWindow(home.grab(), str(work), mode, "cyan", parent=window)
     editor.show()
     render(editor, "editor")
+    editor._set_status("Скопировано в буфер обмена ✓  Можно вставлять (Ctrl+V)", "success")
+    render(editor, "editor-copied")
+    assert editor.status_lbl.contentsMargins().left() >= 12
     assert all(not b.icon().isNull() for b in editor._tool_buttons.values())
     editor.close()
     home.key_box.findChild(QPushButton).click()

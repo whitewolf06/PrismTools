@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -471,7 +471,6 @@ def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> s
     check_url = _ensure_check_icon(t["name"], t["accent_name"]).as_posix()
 
     violet = "#c19af8" if t["is_dark"] else "#7444bd"
-    violet_text = "#211238" if t["is_dark"] else "#ffffff"
     violet_bg = "#2b233d" if t["is_dark"] else "#f5efff"
     violet_edge = "#60517b" if t["is_dark"] else "#d6c5ef"
     qss = f"""
@@ -674,37 +673,33 @@ QLabel#KbdPill {{
 QLabel#BannerNormal {{
     color: {t["text_2"]};
     background-color: transparent;
+    padding: 3px 0;
     font-size: 13px;
+}}
+
+QLabel#BannerSuccess, QLabel#BannerError, QLabel#BannerWarning {{
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 500;
 }}
 
 QLabel#BannerSuccess {{
     color: {t["ok_text"]};
     background-color: {t["success_soft"]};
     border: 1px solid {t["success_border"]};
-    border-radius: 9px;
-    padding: 8px 12px;
-    font-size: 13px;
-    font-weight: 500;
 }}
 
 QLabel#BannerError {{
     color: {t["err_text"]};
     background-color: {t["danger_soft"]};
     border: 1px solid {t["danger_border"]};
-    border-radius: 9px;
-    padding: 8px 12px;
-    font-size: 13px;
-    font-weight: 500;
 }}
 
 QLabel#BannerWarning {{
     color: {t["warn_text"]};
     background-color: {t["warn_soft"]};
     border: 1px solid {t["warn_border"]};
-    border-radius: 9px;
-    padding: 8px 12px;
-    font-size: 13px;
-    font-weight: 500;
 }}
 
 /* ---------- Inputs & Selects (Crisp Matte Wells) ---------- */
@@ -1290,7 +1285,9 @@ QPushButton#QuickButton, QPushButton#ShotQuick, QPushButton#RecordQuick {{
 QPushButton#ShotQuick, QPushButton#RecordQuick {{
     color: {t["on_accent"]}; background: {t["accent"]}; font-weight: 600; border: 1px solid transparent;
 }}
-QPushButton#RecordQuick {{ background: {violet}; color: {violet_text}; }}
+QPushButton#RecordQuick {{ background: #693bad; color: #ffffff; }}
+QPushButton#RecordQuick:hover, QPushButton#RecordQuick:focus {{ background: #7748bb; color: #ffffff; }}
+QPushButton#RecordQuick:pressed {{ background: #532e91; }}
 QPushButton#ShotQuick:hover, QPushButton#RecordQuick:hover, QPushButton#QuickButton:hover {{
     border-color: {t["text"]};
 }}
@@ -1387,6 +1384,19 @@ class TactileCard(QFrame):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(body, r, r)
         p.end()
+
+
+def set_banner(label: QLabel, text: str, kind: str = "normal") -> None:
+    name = {"success": "BannerSuccess", "warning": "BannerWarning", "error": "BannerError"}.get(
+        kind, "BannerNormal"
+    )
+    if label.objectName() != name:
+        label.setObjectName(name)
+        label.style().unpolish(label)
+        label.style().polish(label)
+        # Polishing alone updates the background but leaves QLabel's old content margins.
+        QApplication.sendEvent(label, QEvent(QEvent.Type.StyleChange))
+    label.setText(text)
 
 
 def make_card(parent: QWidget | None = None, interactive: bool = False) -> QFrame:
@@ -1721,7 +1731,9 @@ class SegmentedControl(QFrame):
 
     def set_button_icon(self, key: str, name: str) -> None:
         from .icons import bind_icon
-        bind_icon(self._buttons[key], name, 18)
+        btn = self._buttons[key]
+        btn.setText("  " + btn.text().lstrip())
+        bind_icon(btn, name, 18)
 
     def value(self) -> str:
         return self._value

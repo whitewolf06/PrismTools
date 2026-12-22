@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from .config import make_unique_path, open_in_explorer, safe_is_file
 from .i18n import tr
+from .icons import bind_icon
 from .styles import get_theme, load_legato_fonts
 
 
@@ -458,8 +459,8 @@ class ScreenshotToast(QWidget):
         self.card.setGraphicsEffect(shadow)
 
         layout = QVBoxLayout(self.card)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(12)
 
         # Header row: status + size + close button
         top = QHBoxLayout()
@@ -469,15 +470,16 @@ class ScreenshotToast(QWidget):
             "Сохранено и скопировано ✓" if self._saved_path else "Скопировано в буфер ✓"
         )
         self.status_lbl.setObjectName("ToastStatus")
-        top.addWidget(self.status_lbl)
-
-        top.addStretch()
+        self.status_lbl.setWordWrap(True)
+        top.addWidget(self.status_lbl, 1)
 
         dim_lbl = QLabel(f"{self._pixmap.width()} × {self._pixmap.height()}")
         dim_lbl.setObjectName("ToastMeta")
         top.addWidget(dim_lbl)
 
-        close_btn = QPushButton("✕")
+        close_btn = QPushButton()
+        bind_icon(close_btn, "close", 16, "action")
+        close_btn.setAccessibleName("Закрыть")
         close_btn.setObjectName("ToastClose")
         close_btn.setFixedSize(24, 24)
         close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -527,7 +529,7 @@ class ScreenshotToast(QWidget):
         layout.addLayout(btns)
 
         outer.addWidget(self.card)
-        self.setFixedWidth(366)
+        self.setFixedWidth(388)
 
     def _apply_theme_style(self) -> None:
         t = get_theme(self._theme_name, self._accent_name)

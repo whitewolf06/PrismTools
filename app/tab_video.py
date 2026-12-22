@@ -43,7 +43,7 @@ from .config import (
 from .errors import translate_ffmpeg_error
 from .hotkeys import get_hotkey_label
 from .icons import SkeuoIconLabel, bind_icon
-from .tool_controls import CaptureBar, FileLabel, SourcePicker, icon_action
+from .tool_controls import CaptureBar, FileLabel, ResultActions, SourcePicker, icon_action
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .screen_recorder import (
     FloatingRecorderBar,
@@ -53,6 +53,7 @@ from .screen_recorder import (
     compute_even_capture_rect,
 )
 from .styles import (
+    set_banner,
     TechnicalLogSection,
     get_theme,
     make_card,
@@ -649,6 +650,8 @@ class VideoStudioTab(QWidget):
         self.comp_progress.setValue(0)
         self.comp_progress.setTextVisible(False)
         pc.addWidget(self.comp_progress)
+        self.results = ResultActions()
+        pc.addWidget(self.results)
         lay.addWidget(prog_card)
         prog_card.hide()
 
@@ -670,12 +673,6 @@ class VideoStudioTab(QWidget):
         act.addWidget(self.cancel_compress_btn)
 
         act.addStretch()
-
-        self.open_result_file_btn = QPushButton("Открыть файл")
-        self.open_result_file_btn.setObjectName("SoftButton")
-        self.open_result_file_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_result_file_btn.clicked.connect(self._open_last_result_file)
-        act.addWidget(self.open_result_file_btn)
 
         lay.addLayout(act)
 
@@ -941,17 +938,8 @@ class VideoStudioTab(QWidget):
         self.rec_stop_btn.setVisible(busy)
 
     def _set_rec_banner(self, text: str, kind: str = "normal") -> None:
-        mapping = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.rec_status_banner.show()
-        self.rec_status_banner.setText(text)
-        self.rec_status_banner.setObjectName(mapping.get(kind, "BannerNormal"))
-        self.rec_status_banner.style().unpolish(self.rec_status_banner)
-        self.rec_status_banner.style().polish(self.rec_status_banner)
+        set_banner(self.rec_status_banner, text, kind)
 
     def open_recordings_folder(self) -> None:
         folder = Path(self.settings.get_recordings_dir())
@@ -1107,6 +1095,7 @@ class VideoStudioTab(QWidget):
     def _choose_another_video(self):
         self._src_video_path = ""
         self._last_output_path = ""
+        self.results.clear()
         self.comp_progress_card.hide()
         self.comp_tech_log.hide()
         self._update_compress_controls()
@@ -1125,6 +1114,7 @@ class VideoStudioTab(QWidget):
         self.src_meta_pill.setText(f"{format_file_size(p.stat().st_size)} · анализ…")
         self.comp_progress.setValue(0)
         self.comp_pct_lbl.setText("0%")
+        self.results.clear()
         self.comp_progress_card.hide()
         self.comp_tech_log.hide()
         self._update_compress_controls()
@@ -1171,6 +1161,8 @@ class VideoStudioTab(QWidget):
         self.comp_tech_log.clear()
         self.comp_progress.setValue(0)
         self.comp_pct_lbl.setText("0%")
+        self._last_output_path = ""
+        self.results.clear()
         self._set_comp_banner("Запуск обработки видео…", "normal")
 
         worker = VideoCompressWorker(
@@ -1210,6 +1202,7 @@ class VideoStudioTab(QWidget):
     ) -> None:
         if ok and out_path:
             self._last_output_path = out_path
+            self.results.finish(out_path)
             p = Path(out_path)
             if src_bytes > 0 and out_bytes > 0:
                 diff_pct = int(round((1.0 - out_bytes / src_bytes) * 100))
@@ -1253,17 +1246,8 @@ class VideoStudioTab(QWidget):
         self._update_compress_controls()
 
     def _set_comp_banner(self, text: str, kind: str = "normal") -> None:
-        mapping = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.comp_progress_card.show()
-        self.comp_status_lbl.setText(text)
-        self.comp_status_lbl.setObjectName(mapping.get(kind, "BannerNormal"))
-        self.comp_status_lbl.style().unpolish(self.comp_status_lbl)
-        self.comp_status_lbl.style().polish(self.comp_status_lbl)
+        set_banner(self.comp_status_lbl, text, kind)
 
     def _update_compress_controls(self) -> None:
         busy = self.is_compressing()
@@ -1276,7 +1260,6 @@ class VideoStudioTab(QWidget):
         self.trim_video_btn.setVisible(self.settings.is_module_enabled("video_trim"))
         self.run_compress_btn.setVisible(has_file and not busy)
         self.cancel_compress_btn.setVisible(busy)
-        self.open_result_file_btn.setVisible(not busy and safe_is_file(self._last_output_path))
         self.open_result_dir_btn.setToolTip(self._video_folder())
         self.open_result_dir_btn.setEnabled(bool(self._video_folder()))
 
@@ -1284,10 +1267,6 @@ class VideoStudioTab(QWidget):
         if self.settings.video_output_mode == "source":
             return str(Path(self._src_video_path).parent) if self._src_video_path else ""
         return self.settings.get_video_out_dir()
-
-    def _open_last_result_file(self) -> None:
-        if self._last_output_path and safe_is_file(self._last_output_path):
-            self._open_file_native(self._last_output_path)
 
     def _open_video_out_folder(self) -> None:
         if self._video_folder():

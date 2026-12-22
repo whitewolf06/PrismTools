@@ -180,10 +180,10 @@ class MainWindow(QMainWindow):
         def _notify(ver: str) -> None:
             self.toasts.show_toast(
                 f"Доступно обновление {APP_NAME} v{ver}",
-                "Откройте «Настройки → Обновления», чтобы скачать и установить.",
+                "Подробности доступны в настройках.",
                 kind="info",
                 duration_ms=7500,
-                action_label="Обновить",
+                action_label="Подробнее",
                 on_action=lambda: (self.navigate_to("settings"), self.settings_page.focus_section("updates")),
             )
 
@@ -387,6 +387,8 @@ class MainWindow(QMainWindow):
         self.settings_page.screenshots_dir_changed.connect(self.screenshot_tab.reload_library)
         self.settings_page.storage_paths_changed.connect(self.media_library.notify_changed)
         self.settings_page.yt_dlp_version_changed.connect(self.sidebar.set_yt_dlp_version)
+        self.settings_page.app_update_changed.connect(self.sidebar.show_update)
+        self.sidebar.update_requested.connect(self.settings_page.start_app_update)
         self.settings_page.quit_for_update_requested.connect(self.quit_application)
 
     def _connect_tray_popover(self) -> None:

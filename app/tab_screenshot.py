@@ -36,7 +36,7 @@ from .screenshot_capture import (
     save_pixmap_to_folder,
 )
 from .screenshot_editor import ScreenshotEditorWindow
-from .styles import SegmentedControl, get_theme, make_card
+from .styles import SegmentedControl, get_theme, make_card, set_banner
 from .toast import show_toast
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
@@ -247,18 +247,9 @@ class ScreenshotTab(QWidget):
             self._clear_path_warning()
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.status_banner.setToolTip("")
-        self.status_banner.setText(text)
+        set_banner(self.status_banner, text, kind)
         self.status_banner.setVisible(bool(text))
-        self.status_banner.setObjectName(names.get(kind, "BannerNormal"))
-        self.status_banner.style().unpolish(self.status_banner)
-        self.status_banner.style().polish(self.status_banner)
 
     def _clear_path_warning(self) -> None:
         if self.status_banner.toolTip():

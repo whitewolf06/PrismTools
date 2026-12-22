@@ -39,8 +39,8 @@ from .config import (
 )
 from .icons import SkeuoIconLabel, bind_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
-from .styles import FlowLayout, SegmentedControl, make_card
-from .tool_controls import FileLabel, SourcePicker, remove_action
+from .styles import FlowLayout, SegmentedControl, make_card, set_banner
+from .tool_controls import FileLabel, ResultActions, SourcePicker, remove_action
 from .toast import show_toast
 
 RESIZE_OPTIONS: list[tuple[int, str]] = [
@@ -508,6 +508,8 @@ class ImageConverterTab(QWidget):
         self.progress.setValue(0)
         self.progress.setTextVisible(False)
         pc.addWidget(self.progress)
+        self.results = ResultActions()
+        pc.addWidget(self.results)
         root.addWidget(prog_card)
         prog_card.hide()
 
@@ -700,6 +702,7 @@ class ImageConverterTab(QWidget):
             self.table.setItem(row, 2, QTableWidgetItem("Ожидание"))
         self.progress.setValue(0)
         self.pct_lbl.setText("0%")
+        self.results.clear()
         self._set_banner("Запуск пакетной обработки изображений…", "normal")
 
         worker = ImageConvertWorker(
@@ -730,6 +733,7 @@ class ImageConverterTab(QWidget):
             self.table.setItem(idx, 2, QTableWidgetItem(msg))
         if state == "done" and out_path:
             self._completed.add(idx)
+            self.results.add_file(out_path)
             self.media_created.emit("img", out_path)
 
     def _on_progress(self, pct: int, text: str) -> None:
@@ -747,6 +751,7 @@ class ImageConverterTab(QWidget):
         last_file: str,
         last_dir: str,
     ) -> None:
+        self.results.finish(last_file)
         if last_dir:
             self._last_result_dir = last_dir
 
@@ -808,17 +813,8 @@ class ImageConverterTab(QWidget):
         self._update_controls()
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
-        mapping = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.progress_card.show()
-        self.status_lbl.setText(text)
-        self.status_lbl.setObjectName(mapping.get(kind, "BannerNormal"))
-        self.status_lbl.style().unpolish(self.status_lbl)
-        self.status_lbl.style().polish(self.status_lbl)
+        set_banner(self.status_lbl, text, kind)
 
     def _update_controls(self) -> None:
         busy = self.is_busy()

@@ -38,7 +38,7 @@ from .config import (
     save_settings,
 )
 from .icons import SkeuoIconLabel, bind_icon
-from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card
+from .styles import FlowLayout, SegmentedControl, TechnicalLogSection, make_card, set_banner
 from .tool_controls import icon_action
 from .toast import show_toast
 from .workers import (
@@ -348,6 +348,13 @@ class YouTubeTab(QWidget):
         self.open_file_btn.setVisible(False)
         actions.addWidget(self.open_file_btn)
 
+        self.reveal_btn = QPushButton("  В папке")
+        self.reveal_btn.setObjectName("SmallButton")
+        bind_icon(self.reveal_btn, "open_folder", 18)
+        self.reveal_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reveal_btn.clicked.connect(lambda: self._open_downloaded_file(reveal=True))
+        actions.addWidget(self.reveal_btn)
+
         self.redownload_btn = QPushButton("Скачать заново")
         bind_icon(self.redownload_btn, "again", 17, variant="action")
         self.redownload_btn.setObjectName("SmallButton")
@@ -619,17 +626,8 @@ class YouTubeTab(QWidget):
         pass
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.status_card.show()
-        self.banner_label.setText(text)
-        self.banner_label.setObjectName(names.get(kind, "BannerNormal"))
-        self.banner_label.style().unpolish(self.banner_label)
-        self.banner_label.style().polish(self.banner_label)
+        set_banner(self.banner_label, text, kind)
 
     def _paste_from_clipboard(self) -> None:
         text = QApplication.clipboard().text().strip()
@@ -828,9 +826,12 @@ class YouTubeTab(QWidget):
             and safe_is_file(self._last_downloaded_file)
         )
 
-    def _open_downloaded_file(self) -> None:
+    def _open_downloaded_file(self, *, reveal=False) -> None:
         if safe_is_file(self._last_downloaded_file):
-            open_file_default(self._last_downloaded_file)
+            if reveal:
+                open_in_explorer(self._last_downloaded_file, select_file=True)
+            else:
+                open_file_default(self._last_downloaded_file)
         else:
             # File was moved or deleted externally -> revert button back to "Скачать"
             self._last_downloaded_file = ""
@@ -857,6 +858,8 @@ class YouTubeTab(QWidget):
 
         self.download_btn.setVisible(not already_done)
         self.download_btn.setEnabled(not busy and has_url)
+        self.reveal_btn.setVisible(already_done)
+        self.reveal_btn.setToolTip(self._last_downloaded_file)
         self.open_file_btn.setVisible(already_done)
         self.open_file_btn.setEnabled(already_done)
         self.redownload_btn.setVisible(already_done)

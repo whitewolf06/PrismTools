@@ -53,6 +53,7 @@ from .i18n import tr
 from .icons import SkeuoIconLabel, bind_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
 from .styles import (
+    set_banner,
     FlowLayout,
     SegmentedControl,
     TechnicalLogSection,
@@ -61,7 +62,7 @@ from .styles import (
     make_card,
     make_divider,
 )
-from .tool_controls import FileLabel, SourcePicker
+from .tool_controls import FileLabel, ResultActions, SourcePicker
 from .tab_video import VideoCompressWorker
 from .toast import show_toast
 from .workers import (
@@ -790,6 +791,8 @@ class MediaTrimTab(QWidget):
         self.progress_bar.setValue(0)
         self.progress_bar.setTextVisible(False)
         pr_layout.addWidget(self.progress_bar)
+        self.results = ResultActions()
+        pr_layout.addWidget(self.results)
         root.addWidget(prog_card)
         prog_card.hide()
 
@@ -935,17 +938,8 @@ class MediaTrimTab(QWidget):
         save_settings(self.settings)
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.progress_card.setVisible(bool(text))
-        self.status_label.setText(text)
-        self.status_label.setObjectName(names.get(kind, "BannerNormal"))
-        self.status_label.style().unpolish(self.status_label)
-        self.status_label.style().polish(self.status_label)
+        set_banner(self.status_label, text, kind)
 
     def _set_drop_active(self, active: bool) -> None:
         if self.file_card.property("dragActive") != active:
@@ -1024,6 +1018,7 @@ class MediaTrimTab(QWidget):
         self._end_ms = 0
         self._custom_name_edited = False
         self._last_saved_file = ""
+        self.results.clear()
 
         self.source.mode.set_value("files", emit=True)
         self._has_audio = True
@@ -1070,7 +1065,7 @@ class MediaTrimTab(QWidget):
                 self._apply_duration(duration_ms)
 
         self.timeline.set_waveform(peaks)
-        if not self.is_busy():
+        if not self.is_busy() and not self._last_saved_file:
             self._set_banner("" if self.video and not has_audio else error_msg, "warning")
         self._update_controls_state()
 
@@ -1289,6 +1284,8 @@ class MediaTrimTab(QWidget):
         self.progress_bar.setValue(0)
         self.tech_log.show()
         self.tech_log.clear()
+        self._last_saved_file = ""
+        self.results.clear()
         self._set_banner("Вырезаем и сохраняем фрагмент...", "normal")
 
         output_name = self.output_name_edit.text().strip()
@@ -1333,6 +1330,7 @@ class MediaTrimTab(QWidget):
             show_toast("Сохранение фрагмента отменено", kind="warning", duration_ms=2600)
         elif success:
             self._last_saved_file = output_path
+            self.results.finish(output_path)
             self.progress_bar.setValue(100)
             self.percent_label.setText("100%")
             self._set_banner(message, "success")

@@ -46,6 +46,7 @@ from .screenshot_capture import (
     save_pixmap_to_folder,
 )
 from .styles import (
+    set_banner,
     apply_windows_titlebar_theme,
     get_app_stylesheet,
     get_theme,
@@ -848,6 +849,7 @@ class ScreenshotEditorWindow(QMainWindow):
         sz = pixmap.size()
         self.status_lbl = QLabel(f"{sz.width()} × {sz.height()} px  •  Ctrl+C копировать • Ctrl+Enter копировать и закрыть")
         self.status_lbl.setObjectName("BannerNormal")
+        self.status_lbl.setWordWrap(True)
         f_layout.addWidget(self.status_lbl, stretch=1)
 
         self.save_as_btn = QPushButton("Сохранить как…")
@@ -948,16 +950,7 @@ class ScreenshotEditorWindow(QMainWindow):
         )
 
     def _set_status(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
-        self.status_lbl.setText(text)
-        self.status_lbl.setObjectName(names.get(kind, "BannerNormal"))
-        self.status_lbl.style().unpolish(self.status_lbl)
-        self.status_lbl.style().polish(self.status_lbl)
+        set_banner(self.status_lbl, text, kind)
 
     def _select_tool(self, tool_key: str) -> None:
         self.canvas.set_tool(tool_key)

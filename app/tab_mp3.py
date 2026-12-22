@@ -35,8 +35,8 @@ from .config import (
 )
 from .icons import SkeuoIconLabel, bind_icon
 from .media_library import MediaItem, MediaLibraryService, format_file_size
-from .tool_controls import SourcePicker, FileLabel, remove_action
-from .styles import FlowLayout, TechnicalLogSection, get_theme, make_card
+from .tool_controls import FileLabel, ResultActions, SourcePicker, remove_action
+from .styles import FlowLayout, TechnicalLogSection, get_theme, make_card, set_banner
 from .toast import show_toast
 from .workers import AudioExtractWorker
 
@@ -293,6 +293,8 @@ class VideoToMp3Tab(QWidget):
         self.progress_bar.setValue(0)
         self.progress_bar.setTextVisible(False)
         prog_layout.addWidget(self.progress_bar)
+        self.results = ResultActions()
+        prog_layout.addWidget(self.results)
         root.addWidget(prog_card)
         prog_card.hide()
 
@@ -317,11 +319,11 @@ class VideoToMp3Tab(QWidget):
 
         self.trim_result_btn = QPushButton("Нарезать…")
         bind_icon(self.trim_result_btn, "cut", 17, variant="action")
-        self.trim_result_btn.setObjectName("SoftButton")
+        self.trim_result_btn.setObjectName("SmallButton")
         self.trim_result_btn.setToolTip("Открыть готовый MP3 в «Нарезке аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.trim_result_btn.clicked.connect(self._send_result_to_trim)
-        actions.addWidget(self.trim_result_btn)
+        self.results.row.addWidget(self.trim_result_btn)
 
         root.addLayout(actions)
 
@@ -430,17 +432,8 @@ class VideoToMp3Tab(QWidget):
         save_settings(self.settings)
 
     def _set_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
         self.progress_card.show()
-        self.status_label.setText(text)
-        self.status_label.setObjectName(names.get(kind, "BannerNormal"))
-        self.status_label.style().unpolish(self.status_label)
-        self.status_label.style().polish(self.status_label)
+        set_banner(self.status_label, text, kind)
 
     # Drag & Drop anywhere on the page
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
@@ -605,6 +598,7 @@ class VideoToMp3Tab(QWidget):
                 item.setForeground(self._status_color("idle"))
                 item.setToolTip("")
 
+        self.results.clear()
         self._last_result_file = ""
         self._last_result_dir = ""
         self.progress_bar.setRange(0, 100)
@@ -661,6 +655,7 @@ class VideoToMp3Tab(QWidget):
             item.setForeground(self._status_color("done"))
             item.setToolTip(f"Сохранено: {output_path}")
             if output_path:
+                self.results.add_file(output_path)
                 self.media_created.emit("mp3", output_path)
         elif state == "cancelled":
             item.setText("Отменено")
@@ -686,6 +681,7 @@ class VideoToMp3Tab(QWidget):
         last_file: str,
         last_dir: str,
     ) -> None:
+        self.results.finish(last_file)
         self._last_result_file = last_file
         self._last_result_dir = last_dir
 
@@ -772,8 +768,9 @@ class VideoToMp3Tab(QWidget):
         return self._worker is not None
 
     def _send_result_to_trim(self) -> None:
-        if safe_is_file(self._last_result_file):
-            self.send_to_trim_requested.emit(self._last_result_file)
+        selected = self.results.selected_file()
+        if selected:
+            self.send_to_trim_requested.emit(selected)
 
     def _output_dir(self):
         if self.settings.mp3_output_mode == "source":
@@ -817,4 +814,4 @@ class VideoToMp3Tab(QWidget):
 
     def update_result_actions(self):
         self.trim_result_btn.setVisible(self.settings.is_module_enabled("trim")
-                                        and not self.is_busy() and safe_is_file(self._last_result_file))
+                                        and not self.is_busy() and self.results.files.count() > 0)

@@ -44,7 +44,7 @@ from .hotkeys import (
 from .i18n import LANGUAGE_OPTIONS
 from .icons import SkeuoIconLabel, get_icon
 from .screenshot_capture import format_screenshot_filename
-from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider
+from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider, set_banner
 from .toast import show_toast
 from .updater import (
     UpdateCheckWorker,
@@ -107,6 +107,7 @@ class SettingsPage(QWidget):
     storage_paths_changed = Signal()
     yt_dlp_version_changed = Signal(str)
     quit_for_update_requested = Signal()
+    app_update_changed = Signal(str, bool, bool, int)  # version, asset, checking, progress (-1 if idle)
     open_changelog_requested = Signal()
     open_modules_requested = Signal()
 
@@ -1035,7 +1036,7 @@ class SettingsPage(QWidget):
         self.install_app_upd_btn = QPushButton("Скачать и установить")
         self.install_app_upd_btn.setObjectName("PrimaryButton")
         self.install_app_upd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.install_app_upd_btn.clicked.connect(self._download_and_install_update)
+        self.install_app_upd_btn.clicked.connect(self.start_app_update)
         self.install_app_upd_btn.setVisible(False)
         upd_btn_row.addWidget(self.install_app_upd_btn)
 
@@ -1327,7 +1328,12 @@ class SettingsPage(QWidget):
         self.settings.yt_cookies_file = self.yt_cookies_file_edit.text().strip()
         self.settings.update_auto_check = self.upd_auto_switch.isChecked()
         raw_repo = self.upd_repo_edit.text().strip()
-        self.settings.update_repo = normalize_github_repo(raw_repo) or raw_repo
+        new_repo = normalize_github_repo(raw_repo) or raw_repo
+        if new_repo != self.settings.update_repo:
+            self.settings.update_repo = new_repo
+            self._latest_release_info = {}
+            self._set_app_upd_banner("")
+            self._sync_app_update_actions()
         save_settings(self.settings)
         self.settings_updated.emit()
 
@@ -1512,16 +1518,7 @@ class SettingsPage(QWidget):
         self.yt_dlp_version_changed.emit(version)
 
     def _set_yt_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
-        self.yt_update_banner.setText(text)
-        self.yt_update_banner.setObjectName(names.get(kind, "BannerNormal"))
-        self.yt_update_banner.style().unpolish(self.yt_update_banner)
-        self.yt_update_banner.style().polish(self.yt_update_banner)
+        set_banner(self.yt_update_banner, text, kind)
         self.yt_update_banner.setVisible(bool(text))
 
     def _start_yt_dlp_update(self) -> None:
@@ -1573,20 +1570,27 @@ class SettingsPage(QWidget):
 
     # ---------- PrismTools GitHub Releases Auto-Updater ----------
     def _set_app_upd_banner(self, text: str, kind: str = "normal") -> None:
-        names = {
-            "normal": "BannerNormal",
-            "success": "BannerSuccess",
-            "error": "BannerError",
-            "warning": "BannerWarning",
-        }
-        self.app_upd_banner.setText(text)
-        self.app_upd_banner.setObjectName(names.get(kind, "BannerNormal"))
-        self.app_upd_banner.style().unpolish(self.app_upd_banner)
-        self.app_upd_banner.style().polish(self.app_upd_banner)
+        set_banner(self.app_upd_banner, text, kind)
         self.app_upd_banner.setVisible(bool(text))
 
+    def _sync_app_update_actions(self) -> None:
+        info = self._latest_release_info
+        checking = self._app_update_check_worker is not None
+        downloading = self._app_update_dl_worker is not None
+        available = bool(info.get("has_update"))
+        has_asset = bool(info.get("asset_url"))
+        has_page = bool(info.get("html_url"))
+        version = str(info.get("latest_version") or "") if available and (has_asset or has_page) else ""
+        self.check_app_upd_btn.setEnabled(not checking and not downloading)
+        self.install_app_upd_btn.setVisible(available and has_asset)
+        self.install_app_upd_btn.setEnabled(not checking and not downloading)
+        self.open_release_btn.setVisible(has_page)
+        self.upd_repo_edit.setEnabled(not downloading)
+        self.app_upd_progress.setVisible(downloading)
+        self.app_update_changed.emit(version, has_asset, checking, self.app_upd_progress.value() if downloading else -1)
+
     def check_app_updates(self, silent: bool = False, on_available=None) -> None:
-        if self._app_update_check_worker is not None and self._app_update_check_worker.isRunning():
+        if self._app_update_check_worker is not None or self._app_update_dl_worker is not None:
             return
         repo = normalize_github_repo(self.upd_repo_edit.text() or self.settings.update_repo)
         if not repo:
@@ -1598,7 +1602,6 @@ class SettingsPage(QWidget):
             return
 
         if not silent:
-            self.check_app_upd_btn.setEnabled(False)
             self.check_app_upd_btn.setText("Проверка…")
             self._set_app_upd_banner(f"Проверяем релизы в {repo}…", "normal")
 
@@ -1608,6 +1611,7 @@ class SettingsPage(QWidget):
         )
         w.finished.connect(self._on_app_update_check_done)
         self._app_update_check_worker = w
+        self._sync_app_update_actions()
         w.start()
 
     def _on_app_update_checked(
@@ -1618,6 +1622,9 @@ class SettingsPage(QWidget):
         silent: bool,
         on_available=None,
     ) -> None:
+        worker = self._app_update_check_worker
+        if worker is not None and worker.repo != normalize_github_repo(self.upd_repo_edit.text()):
+            return  # Ignore a response from a previously configured repository.
         if not ok:
             if not silent:
                 self._set_app_upd_banner(err, "error")
@@ -1627,11 +1634,9 @@ class SettingsPage(QWidget):
         self._latest_release_info = info
         latest_ver = info.get("latest_version", "")
         has_upd = bool(info.get("has_update"))
-        self.open_release_btn.setVisible(bool(info.get("html_url")))
+        self._sync_app_update_actions()
 
         if has_upd:
-            has_asset = bool(info.get("asset_url"))
-            self.install_app_upd_btn.setVisible(has_asset)
             self.install_app_upd_btn.setText(f"Скачать и установить v{latest_ver}")
             summary = f"Доступна новая версия {APP_NAME} v{latest_ver} (установлена v{APP_VERSION})."
             self._set_app_upd_banner(summary, "success")
@@ -1640,11 +1645,11 @@ class SettingsPage(QWidget):
             elif not silent:
                 show_toast(
                     f"Доступно обновление v{latest_ver}",
-                    "Нажмите «Скачать и установить» в разделе Обновления.",
+                    "Подробности доступны в настройках.",
                     kind="info",
                 )
         else:
-            self.install_app_upd_btn.setVisible(False)
+            self._set_app_upd_banner("")
             if not silent:
                 msg = f"Установлена актуальная версия {APP_NAME} v{APP_VERSION}."
                 self._set_app_upd_banner(msg, "success")
@@ -1652,11 +1657,12 @@ class SettingsPage(QWidget):
 
     def _on_app_update_check_done(self) -> None:
         self._app_update_check_worker = None
-        self.check_app_upd_btn.setEnabled(True)
+        self._sync_app_update_actions()
         self.check_app_upd_btn.setText("Проверить обновления")
 
-    def _download_and_install_update(self) -> None:
-        if self._app_update_dl_worker is not None and self._app_update_dl_worker.isRunning():
+    def start_app_update(self) -> None:
+        if (self._app_update_dl_worker is not None or self._app_update_check_worker is not None
+                or not self._latest_release_info.get("has_update")):
             return
         asset_url = str(self._latest_release_info.get("asset_url") or "")
         asset_name = str(self._latest_release_info.get("asset_name") or "")
@@ -1664,10 +1670,7 @@ class SettingsPage(QWidget):
             self._open_latest_release_page()
             return
 
-        self.install_app_upd_btn.setEnabled(False)
-        self.check_app_upd_btn.setEnabled(False)
         self.app_upd_progress.setValue(0)
-        self.app_upd_progress.setVisible(True)
         self._set_app_upd_banner(f"Скачиваем {asset_name}…", "normal")
 
         w = UpdateDownloadWorker(asset_url=asset_url, asset_name=asset_name, proxy=self.settings.yt_proxy, parent=self)
@@ -1675,10 +1678,13 @@ class SettingsPage(QWidget):
         w.download_finished.connect(self._on_app_update_downloaded)
         w.finished.connect(self._on_app_update_dl_done)
         self._app_update_dl_worker = w
+        self._sync_app_update_actions()
         w.start()
 
     def _on_app_update_dl_progress(self, pct: int, status: str) -> None:
-        self.app_upd_progress.setValue(pct)
+        if pct != self.app_upd_progress.value():
+            self.app_upd_progress.setValue(pct)
+            self._sync_app_update_actions()
         self._set_app_upd_banner(status, "normal")
 
     def _on_app_update_downloaded(self, ok: bool, local_path: str, err: str) -> None:
@@ -1692,11 +1698,11 @@ class SettingsPage(QWidget):
             self.quit_for_update_requested.emit()
         else:
             self._set_app_upd_banner(f"Файл скачан: {local_path}", "warning")
+            show_toast("Не удалось запустить установщик", local_path, kind="warning")
 
     def _on_app_update_dl_done(self) -> None:
         self._app_update_dl_worker = None
-        self.install_app_upd_btn.setEnabled(True)
-        self.check_app_upd_btn.setEnabled(True)
+        self._sync_app_update_actions()
 
     def _open_latest_release_page(self) -> None:
         url = str(self._latest_release_info.get("html_url") or "")

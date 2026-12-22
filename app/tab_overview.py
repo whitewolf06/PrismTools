@@ -50,7 +50,7 @@ class CaptureCard(SilkHeroBanner):
         row.setSpacing(7)
         self.area = command("Область", "record_area" if video else "area",
                             lambda: self.requested.emit("area"),
-                            role="RecordQuick" if video else "ShotQuick", variant="on_accent",
+                            role="RecordQuick" if video else "ShotQuick", variant="white" if video else "on_accent",
                             tip="Записать область" if video else "Выделить область")
         self.full = command("Весь экран", "record_screen" if video else "screen",
                             lambda: self.requested.emit("full"),
@@ -74,7 +74,7 @@ class CaptureCard(SilkHeroBanner):
     def set_recording(self, active):
         self.area.setText("  Стоп" if active else "  Область")
         self.area.setToolTip("Остановить запись" if active else "Записать область")
-        bind_icon(self.area, "record_stop" if active else "record_area", 18, "on_accent")
+        bind_icon(self.area, "record_stop" if active else "record_area", 18, "white")
         self.full.setEnabled(not active)
 
 

@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .icons import bind_icon
 from .styles import get_theme, load_legato_fonts
 
 _ACTIVE_MANAGER: Optional["ToastManager"] = None
@@ -70,8 +71,8 @@ class ToastCard(QFrame):
         self.setGraphicsEffect(self._opacity)
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(13, 11, 10, 11)
-        root.setSpacing(10)
+        root.setContentsMargins(16, 14, 12, 14)
+        root.setSpacing(12)
 
         # Semantic circular icon badge
         glyph_map = {
@@ -88,8 +89,8 @@ class ToastCard(QFrame):
 
         # Title + optional body text (snug top-aligned stack)
         text_col = QVBoxLayout()
-        text_col.setContentsMargins(0, 1, 0, 0)
-        text_col.setSpacing(2)
+        text_col.setContentsMargins(0, 2, 0, 2)
+        text_col.setSpacing(5)
 
         self.title_lbl = QLabel(title)
         self.title_lbl.setObjectName("ToastTitle")
@@ -101,7 +102,6 @@ class ToastCard(QFrame):
         self.msg_lbl.setWordWrap(True)
         text_col.addWidget(self.msg_lbl)
         self.msg_lbl.setVisible(bool(message.strip()))
-        text_col.addStretch(1)
         root.addLayout(text_col, stretch=1)
 
         # Optional quick action button (e.g., "Открыть", "В папку")
@@ -114,7 +114,9 @@ class ToastCard(QFrame):
             root.addWidget(self.action_btn, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         # Compact close button
-        self.close_btn = QPushButton("✕")
+        self.close_btn = QPushButton()
+        bind_icon(self.close_btn, "close", 16, "action")
+        self.close_btn.setAccessibleName("Закрыть")
         self.close_btn.setObjectName("ToastCloseBtn")
         self.close_btn.setFixedSize(22, 22)
         self.close_btn.setToolTip("Закрыть")
@@ -289,7 +291,7 @@ class ToastManager(QObject):
     MAX_VISIBLE = 3
     MARGIN_RIGHT = 18
     MARGIN_BOTTOM = 18
-    GAP = 10
+    GAP = 12
 
     def __init__(
         self,
@@ -365,9 +367,9 @@ class ToastManager(QObject):
         cur_bottom = host_h - self.MARGIN_BOTTOM
         rev_positions: list[QPoint] = []
         for toast in reversed(self._toasts):
-            toast.adjustSize()
             tw = toast.width()
-            th = toast.sizeHint().height()
+            # The action button reduces text width. Use the actual wrapped height for stacking.
+            th = toast.heightForWidth(tw) if toast.hasHeightForWidth() else toast.sizeHint().height()
             toast.resize(tw, th)
             x = max(12, host_w - tw - self.MARGIN_RIGHT)
             y = max(12, cur_bottom - th)

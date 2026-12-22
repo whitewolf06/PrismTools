@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from .i18n import tr
+from .icons import bind_icon
 from .styles import get_theme, load_legato_fonts
 
 
@@ -366,8 +367,8 @@ class ColorPickedToast(QWidget):
         self.card.setGraphicsEffect(shadow)
 
         lay = QVBoxLayout(self.card)
-        lay.setContentsMargins(13, 11, 13, 11)
-        lay.setSpacing(9)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(12)
 
         top = QHBoxLayout()
         top.setSpacing(10)
@@ -381,7 +382,7 @@ class ColorPickedToast(QWidget):
         top.addWidget(swatch)
 
         info_v = QVBoxLayout()
-        info_v.setSpacing(2)
+        info_v.setSpacing(5)
         self.status_lbl = QLabel("Цвет скопирован ✓")
         self.status_lbl.setObjectName("ColorToastStatus")
         info_v.addWidget(self.status_lbl)
@@ -392,7 +393,9 @@ class ColorPickedToast(QWidget):
         info_v.addWidget(self.value_lbl)
         top.addLayout(info_v, stretch=1)
 
-        close_btn = QPushButton("✕")
+        close_btn = QPushButton()
+        bind_icon(close_btn, "close", 16, "action")
+        close_btn.setAccessibleName("Закрыть")
         close_btn.setObjectName("ColorToastClose")
         close_btn.setFixedSize(24, 24)
         close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -412,7 +415,7 @@ class ColorPickedToast(QWidget):
         lay.addLayout(btns)
 
         outer.addWidget(self.card)
-        self.setFixedWidth(308)
+        self.setFixedWidth(332)
 
     def _copy_format(self, key: str) -> None:
         val = self._formats[key]

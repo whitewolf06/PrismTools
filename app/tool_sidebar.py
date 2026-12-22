@@ -44,6 +44,7 @@ class ToolSidebar(QFrame):
     pick_color_requested = Signal()
     open_folder_requested = Signal(str)
     configure_modules = Signal()
+    update_requested = Signal()
     module_menu = Signal(str, QWidget, object)
 
     def __init__(self, settings: AppSettings, parent=None):
@@ -114,6 +115,19 @@ class ToolSidebar(QFrame):
 
         column.addStretch()
         column.addWidget(make_divider())
+        self.update_panel = QFrame()
+        self.update_panel.setObjectName("ClearFrame")
+        update_layout = QVBoxLayout(self.update_panel)
+        update_layout.setContentsMargins(4, 4, 4, 4)
+        update_layout.setSpacing(5)
+        self.update_label = label("", "FolderName")
+        self.update_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        update_layout.addWidget(self.update_label)
+        self.update_btn = command("Начать обновление", "update", self.update_requested.emit,
+                                  role="SoftSmallButton", size=16)
+        update_layout.addWidget(self.update_btn)
+        column.addWidget(self.update_panel)
+        self.update_panel.hide()
         self.modules_btn = command("Настроить модули", "modules", self.configure_modules.emit,
                                    role="QuickLink", tip="Включить или скрыть инструменты в меню и мини-трее")
         self.modules_btn.setFixedHeight(32)
@@ -134,7 +148,28 @@ class ToolSidebar(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        compact = self.width() < 310 or self.height() < 665
+        self._fit_rows()
+        self._elide_path()
+
+    def show_update(self, version: str, has_asset: bool, checking: bool, progress: int) -> None:
+        visible = bool(version)
+        if visible:
+            title = tr(f"Доступно обновление v{version}")
+            action = tr("Начать обновление" if has_asset else "Открыть релиз")
+            if progress >= 0:
+                action = tr("Загрузка") + f"  {progress}%"
+            self.update_label.setText(title)
+            self.update_btn.setText("  " + action)
+            self.update_btn.setAccessibleName(action)
+            self.update_btn.setEnabled(progress < 0 and not checking)
+        if self.update_panel.isHidden() == visible:
+            self.update_panel.setVisible(visible)
+            self._fit_rows()
+
+    def _fit_rows(self):
+        has_update = not self.update_panel.isHidden()
+        compact = self.width() < 310 or self.height() < (725 if has_update else 665)
+        self.layout().setSpacing(1 if has_update and compact else 3)
         if compact != self._compact:
             self._compact = compact
             self.yt_title.setText("YouTube, VK…" if compact else "YouTube, VK и другие")
@@ -149,7 +184,6 @@ class ToolSidebar(QFrame):
                 margin = 4 if compact else 6
                 btn.line.setContentsMargins(margin, 4, margin, 4)
                 btn.line.setSpacing(5 if compact else 11)
-        self._elide_path()
 
     def _show_help(self, key):
         anchor = self.help_buttons[key]
