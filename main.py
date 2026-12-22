@@ -14,9 +14,8 @@ from app.config import (
 )
 from app.i18n import install_qt_i18n_hooks, set_language
 from app.main_window import MainWindow
+from app.mcp_access import INSTANCE_KEY, register_output
 from app.styles import build_app_palette, get_app_stylesheet, load_legato_fonts
-
-_INSTANCE_KEY = "WhiteWolf_PrismTools_SingleInstance_v1" + ("_dev" if DEV_MODE else "")
 
 
 def _set_windows_app_id() -> None:
@@ -32,7 +31,7 @@ def _set_windows_app_id() -> None:
 def _notify_running_instance() -> bool:
     """If WhiteKit is already running, ask it to show its window and return True."""
     sock = QLocalSocket()
-    sock.connectToServer(_INSTANCE_KEY)
+    sock.connectToServer(INSTANCE_KEY)
     if sock.waitForConnected(250):
         sock.write(b"SHOW\n")
         sock.flush()
@@ -42,22 +41,31 @@ def _notify_running_instance() -> bool:
     return False
 
 
-def _start_instance_server(window: MainWindow) -> QLocalServer:
-    QLocalServer.removeServer(_INSTANCE_KEY)
-    server = QLocalServer(window)
+def _start_instance_server(holder: dict[str, object]) -> QLocalServer:
+    QLocalServer.removeServer(INSTANCE_KEY)
+    server = QLocalServer()
 
     def _on_new_connection() -> None:
         while server.hasPendingConnections():
             client = server.nextPendingConnection()
-            if client is not None:
+            if client is None:
+                continue
+            if not client.bytesAvailable():
                 client.waitForReadyRead(150)
-                client.readAll()
-                client.close()
-                client.deleteLater()
-                window._restore_from_tray()
+            message = bytes(client.readAll())
+            window = holder.get("win")
+            if isinstance(window, MainWindow):
+                if message.startswith(b"MEDIA "):
+                    register_output(window, message[6:])
+                    client.write(b"OK\n")
+                    client.flush()
+                elif message.strip() == b"SHOW":
+                    window._restore_from_tray()
+            client.disconnectFromServer()
+            client.deleteLater()
 
     server.newConnection.connect(_on_new_connection)
-    server.listen(_INSTANCE_KEY)
+    server.listen(INSTANCE_KEY)
     return server
 
 
@@ -112,25 +120,8 @@ def main() -> int:
         set_language(fresh.ui_language)
         _spawn_window(prompt_workspace=False, restore_geom=geom, open_appearance=True)
 
-    window = _spawn_window(prompt_workspace=True)
-    server = QLocalServer()
-    QLocalServer.removeServer(_INSTANCE_KEY)
-
-    def _on_new_connection() -> None:
-        while server.hasPendingConnections():
-            client = server.nextPendingConnection()
-            if client is not None:
-                client.waitForReadyRead(150)
-                client.readAll()
-                client.close()
-                client.deleteLater()
-                cur = holder.get("win")
-                if isinstance(cur, MainWindow):
-                    cur._restore_from_tray()
-
-    server.newConnection.connect(_on_new_connection)
-    server.listen(_INSTANCE_KEY)
-    holder["server"] = server
+    _spawn_window(prompt_workspace=True)
+    holder["server"] = _start_instance_server(holder)
     return app.exec()
 
 

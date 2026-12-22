@@ -236,7 +236,13 @@ def exercise(window, args):
     youtube = window.youtube_tab
     youtube._last_downloaded_file = str(video)
     youtube._downloaded_signature = youtube._current_download_signature()
-    youtube.update_result_actions()
+    window.navigate_to("yt")
+    youtube._update_controls_state()
+    with patch("app.tab_youtube.open_file_default") as opened, patch("app.tab_youtube.open_in_explorer") as shown:
+        youtube.open_file_btn.click()
+        youtube.reveal_btn.click()
+        opened.assert_called_once_with(str(video))
+        shown.assert_called_once_with(str(video), select_file=True)
     assert not youtube.cut_video_btn.isHidden() and not youtube.compress_result_btn.isHidden()
     youtube._last_downloaded_file = mp3._last_result_file
     youtube.update_result_actions()

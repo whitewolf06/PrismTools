@@ -1383,7 +1383,7 @@ class AudioTrimWorker(QThread):
             return
 
         src = Path(self.src_path)
-        if not src.is_file():
+        if not safe_is_file(src):
             msg = "Исходный файл не найден."
             self.log_line.emit(f"[ОШИБКА] {msg}")
             self.finished_trim.emit(False, msg, "", False)
@@ -1447,6 +1447,7 @@ class AudioTrimWorker(QThread):
         try:
             proc = subprocess.Popen(
                 cmd,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

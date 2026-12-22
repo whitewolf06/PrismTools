@@ -34,21 +34,7 @@ if (-not $SkipAppBuild) {
 
     # 1. Build main PrismTools one-dir bundle (instant startup, zero temp unpack delay)
     Write-Host "==> Step 1/3: Building PrismTools.exe..." -ForegroundColor Cyan
-    & $Py -m PyInstaller `
-        --noconfirm `
-        --clean `
-        --windowed `
-        --onedir `
-        --name "PrismTools" `
-        --icon "assets\icon.ico" `
-        --exclude-module "PySide6.QtQml" `
-        --exclude-module "PySide6.QtQuick" `
-        --exclude-module "PySide6.QtSql" `
-        --exclude-module "PySide6.QtPdf" `
-        --exclude-module "PySide6.QtOpenGL" `
-        --exclude-module "PySide6.QtWebEngineCore" `
-        --exclude-module "PySide6.QtWebEngineWidgets" `
-        main.py
+    & $Py -m PyInstaller --noconfirm --clean scripts/prismtools.spec
 
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller build of PrismTools failed." }
 

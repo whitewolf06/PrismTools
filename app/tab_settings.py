@@ -110,6 +110,7 @@ class SettingsPage(QWidget):
     app_update_changed = Signal(str, bool, bool, int)  # version, asset, checking, progress (-1 if idle)
     open_changelog_requested = Signal()
     open_modules_requested = Signal()
+    open_mcp_requested = Signal()
 
     def __init__(self, settings: AppSettings, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -243,6 +244,11 @@ class SettingsPage(QWidget):
             self._ws_cat_badges[key] = b
         cat_grid.setColumnStretch(3, 1)
         wc.addLayout(cat_grid)
+        self.mcp_btn = QPushButton("Доступ агентов по MCP")
+        self.mcp_btn.setObjectName("SoftSmallButton")
+        self.mcp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mcp_btn.clicked.connect(self.open_mcp_requested.emit)
+        wc.addWidget(self.mcp_btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
         root.addWidget(ws_card)
         self._section_cards["storage"] = ws_card

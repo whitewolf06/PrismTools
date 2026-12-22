@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .config import AppSettings
+from .config import AppSettings, MCP_TOOLS
 from .i18n import tr
 from .icons import SkeuoIconLabel
 from .quick_controls import RowButton, command, label
@@ -45,6 +45,7 @@ class ToolSidebar(QFrame):
     open_folder_requested = Signal(str)
     configure_modules = Signal()
     update_requested = Signal()
+    mcp_requested = Signal(str)
     module_menu = Signal(str, QWidget, object)
 
     def __init__(self, settings: AppSettings, parent=None):
@@ -69,6 +70,7 @@ class ToolSidebar(QFrame):
         self._details = []
         self._counts = {}
         self.help_buttons = {}
+        self.mcp_buttons = {}
         for key, icon, title, desc in TOOLS:
             btn = RowButton(title, spacing=11)
             mark = SkeuoIconLabel(icon, 40)
@@ -94,6 +96,13 @@ class ToolSidebar(QFrame):
             hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             text.addWidget(hint)
             btn.line.addLayout(text, 1)
+            if key in MCP_TOOLS:
+                mcp = command("", "mcp", lambda checked=False, k=key: self.mcp_requested.emit(k),
+                              role="QuickIcon", tip="Доступ агентов по MCP")
+                mcp.setAccessibleName("MCP · " + tr(title))
+                mcp.setFixedSize(24, 26)
+                self.mcp_buttons[key] = mcp
+                btn.line.addWidget(mcp)
             info = command("", "info", lambda checked=False, k=key: self._show_help(k),
                            role="QuickIcon", tip="Что умеет инструмент?")
             info.setAccessibleName(tr("Что умеет инструмент?") + " " + tr(title))
@@ -145,6 +154,15 @@ class ToolSidebar(QFrame):
         self.root_button.clicked.connect(lambda: self.open_folder_requested.emit("workspace"))
         column.addWidget(self.root_button)
         self.refresh_path()
+        self.refresh_mcp()
+
+    def refresh_mcp(self):
+        for key, button in self.mcp_buttons.items():
+            active = self.settings.mcp_enabled and key in self.settings.mcp_tools
+            button.setToolTip("MCP включён. Настроить доступ" if active else "Подключить агента по MCP")
+            button.setProperty("connected", active)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -183,7 +201,7 @@ class ToolSidebar(QFrame):
             for btn in self.tools.values():
                 margin = 4 if compact else 6
                 btn.line.setContentsMargins(margin, 4, margin, 4)
-                btn.line.setSpacing(5 if compact else 11)
+                btn.line.setSpacing(3 if compact else 9)
 
     def _show_help(self, key):
         anchor = self.help_buttons[key]

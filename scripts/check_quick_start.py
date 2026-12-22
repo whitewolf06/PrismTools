@@ -2,9 +2,13 @@
 
 import argparse
 import os
+import subprocess
+import time
 from pathlib import Path
 import sys
 import weakref
+import json
+import tomllib
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
@@ -16,7 +20,9 @@ from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 from app import config
+import main as desktop
 from app.main_window import MainWindow
+from app.mcp_dialog import McpDialog
 from app.hotkeys import GlobalHotkeyManager
 from app.screenshot_editor import ScreenshotEditorWindow
 from app.screenshot_capture import ScreenshotToast
@@ -162,6 +168,62 @@ def run(app, work, language, mode, export):
         sender.activity_logged.emit(key, name, tool, meta, hit)
     render(window, "home")
     initial_sidebar = sidebar.geometry()
+    assert set(sidebar.mcp_buttons) == {"yt", "trim", "video_trim"}
+    assert home.mcp_btn.isVisible() and not prefs.mcp_enabled
+    with patch.object(McpDialog, "exec", return_value=0) as opened:
+        home.mcp_btn.click()
+        for btn in sidebar.mcp_buttons.values():
+            btn.click()
+        assert opened.call_count == 4
+    dlg = McpDialog(window.settings, "video_trim", window)
+    dlg.show()
+    dlg.enabled.click()
+    assert config.load_settings().mcp_enabled
+    with patch("app.mcp_dialog.save_settings", return_value=False):
+        dlg.enabled.click()
+        assert dlg.enabled.isChecked() and window.settings.mcp_enabled
+        assert "MCP" in dlg.state.text()
+    dlg.folders["shots"].click()
+    assert "shots" not in config.load_settings().mcp_folders
+    render(dlg, "mcp")
+    toml = tomllib.loads(dlg.code.toPlainText())["mcp_servers"]["prismtools"]
+    dlg.format.set_value("json", emit=True)
+    entry = json.loads(dlg.code.toPlainText())["mcpServers"]["prismtools"]
+    assert all(toml[k] == v for k, v in entry.items())
+    assert ("--dev" in entry["args"]) == config.DEV_MODE
+    with patch("app.mcp_dialog.QApplication") as gui:
+        dlg.copy_btn.click()
+        gui.clipboard().setText.assert_called_once_with(dlg.code.toPlainText())
+    render(dlg, "mcp-json")
+    dlg.close()
+    sidebar.refresh_mcp()
+    render(window, "home-mcp")
+    instance = "PrismTools-Test-" + work.parent.name
+    with patch.object(desktop, "INSTANCE_KEY", instance), \
+            patch.object(window.media_library, "register_file") as register, \
+            patch.object(window, "_restore_from_tray") as restore:
+        server = desktop._start_instance_server({"win": window})
+        try:
+            target = Path(window.settings.get_trim_dir()) / "Тест.mp3"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"test")
+            assert server.isListening(), server.errorString()
+            sender = subprocess.Popen(
+                [sys.executable, "-B", "-c",
+                 "import sys; from PySide6.QtCore import QCoreApplication; from app import mcp_access; "
+                 "app = QCoreApplication(sys.argv); mcp_access.INSTANCE_KEY = sys.argv[1]; "
+                 "mcp_access.notify_library('trim', 'trim', sys.argv[2])", instance, target.name],
+                cwd=ROOT, creationflags=config.get_subprocess_flags())
+            while sender.poll() is None:
+                app.processEvents()
+                time.sleep(.01)
+            assert sender.returncode == 0
+            settle()
+            register.assert_called_once()
+            assert Path(register.call_args.args[1]) == target.resolve()
+            restore.assert_not_called()
+        finally:
+            server.close()
     page = window.settings_page
     assert sidebar.update_panel.isHidden()
     release = dict(has_update=True, latest_version="0.19.0", asset_name="PrismTools-Setup.exe",
@@ -216,6 +278,19 @@ def run(app, work, language, mode, export):
     shots._set_banner("")
     window.navigate_to("overview")
     settle()
+    floating = [
+        window.toasts.show_toast("Скопировано в буфер ✓", kind="success"),
+        window.toasts.show_toast("MP3 готов", "Interview 2026 12 22 — Studio recording.mp3",
+                                 kind="success", action_label="Открыть", on_action=Mock()),
+        window.toasts.show_toast("Ошибка загрузки обновления", "Не удалось скачать обновление.", kind="error"),
+    ]
+    QTest.qWait(320)
+    render(window, "notifications")
+    for upper, lower in zip(floating, floating[1:]):
+        assert upper.geometry().bottom() + 12 <= lower.y()
+    for toast in floating:
+        toast.dismiss()
+    QTest.qWait(260)
     assert home.activity_layout.count()==5
     home.activity_layout.itemAt(0).widget().click()
     hit.assert_called_once_with()

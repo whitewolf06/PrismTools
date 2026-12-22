@@ -1235,6 +1235,7 @@ QPushButton#TrayShot, QPushButton#TrayRecord {{ min-height: 38px; }}
 QPushButton#QuickIcon, QPushButton#QuickLink {{ min-height: 22px; }}
 QPushButton#BrandButton {{ font-size: 19px; font-weight: 700; color: {t["text"]}; }}
 QPushButton#QuickLink {{ padding: 0 6px; }}
+QPushButton#QuickIcon[connected="true"] {{ background: {t["accent_soft"]}; border-color: {t["accent_border"]}; }}
 QPushButton#TrayLink {{ text-align: left; color: {t["text"]}; }}
 QPushButton#TrayShot {{ background: {t["accent_soft"]}; border-color: {t["accent_border"]}; }}
 QPushButton#TrayRecord {{ background: {violet_bg}; border-color: {violet_edge}; }}

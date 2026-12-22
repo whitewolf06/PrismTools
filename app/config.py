@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.17.1"
+APP_VERSION = "0.18.0"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
@@ -40,6 +40,8 @@ OPTIONAL_MODULES: tuple[tuple[str, str, str, str], ...] = (
 )
 
 OPTIONAL_MODULE_KEYS: frozenset[str] = frozenset(m[0] for m in OPTIONAL_MODULES)
+MCP_TOOLS = ("video_trim", "trim", "yt")
+MCP_FOLDERS = ("workspace", "shots", "rec", "video", "img", "yt", "mp3", "trim")
 
 SHOT_FORMAT_OPTIONS = [
     ("png", "PNG (без потерь)"),
@@ -452,7 +454,12 @@ class AppSettings:
     update_repo: str = DEFAULT_UPDATE_REPO
     update_auto_check: bool = True
 
-    # Optional module visibility (empty = all 8 modules enabled by default)
+    # MCP permissions are opt-in and independent of the desktop module layout.
+    mcp_enabled: bool = False
+    mcp_tools: list[str] = field(default_factory=lambda: list(MCP_TOOLS))
+    mcp_folders: list[str] = field(default_factory=lambda: list(MCP_FOLDERS))
+
+    # Optional module visibility (empty = all modules enabled by default)
     disabled_modules: list[str] = field(default_factory=list)
 
     def is_module_enabled(self, key: str) -> bool:
@@ -594,6 +601,9 @@ class AppSettings:
         self.ensure_workspace_folders()
 
     def normalized(self) -> "AppSettings":
+        self.mcp_enabled = self.mcp_enabled is True
+        self.mcp_tools = [k for k in MCP_TOOLS if isinstance(self.mcp_tools, list) and k in self.mcp_tools]
+        self.mcp_folders = [k for k in MCP_FOLDERS if isinstance(self.mcp_folders, list) and k in self.mcp_folders]
         # Migrate legacy Legato theme ids gracefully to dark-first
         if self.ui_theme in ("legato-dark", "graphite", "legato", "white"):
             self.ui_theme = "dark"
@@ -697,6 +707,7 @@ def load_settings() -> AppSettings:
                 if first_dev_run:
                     known["disabled_modules"] = []
                     known["update_auto_check"] = False
+                    known["mcp_enabled"] = False
                 return AppSettings(**known).normalized()
         except Exception:
             pass
@@ -706,12 +717,13 @@ def load_settings() -> AppSettings:
     return defaults.normalized()
 
 
-def save_settings(settings: AppSettings) -> None:
+def save_settings(settings: AppSettings) -> bool:
     path = get_settings_path()
     try:
         path.write_text(
             json.dumps(asdict(settings), ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        return True
     except Exception:
-        pass
+        return False

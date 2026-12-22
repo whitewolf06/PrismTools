@@ -6,6 +6,7 @@ bin/*.zip
 build/
 dist/
 *.spec
+!scripts/prismtools.spec
 settings.json
 settings.dev.json
 assets/check_wk_*.png

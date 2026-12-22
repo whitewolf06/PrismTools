@@ -45,6 +45,7 @@ from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
 from .quick_controls import command, label
 from .media_library import MediaLibraryService
 from .modules_dialog import ModulesDialog
+from .mcp_dialog import McpDialog
 from .styles import (
     apply_windows_titlebar_theme,
     build_app_palette,
@@ -317,6 +318,9 @@ class MainWindow(QMainWindow):
         self.overview_page.open_folder_requested.connect(self._open_tray_folder)
         self.sidebar.configure_modules.connect(self.open_modules_dialog)
         self.overview_page.configure_keys.connect(self._open_hotkey_settings)
+        self.overview_page.configure_mcp.connect(self.open_mcp_dialog)
+        self.sidebar.mcp_requested.connect(self.open_mcp_dialog)
+        self.settings_page.open_mcp_requested.connect(self.open_mcp_dialog)
         self.sidebar.module_menu.connect(self._show_nav_context_menu)
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
@@ -703,6 +707,12 @@ class MainWindow(QMainWindow):
             self.toasts.show_toast("Папка недоступна", target, kind="warning")
 
     # ---------- Optional Modules & Changelog ----------
+    def open_mcp_dialog(self, tool: str = "") -> None:
+        dlg = McpDialog(self.settings, tool, self)
+        dlg.exec()
+        self.sidebar.refresh_mcp()
+        dlg.deleteLater()
+
     def open_modules_dialog(self) -> None:
         dlg = ModulesDialog(self.settings, self)
         dlg.modules_changed.connect(self._apply_enabled_modules)

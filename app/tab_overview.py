@@ -83,6 +83,7 @@ class OverviewPage(QWidget):
     record_requested = Signal(str)
     open_folder_requested = Signal(str)
     configure_keys = Signal()
+    configure_mcp = Signal()
 
     def __init__(self, settings: AppSettings, parent=None):
         super().__init__(parent)
@@ -112,7 +113,14 @@ class OverviewPage(QWidget):
         deck.setSpacing(12)
         library = QVBoxLayout()
         library.setSpacing(5)
-        library.addWidget(label("Рабочие папки", "QuickSectionTitle"))
+        library_head = QHBoxLayout()
+        library_head.addWidget(label("Рабочие папки", "QuickSectionTitle"))
+        library_head.addStretch()
+        self.mcp_btn = command("MCP", "mcp", self.configure_mcp.emit, role="QuickLink",
+                               tip="Подключить агента по MCP", size=17)
+        self.mcp_btn.setFixedHeight(24)
+        library_head.addWidget(self.mcp_btn)
+        library.addLayout(library_head)
         self.folder_grid = QGridLayout()
         self.folder_grid.setVerticalSpacing(1)
         self.folder_grid.setHorizontalSpacing(5)
@@ -216,7 +224,7 @@ class OverviewPage(QWidget):
         has_keys = any(enabled(m) for _, m, _, _ in SHORTCUTS)
         self.split.setVisible(has_keys)
         self.key_box.setVisible(has_keys)
-        self.shortcuts.setVisible(i > 0 or has_keys)
+        self.shortcuts.setVisible(True)
         self.refresh_from_settings()
 
     def apply_theme(self, theme_name, accent_name):
