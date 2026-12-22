@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -30,6 +30,7 @@ from .config import (
     QUALITY_OPTIONS,
     VIDEO_EXTENSIONS,
     AppSettings,
+    get_assets_dir,
     open_file_default,
     open_in_explorer,
     safe_is_dir,
@@ -110,9 +111,11 @@ class YouTubeTab(QWidget):
         url_head = FlowLayout(h_spacing=8, v_spacing=6)
         url_label = QLabel("Ссылка на видео, трек или плейлист")
         url_label.setObjectName("SectionTitle")
+        url_head.addWidget(SkeuoIconLabel("youtube", 34))
         url_head.addWidget(url_label)
 
-        self.service_pill = QLabel("YouTube · VK · Rutube · SoundCloud · Twitch · TikTok")
+        self.service_pill = QLabel("")
+        self.service_pill.hide()
         self.service_pill.setObjectName("TagNeutral")
         url_head.addWidget(self.service_pill)
         uc_layout.addLayout(url_head)
@@ -121,7 +124,7 @@ class YouTubeTab(QWidget):
         url_row.setSpacing(8)
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText(
-            "Вставьте ссылку YouTube / YT Music / VK Видео / Rutube / SoundCloud / Twitch / Bandcamp / TikTok..."
+            "Вставьте ссылку на видео, трек или плейлист"
         )
         self.url_edit.setClearButtonEnabled(True)
         self.url_edit.textChanged.connect(self._on_url_changed)
@@ -129,17 +132,43 @@ class YouTubeTab(QWidget):
         url_row.addWidget(self.url_edit, stretch=1)
 
         self.paste_btn = QPushButton("Вставить")
+        bind_icon(self.paste_btn, "paste", 17, variant="action")
         self.paste_btn.setObjectName("SoftButton")
         self.paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.paste_btn.clicked.connect(self._paste_from_clipboard)
         url_row.addWidget(self.paste_btn)
 
         self.preview_btn = QPushButton("Проверить")
+        bind_icon(self.preview_btn, "test_link", 17, variant="action")
         self.preview_btn.setToolTip("Загрузить название, длительность и превью до скачивания")
         self.preview_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.preview_btn.clicked.connect(self._fetch_preview)
         url_row.addWidget(self.preview_btn)
         uc_layout.addLayout(url_row)
+
+        # These indicate the detected source. URLs always come from the user.
+        sources = FlowLayout(h_spacing=6, v_spacing=4)
+        self.source_badges = {}
+        for key, title, mark in (
+            ("youtube", "YouTube", "youtube"), ("yt_music", "YouTube Music", "music"),
+            ("vk_video", "VK Видео", "vk"), ("vk_audio", "VK Музыка", "vk"),
+        ):
+            badge = QFrame()
+            badge.setObjectName("SourceBadge")
+            row = QHBoxLayout(badge)
+            row.setContentsMargins(8, 3, 8, 3)
+            row.setSpacing(5)
+            logo = QLabel()
+            icon = QIcon(str(get_assets_dir() / "icons" / "brands" / (mark + ".svg")))
+            logo.setPixmap(icon.pixmap(QSize(21, 21), self.devicePixelRatioF()))
+            row.addWidget(logo)
+            row.addWidget(QLabel(title))
+            sources.addWidget(badge)
+            self.source_badges[key] = badge
+        more = QLabel("Rutube · SoundCloud · Twitch · Bandcamp · TikTok · Vimeo · Дзен")
+        more.setObjectName("ToolHint")
+        sources.addWidget(more)
+        uc_layout.addLayout(sources)
 
         # Optional live preview strip inside URL card (revealed after "Проверить")
         self.preview_frame = QFrame()
@@ -253,7 +282,8 @@ class YouTubeTab(QWidget):
         self.proxy_pill.setObjectName("TagNeutral")
         chips_row.addWidget(self.proxy_pill)
 
-        self.cookies_btn = QPushButton("Cookies: выкл ▾")
+        self.cookies_btn = QPushButton("Cookies: выкл")
+        bind_icon(self.cookies_btn, "cookies", 17, variant="action")
         self.cookies_btn.setObjectName("SmallButton")
         self.cookies_btn.setToolTip("Быстро переключить или отключить cookies браузера для загрузчика")
         self.cookies_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -333,7 +363,7 @@ class YouTubeTab(QWidget):
 
         self.open_file_btn = QPushButton(" Открыть файл")
         self.open_file_btn.setObjectName("PrimaryButton")
-        bind_icon(self.open_file_btn, "video", 20, variant="on_accent")
+        bind_icon(self.open_file_btn, "open_file", 20, variant="on_accent")
         self.open_file_btn.setToolTip("Открыть скачанный файл в системном плеере")
         self.open_file_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_file_btn.clicked.connect(self._open_downloaded_file)
@@ -341,6 +371,7 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.open_file_btn)
 
         self.redownload_btn = QPushButton("Скачать заново")
+        bind_icon(self.redownload_btn, "again", 17, variant="action")
         self.redownload_btn.setObjectName("SmallButton")
         self.redownload_btn.setToolTip("Повторно скачать этот же ролик")
         self.redownload_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -355,6 +386,7 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.cancel_btn)
 
         self.compress_result_btn = QPushButton("Сжать видео…")
+        bind_icon(self.compress_result_btn, "compress", 17, variant="action")
         self.compress_result_btn.setObjectName("SoftButton")
         self.compress_result_btn.setToolTip("Открыть скачанное видео в «Запись и видео → Сжатие и обрезка»")
         self.compress_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -362,6 +394,7 @@ class YouTubeTab(QWidget):
         actions.addWidget(self.compress_result_btn)
 
         self.trim_result_btn = QPushButton("Нарезать…")
+        bind_icon(self.trim_result_btn, "cut", 17, variant="action")
         self.trim_result_btn.setObjectName("SoftButton")
         self.trim_result_btn.setToolTip("Открыть скачанный файл в «Нарезке аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -385,8 +418,16 @@ class YouTubeTab(QWidget):
     def _on_url_changed(self, text: str) -> None:
         svc_id, label, is_audio, looks_pl = detect_media_service(text)
         self._detected_service = label
+        self.service_pill.setVisible(bool(svc_id))
+        selected = ("vk_audio" if is_audio else "vk_video") if svc_id == "vk" else svc_id
+        for key, chip in self.source_badges.items():
+            active = key == selected
+            if chip.property("active") != active:
+                chip.setProperty("active", active)
+                chip.style().unpolish(chip)
+                chip.style().polish(chip)
         if not svc_id:
-            self.service_pill.setText("YouTube · VK · Rutube · SoundCloud · Twitch · TikTok")
+            self.service_pill.clear()
             self.service_pill.setObjectName("TagNeutral")
             self.preview_frame.setVisible(False)
         elif svc_id == "unknown":
@@ -528,18 +569,18 @@ class YouTubeTab(QWidget):
         cb = self.settings.yt_cookies_browser
         if cb == "file":
             fname = Path(self.settings.yt_cookies_file).name if self.settings.yt_cookies_file else "не выбран"
-            self.cookies_btn.setText(f"Cookies: {fname} ▾")
+            self.cookies_btn.setText(f"Cookies: {fname}")
             self.cookies_btn.setObjectName("SoftSmallButton")
             self.cookies_btn.setToolTip(self.settings.yt_cookies_file or "Нажмите, чтобы выбрать файл cookies.txt")
         elif cb != "none":
             bname = cookies_map.get(cb, cb)
-            self.cookies_btn.setText(f"Cookies: {bname} ▾")
+            self.cookies_btn.setText(f"Cookies: {bname}")
             self.cookies_btn.setObjectName("SoftSmallButton")
             self.cookies_btn.setToolTip(
                 f"Активны cookies {bname}. Если браузер открыт и блокирует файл, PrismTools автоматически скачает без них. Нажмите, чтобы переключить."
             )
         else:
-            self.cookies_btn.setText("Cookies: выкл ▾")
+            self.cookies_btn.setText("Cookies: выкл")
             self.cookies_btn.setObjectName("SmallButton")
             self.cookies_btn.setToolTip("Cookies отключены (рекомендуется для открытых видео). Нажмите, чтобы выбрать.")
         self.cookies_btn.style().unpolish(self.cookies_btn)

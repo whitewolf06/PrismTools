@@ -43,11 +43,25 @@ MAX_DISK_CARDS = 48
 
 
 @dataclass
+class _ShotSource:
+    """A session history entry can keep this path without retaining the full pixmap."""
+    saved_path: str
+
+
+@dataclass
 class ScreenshotRecord:
     record_id: int
     pixmap: QPixmap
     created_at: str
-    saved_path: str = ""
+    source: _ShotSource
+
+    @property
+    def saved_path(self) -> str:
+        return self.source.saved_path
+
+    @saved_path.setter
+    def saved_path(self, value: str) -> None:
+        self.source.saved_path = value
 
 
 @dataclass
@@ -408,7 +422,7 @@ class ScreenshotTab(QWidget):
             record_id=self._next_record_id,
             pixmap=pixmap,
             created_at=datetime.now().strftime("%H:%M:%S"),
-            saved_path=saved_path,
+            source=_ShotSource(saved_path),
         )
         self._next_record_id += 1
         self._records.insert(0, rec)
@@ -431,7 +445,7 @@ class ScreenshotTab(QWidget):
             Path(saved_path).name if saved_path else f"Скриншот {pixmap.width()}×{pixmap.height()}",
             "Скриншоты",
             "Сохранён" if saved_path else "В буфере",
-            lambda r=rec: self.open_editor_for_record(r),
+            lambda source=rec.source: self._open_history_shot(source),
         )
 
         # 4. Show instant floating toast OR open editor directly
@@ -439,6 +453,16 @@ class ScreenshotTab(QWidget):
             self.open_editor_for_record(rec)
         else:
             self._show_toast_for_record(rec, screen)
+
+    def _open_history_shot(self, source: _ShotSource) -> None:
+        for rec in self._records:
+            if rec.source is source:
+                self.open_editor_for_record(rec)
+                return
+        if source.saved_path and safe_is_file(source.saved_path):
+            self.open_editor_for_disk_file(Path(source.saved_path))
+        else:
+            show_toast("Снимок больше недоступен", kind="warning")
 
     def _show_toast_for_record(self, rec: ScreenshotRecord, screen: Optional[QScreen] = None) -> None:
         if self._active_toast is not None:

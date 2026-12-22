@@ -367,6 +367,7 @@ class ImageConverterTab(QWidget):
         lib_top.addWidget(hint, stretch=1)
 
         self.lib_add_all_btn = QPushButton("Добавить все")
+        bind_icon(self.lib_add_all_btn, "add_all", 17, variant="action")
         self.lib_add_all_btn.setObjectName("SoftSmallButton")
         self.lib_add_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lib_add_all_btn.clicked.connect(self._add_all_library)
@@ -405,12 +406,14 @@ class ImageConverterTab(QWidget):
         qh.addStretch()
 
         self.add_btn = QPushButton("Добавить файлы…")
+        bind_icon(self.add_btn, "add_files", 17, variant="action")
         self.add_btn.setObjectName("SmallButton")
         self.add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_btn.clicked.connect(self._browse_files)
         qh.addWidget(self.add_btn)
 
         self.clear_btn = QPushButton("Очистить список")
+        bind_icon(self.clear_btn, "clear", 17, variant="action")
         self.clear_btn.setObjectName("SmallButton")
         self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_btn.clicked.connect(self._clear_files)

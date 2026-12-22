@@ -1,4 +1,4 @@
-"""Main WhiteKit desktop multitool window with Dark-First sidebar navigation and ShiftApp-style mini tray."""
+"""PrismTools desktop shell, native navigation and global actions."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QCloseEvent, QIcon, QMouseEvent, QShowEvent
+from PySide6.QtGui import QAction, QCloseEvent, QIcon, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QStackedWidget,
+    QSizePolicy,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
@@ -27,6 +28,7 @@ from .color_picker import ColorPickedToast, MultiScreenColorPicker, format_color
 from .config import (
     APP_NAME,
     APP_VERSION,
+    DEV_MODE,
     OPTIONAL_MODULES,
     ensure_and_open_dir,
     find_ffmpeg,
@@ -39,12 +41,12 @@ from .config import (
     save_settings,
 )
 from .hotkeys import GlobalHotkeyManager, get_hotkey_label
-from .i18n import install_qt_i18n_hooks, set_language
-from .icons import SkeuoIconLabel, bind_icon, get_icon, set_icon_theme
+from .i18n import install_qt_i18n_hooks, set_language, tr
+from .icons import bind_icon, get_icon, set_icon_theme
+from .quick_controls import command, label
 from .media_library import MediaLibraryService
 from .modules_dialog import ModulesDialog
 from .styles import (
-    WhiteKitBrandMark,
     apply_windows_titlebar_theme,
     build_app_palette,
     get_app_stylesheet,
@@ -54,7 +56,7 @@ from .styles import (
 from .tab_dev import DevPocketTab
 from .tab_images import ImageConverterTab
 from .tab_mp3 import VideoToMp3Tab
-from .tab_overview import OverviewPage
+from .tab_overview import OverviewPage, TOOLS
 from .tab_screenshot import ScreenshotTab
 from .tab_settings import SettingsPage
 from .tab_trim import AudioTrimTab
@@ -63,50 +65,6 @@ from .tab_youtube import YouTubeTab
 from .toast import ToastManager
 from .tray_popover import TrayPopoverWidget
 from .workspace_dialog import WorkspaceSetupDialog
-
-
-class _ClickableStatusPill(QFrame):
-    """Bottom-left sidebar status card that opens the floating Mini Tray Popover on click."""
-
-    clicked = Signal_placeholder = None  # assigned below cleanly
-
-    def __init__(self, on_click, parent: Optional[QWidget] = None) -> None:
-        super().__init__(parent)
-        self._on_click = on_click
-        self.setObjectName("SidebarStatus")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Открыть мини-панель трея (быстрые скриншоты и подсказки горячих клавиш)")
-
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(9, 7, 10, 7)
-        lay.setSpacing(8)
-
-        self.icon_lbl = SkeuoIconLabel("tray", 28)
-        lay.addWidget(self.icon_lbl)
-
-        self.label = QLabel("Мини-трей")
-        self.label.setObjectName("SectionTitle")
-        self.label.setStyleSheet("font-size: 12.5px; background: transparent;")
-        lay.addWidget(self.label, stretch=1)
-
-        self.dot = QLabel("●")
-        self.dot.setStyleSheet("font-size: 8px; background: transparent;")
-        lay.addWidget(self.dot)
-
-        arrow = QLabel("↗")
-        arrow.setObjectName("MutedLabel")
-        arrow.setStyleSheet("font-size: 12px; background: transparent;")
-        lay.addWidget(arrow)
-
-    def set_dot_color(self, hex_color: str) -> None:
-        self.dot.setStyleSheet(f"color: {hex_color}; font-size: 9px; background: transparent;")
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
-            self._on_click()
-            event.accept()
-            return
-        super().mouseReleaseEvent(event)
 
 
 PAGE_TITLES: dict[str, str] = {
@@ -152,9 +110,9 @@ class MainWindow(QMainWindow):
         self._warn_wrap: Optional[QWidget] = None
         self._tray_menu: Optional[QMenu] = None
 
-        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
+        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}" + ("  ·  DEV" if DEV_MODE else ""))
         self.setMinimumSize(880, 620)
-        self.resize(1040, 740)
+        self.resize(1096, 762)
 
         icon_path = get_assets_dir() / "icon.ico"
         self._app_icon = QIcon(str(icon_path)) if icon_path.is_file() else QIcon()
@@ -165,7 +123,7 @@ class MainWindow(QMainWindow):
         self.media_library = MediaLibraryService(self.settings, self)
 
         # Build pages (defer heavy hidden-tab disk scans & thumbnail decodes until first visit!)
-        self.overview_page = OverviewPage(self.settings, self.media_library, self)
+        self.overview_page = OverviewPage(self.settings, self)
         self.screenshot_tab = ScreenshotTab(self.settings, self, defer_library=True)
         self.video_tab = VideoStudioTab(self.settings, self.media_library, self, defer_library=True)
         self.images_tab = ImageConverterTab(self.settings, self.media_library, self, defer_library=True)
@@ -188,7 +146,7 @@ class MainWindow(QMainWindow):
         }
         self._nav_buttons: dict[str, QPushButton] = {}
         self._nav_base_labels: dict[str, str] = {
-            "overview": " Обзор",
+            "overview": " Быстрый старт",
             "shots": " Скриншоты",
             "video": " Запись и видео",
             "images": " Изображения",
@@ -196,6 +154,7 @@ class MainWindow(QMainWindow):
             "mp3": " Видео → MP3",
             "trim": " Нарезка аудио",
             "dev": " Dev-карман",
+            "pipette": " Пипетка",
             "settings": " Настройки",
         }
         self._nav_icons: dict[str, str] = {
@@ -207,6 +166,7 @@ class MainWindow(QMainWindow):
             "mp3": "mp3",
             "trim": "trim",
             "dev": "dev",
+            "pipette": "pipette",
             "settings": "settings",
         }
 
@@ -220,7 +180,6 @@ class MainWindow(QMainWindow):
         self._connect_pages()
         self.navigate_to("overview")
         self._update_theme_toggle_icon()
-        self._sync_status_dot()
 
         # Global Windows hotkeys (0% idle CPU)
         self.hotkeys = GlobalHotkeyManager(self)
@@ -255,144 +214,52 @@ class MainWindow(QMainWindow):
 
     def _build_shell(self) -> None:
         central = QWidget()
-        shell_h = QHBoxLayout(central)
-        shell_h.setContentsMargins(0, 0, 0, 0)
-        shell_h.setSpacing(0)
-
-        # ------------------------------------------------------------------
-        # 1. Left Sidebar
-        # ------------------------------------------------------------------
-        sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(238)
-        self._sidebar = sidebar
-        sb = QVBoxLayout(sidebar)
-        sb.setContentsMargins(12, 14, 12, 12)
-        sb.setSpacing(4)
-
-        # Brand header
-        brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(4, 2, 4, 10)
-        brand_row.setSpacing(10)
-        self.brand_mark = SkeuoIconLabel("brand", 40)
-        brand_row.addWidget(self.brand_mark)
-
-        brand_name = QLabel(APP_NAME)
-        brand_name.setObjectName("BrandName")
-        brand_row.addWidget(brand_name)
-
-        brand_ver = QPushButton(f"v{APP_VERSION}")
-        brand_ver.setObjectName("BrandVer")
-        brand_ver.setFlat(True)
-        brand_ver.setCursor(Qt.CursorShape.PointingHandCursor)
-        brand_ver.setToolTip("Открыть историю изменений")
-        brand_ver.setStyleSheet("padding: 1px 4px; border: none; background: transparent;")
-        brand_ver.clicked.connect(self.open_changelog_dialog)
-        brand_row.addWidget(brand_ver, alignment=Qt.AlignmentFlag.AlignBottom)
-        brand_row.addStretch()
-        sb.addLayout(brand_row)
-
-        # Primary overview nav
-        sb.addWidget(self._make_nav_button("overview"))
-
-        # Tools group
-        grp = QLabel("ИНСТРУМЕНТЫ")
-        grp.setObjectName("NavGroupLabel")
-        sb.addWidget(grp)
-
-        for key in ("shots", "video", "images", "yt", "mp3", "trim", "dev"):
-            btn = self._make_nav_button(key)
-            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            btn.customContextMenuRequested.connect(
-                lambda pos, k=key, b=btn: self._show_nav_context_menu(k, b, pos)
-            )
-            sb.addWidget(btn)
-
-        self.modules_btn = QPushButton("+ Модули")
-        self.modules_btn.setObjectName("GhostButton")
-        self.modules_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.modules_btn.setToolTip("Включить или скрыть инструменты в меню и мини-трее")
-        self.modules_btn.setStyleSheet("text-align: left; padding: 6px 12px; font-size: 12px;")
-        self.modules_btn.clicked.connect(self.open_modules_dialog)
-        sb.addWidget(self.modules_btn)
-
-        sb.addStretch(1)
-        sb.addWidget(make_divider())
-        sb.addSpacing(4)
-
-        # Footer nav
-        sb.addWidget(self._make_nav_button("settings"))
-
-        self.to_tray_btn = QPushButton(" В трей")
-        self.to_tray_btn.setObjectName("NavItem")
-        bind_icon(self.to_tray_btn, "tray", 30)
-        self.to_tray_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.to_tray_btn.setToolTip("Свернуть окно в системный трей")
-        self.to_tray_btn.clicked.connect(self._minimize_to_tray)
-        sb.addWidget(self.to_tray_btn)
-
-        sb.addSpacing(4)
-        self.status_pill = _ClickableStatusPill(self._toggle_tray_popover)
-        sb.addWidget(self.status_pill)
-
-        shell_h.addWidget(sidebar)
-
-        # ------------------------------------------------------------------
-        # 2. Right Workspace Column (Top Header + Stacked Pages)
-        # ------------------------------------------------------------------
-        right_col = QWidget()
-        rc = QVBoxLayout(right_col)
+        self.setCentralWidget(central)
+        rc = QVBoxLayout(central)
         rc.setContentsMargins(0, 0, 0, 0)
         rc.setSpacing(0)
-
-        # Top workspace header
-        header = QFrame()
+        header = self._header = QFrame()
         header.setObjectName("AppHeader")
-        self._header = header
         hl = QHBoxLayout(header)
-        hl.setContentsMargins(20, 11, 18, 11)
-        hl.setSpacing(10)
-
-        self.page_title_lbl = QLabel("Обзор")
-        self.page_title_lbl.setObjectName("PageTitle")
-        hl.addWidget(self.page_title_lbl)
-
-        hl.addStretch()
-
-        self.quick_rec_btn = QPushButton(" Запись")
-        self.quick_rec_btn.setObjectName("SmallButton")
-        bind_icon(self.quick_rec_btn, "record", 22)
-        self.quick_rec_btn.setToolTip("Записать область экрана в MP4 или GIF")
-        self.quick_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.quick_rec_btn.clicked.connect(lambda: self.video_tab.trigger_record("area", from_ui=True))
-        hl.addWidget(self.quick_rec_btn)
-
-        self.quick_picker_btn = QPushButton(" Пипетка")
-        self.quick_picker_btn.setObjectName("SmallButton")
-        bind_icon(self.quick_picker_btn, "pipette", 22)
-        self.quick_picker_btn.setToolTip("Взять цвет любого пикселя на экране (лупа 11×11)")
-        self.quick_picker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.quick_picker_btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
-        hl.addWidget(self.quick_picker_btn)
-
-        self.quick_shot_btn = QPushButton(" Скриншот")
-        self.quick_shot_btn.setObjectName("SoftSmallButton")
-        bind_icon(self.quick_shot_btn, "shots", 22)
-        self.quick_shot_btn.setToolTip("Быстро выделить область экрана")
-        self.quick_shot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.quick_shot_btn.clicked.connect(
-            lambda: self.screenshot_tab.trigger_capture("area", from_ui=True)
-        )
-        hl.addWidget(self.quick_shot_btn)
-
-        self.theme_toggle_btn = QPushButton()
-        self.theme_toggle_btn.setObjectName("IconButton")
-        self.theme_toggle_btn.setFixedSize(38, 38)
-        self.theme_toggle_btn.setIconSize(QSize(28, 28))
-        self.theme_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.theme_toggle_btn.clicked.connect(self._toggle_dark_light)
-        hl.addWidget(self.theme_toggle_btn)
-
+        hl.setContentsMargins(18, 10, 16, 10)
+        hl.setSpacing(7)
+        self.brand_mark = command(APP_NAME, "brand", lambda: self.navigate_to("overview"),
+                                  role="BrandButton", size=36, variant="tile", tip="Быстрый старт")
+        hl.addWidget(self.brand_mark)
+        version = command(f"v{APP_VERSION}", "", self.open_changelog_dialog, role="QuickLink",
+                          tip="Открыть историю изменений")
+        hl.addWidget(version)
+        if DEV_MODE:
+            hl.addWidget(label("DEV", "ThemeBadge"))
+        self.page_title_lbl = label("", "PageTitle")
+        self.page_title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        hl.addWidget(self.page_title_lbl, 1)
+        self.quick_shot_btn = command("", "area", lambda: self.screenshot_tab.trigger_capture("area", from_ui=True),
+                                      role="QuickIcon", tip="Выделить область")
+        self.quick_rec_btn = command("", "record_area", lambda: self.video_tab.trigger_record("area", from_ui=True),
+                                     role="QuickIcon", tip="Записать область")
+        self.quick_picker_btn = command("", "pick", lambda: self.trigger_color_picker(from_ui=True),
+                                        role="QuickIcon", tip="Пипетка")
+        self.quick_buttons = {"shots": self.quick_shot_btn, "video": self.quick_rec_btn, "pipette": self.quick_picker_btn}
+        for btn in self.quick_buttons.values():
+            btn.setFixedSize(32, 32)
+            hl.addWidget(btn)
+        self.mini_btn = command("Мини-трей", "open_app", self._toggle_tray_popover, role="QuickLink")
+        self.mini_btn.setFixedHeight(34)
+        hl.addWidget(self.mini_btn)
+        self.modules_btn = command("Модули", "modules", self.open_modules_dialog, role="SmallButton",
+                                   tip="Включить или скрыть инструменты в меню и мини-трее")
+        self.modules_btn.setFixedHeight(34)
+        hl.addWidget(self.modules_btn)
+        self.to_tray_btn = command("", "tray", self._minimize_to_tray, role="QuickIcon",
+                                   tip="Свернуть окно в системный трей")
+        self.theme_toggle_btn = command("", "", self._toggle_dark_light, role="QuickIcon")
+        self.settings_btn = command("", "settings", lambda: self._open_settings_section("all"),
+                                    role="QuickIcon", tip="Настройки")
+        for btn in (self.to_tray_btn, self.theme_toggle_btn, self.settings_btn):
+            btn.setFixedSize(34, 34)
+            btn.setIconSize(QSize(20, 20))
+            hl.addWidget(btn)
         rc.addWidget(header)
 
         # Optional missing engines warning
@@ -411,30 +278,63 @@ class MainWindow(QMainWindow):
             wl.addWidget(warn)
             rc.addWidget(warn_wrap)
 
-        # Stacked workspace pages
+        workspace = QHBoxLayout()
+        workspace.setSpacing(0)
+        rc.addLayout(workspace, 1)
+        sidebar = self._sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(203)
+        sb = QVBoxLayout(sidebar)
+        sb.setContentsMargins(9, 13, 9, 12)
+        sb.setSpacing(4)
+        sb.addWidget(self._make_nav_button("overview"))
+        sb.addWidget(make_divider())
+        for key, _, _, _ in TOOLS:
+            btn = self._make_nav_button(key)
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(
+                lambda pos, k=key, b=btn: self._show_nav_context_menu(k, b, pos)
+            )
+            sb.addWidget(btn)
+        sb.addStretch()
+        sb.addWidget(make_divider())
+        sb.addWidget(self._make_nav_button("settings"))
+        workspace.addWidget(sidebar)
         self.stack = QStackedWidget()
+        self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         for page in self._pages.values():
             self.stack.addWidget(page)
-        rc.addWidget(self.stack, stretch=1)
+        workspace.addWidget(self.stack, stretch=1)
 
-        shell_h.addWidget(right_col, stretch=1)
-        self.setCentralWidget(central)
+    def _refresh_navigation(self):
+        home = self._current_page == "overview"
+        self._sidebar.setVisible(not home)
+        self.page_title_lbl.setText("" if home else PAGE_TITLES.get(self._current_page, APP_NAME))
+        for name, btn in self.quick_buttons.items():
+            btn.setVisible(not home and self.settings.is_module_enabled(name))
 
     def _make_nav_button(self, key: str) -> QPushButton:
         btn = QPushButton(self._nav_base_labels[key])
         btn.setObjectName("NavItem")
         icon_name = self._nav_icons.get(key)
         if icon_name:
-            bind_icon(btn, icon_name, 30)
+            bind_icon(btn, icon_name, 24)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setProperty("active", False)
-        btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
+        if key == "pipette":
+            btn.clicked.connect(lambda: self.trigger_color_picker(from_ui=True))
+        else:
+            btn.clicked.connect(lambda _c=False, k=key: self.navigate_to(k))
         self._nav_buttons[key] = btn
         return btn
 
     def _connect_pages(self) -> None:
         # Overview navigation & quick capture
         self.overview_page.navigate_requested.connect(self.navigate_to)
+        self.overview_page.open_folder_requested.connect(self._open_tray_folder)
+        self.overview_page.configure_modules.connect(self.open_modules_dialog)
+        self.overview_page.configure_keys.connect(self._open_hotkey_settings)
+        self.overview_page.module_menu.connect(self._show_nav_context_menu)
         self.overview_page.capture_requested.connect(
             lambda mode: self.screenshot_tab.trigger_capture(mode, from_ui=True)
         )
@@ -477,6 +377,7 @@ class MainWindow(QMainWindow):
         self.youtube_tab.activity_logged.connect(self.overview_page.add_activity)
         self.mp3_tab.activity_logged.connect(self.overview_page.add_activity)
         self.trim_tab.activity_logged.connect(self.overview_page.add_activity)
+        self.dev_tab.result_copied.connect(self._on_dev_result_copied)
 
         # Cross-tool MediaLibrary sync
         self.screenshot_tab.media_created.connect(self.media_library.register_file)
@@ -551,7 +452,7 @@ class MainWindow(QMainWindow):
         self._current_page = page_key
         self._ensure_page_themed(page_key)
         self.stack.setCurrentWidget(self._pages[page_key])
-        self.page_title_lbl.setText(PAGE_TITLES.get(page_key, APP_NAME))
+        self._refresh_navigation()
 
         for k, btn in self._nav_buttons.items():
             active = k == page_key
@@ -582,6 +483,11 @@ class MainWindow(QMainWindow):
         elif page_key == "trim":
             self.trim_tab.refresh_library_suggestions()
 
+    def _open_hotkey_settings(self):
+        self._open_settings_section("shots")
+        QTimer.singleShot(0, lambda: self.settings_page.scroll.ensureWidgetVisible(
+            self.settings_page.area_hk_combo, 10, 100))
+
     def _open_settings_section(self, section_key: str) -> None:
         self.navigate_to("settings")
         self.settings_page.focus_section(section_key)
@@ -605,11 +511,20 @@ class MainWindow(QMainWindow):
         base = self._nav_base_labels["mp3"]
         self._nav_buttons["mp3"].setText(f"{base}  ({count})" if count > 0 else base)
 
+    def _on_dev_result_copied(self, key: str, tool: str) -> None:
+        def open_tool():
+            self.navigate_to("dev")
+            self.dev_tab.open_subtool(key)
+
+        self.overview_page.add_activity(
+            "dev", tr("Dev-карман") + " · " + tr(tool), "Dev-карман", "Скопировано", open_tool,
+        )
+
     def _on_recording_state_changed(self, active: bool) -> None:
-        self.quick_rec_btn.setText(" ■ Стоп" if active else " Запись")
-        self.quick_rec_btn.setObjectName("DangerButton" if active else "SmallButton")
-        self.quick_rec_btn.style().unpolish(self.quick_rec_btn)
-        self.quick_rec_btn.style().polish(self.quick_rec_btn)
+        self.quick_rec_btn.setToolTip("Остановить запись" if active else "Записать область")
+        bind_icon(self.quick_rec_btn, "record_stop" if active else "record_area", 18)
+        self.overview_page.video.set_recording(active)
+        self.tray_popover.set_recording(active)
 
     def _on_media_library_changed(self) -> None:
         """Refresh only the currently visible page; hidden tabs refresh lazily on navigate_to()."""
@@ -663,7 +578,7 @@ class MainWindow(QMainWindow):
     # ---------- System Tray & Mini Popover ----------
     def _setup_tray(self) -> None:
         tray = QSystemTrayIcon(self._app_icon, self)
-        tray.setToolTip(f"{APP_NAME} — быстрые скриншоты и медиа")
+        tray.setToolTip("PrismTools DEV" if DEV_MODE else f"{APP_NAME} — быстрые скриншоты и медиа")
         tray.activated.connect(self._on_tray_activated)
 
         menu = QMenu()
@@ -677,19 +592,19 @@ class MainWindow(QMainWindow):
         )
         menu.addAction(self._tray_area_action)
 
-        self._tray_full_action = QAction("Скриншот всего экрана", self)
-        bind_icon(self._tray_full_action, "screen", 18)
-        self._tray_full_action.triggered.connect(
-            lambda: self.screenshot_tab.trigger_capture("full", from_ui=False)
-        )
-        menu.addAction(self._tray_full_action)
-
         self._tray_rec_action = QAction("Запись области экрана", self)
         bind_icon(self._tray_rec_action, "record", 20)
         self._tray_rec_action.triggered.connect(
             lambda: self.video_tab.trigger_record("area", from_ui=False)
         )
         menu.addAction(self._tray_rec_action)
+
+        self._tray_full_action = QAction("Скриншот всего экрана", self)
+        bind_icon(self._tray_full_action, "screen", 18)
+        self._tray_full_action.triggered.connect(
+            lambda: self.screenshot_tab.trigger_capture("full", from_ui=False)
+        )
+        menu.addAction(self._tray_full_action)
 
         self._tray_picker_action = QAction("Пипетка цвета", self)
         bind_icon(self._tray_picker_action, "pipette", 20)
@@ -791,7 +706,8 @@ class MainWindow(QMainWindow):
         if category == "workspace":
             self.settings.ensure_workspace_folders()
         target = self.settings.get_category_dir(category)
-        ensure_and_open_dir(target)
+        if not ensure_and_open_dir(target):
+            self.toasts.show_toast("Папка недоступна", target, kind="warning")
 
     # ---------- Optional Modules & Changelog ----------
     def open_modules_dialog(self) -> None:
@@ -827,29 +743,17 @@ class MainWindow(QMainWindow):
         self._apply_enabled_modules()
         self.toasts.show_toast(
             "Модуль скрыт",
-            "Вернуть его можно через «+ Модули» в боковом меню.",
+            "Вернуть инструмент можно кнопкой «Модули» вверху окна.",
             kind="info",
             duration_ms=3400,
         )
 
     def _apply_enabled_modules(self) -> None:
-        for key in ("shots", "video", "images", "yt", "mp3", "trim", "dev"):
-            btn = self._nav_buttons.get(key)
-            if btn is not None:
-                btn.setVisible(self.settings.is_module_enabled(key))
-
-        # Top header quick buttons
-        self.quick_shot_btn.setVisible(self.settings.is_module_enabled("shots"))
-        self.quick_rec_btn.setVisible(self.settings.is_module_enabled("video"))
-        self.quick_picker_btn.setVisible(self.settings.is_module_enabled("pipette"))
-
-        # Update "+ Модули" subtle counter when any tool is hidden
-        total = len(OPTIONAL_MODULES)
-        active = sum(1 for m in OPTIONAL_MODULES if self.settings.is_module_enabled(m[0]))
-        if active < total:
-            self.modules_btn.setText(f"+ Модули ({active}/{total})")
-        else:
-            self.modules_btn.setText("+ Модули")
+        for key, _, _, _ in TOOLS:
+            self._nav_buttons[key].setVisible(self.settings.is_module_enabled(key))
+        self._refresh_navigation()
+        active = sum(self.settings.is_module_enabled(m[0]) for m in OPTIONAL_MODULES)
+        self.modules_btn.setText("  " + tr("Модули") + f"  {active}/{len(OPTIONAL_MODULES)}")
 
         # If currently viewing a module that was just hidden, return to Overview
         if self._current_page not in ("overview", "settings") and not self.settings.is_module_enabled(
@@ -892,6 +796,11 @@ class MainWindow(QMainWindow):
             self.hotkeys.unregister_action("picker")
             p_ok, p_txt = True, "Скрыт модуль"
 
+        errors = {key: text for key, ok, text in (
+            ("area", a_ok, a_txt), ("full", f_ok, f_txt), ("rec", r_ok, r_txt), ("picker", p_ok, p_txt)
+        ) if not ok}
+        self.overview_page.set_hotkey_errors(errors)
+        self.tray_popover.set_hotkey_errors(errors)
         self.settings_page.set_hotkey_status(a_ok, a_txt, f_ok, f_txt, p_ok, p_txt, r_ok, r_txt)
         self.screenshot_tab.sync_from_settings()
         self.video_tab.sync_from_settings()
@@ -1002,15 +911,11 @@ class MainWindow(QMainWindow):
     def _update_theme_toggle_icon(self) -> None:
         is_dark = self.settings.ui_theme == "dark"
         self.theme_toggle_btn.setIcon(
-            get_icon("sun" if is_dark else "moon", 28, self.settings.ui_theme, self.settings.ui_accent)
+            get_icon("sun" if is_dark else "moon", 20, self.settings.ui_theme, self.settings.ui_accent)
         )
         self.theme_toggle_btn.setToolTip(
             "Переключить на светлую тему" if is_dark else "Переключить на тёмную тему"
         )
-
-    def _sync_status_dot(self) -> None:
-        t = get_theme(self.settings.ui_theme, self.settings.ui_accent)
-        self.status_pill.set_dot_color(t["success"])
 
     def set_theme(self, theme_name: str, accent_name: Optional[str] = None) -> None:
         """Apply Dark/Light theme and accent preset live (~20ms) via scoped QSS + lazy hidden pages."""
@@ -1031,7 +936,6 @@ class MainWindow(QMainWindow):
             self._ensure_page_themed(self._current_page, force=True)
 
             self._update_theme_toggle_icon()
-            self._sync_status_dot()
             self.settings_page.sync_theme_controls(tn, an)
             # Keep active screenshot editor windows synced if open
             if self._current_page != "shots":

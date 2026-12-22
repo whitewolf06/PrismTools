@@ -9,19 +9,21 @@ from PySide6.QtGui import QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
-from app.config import APP_NAME, get_assets_dir, load_settings
+from app.config import (
+    APP_NAME, DEV_MODE, get_assets_dir, get_settings_path, load_settings, safe_is_file, save_settings,
+)
 from app.i18n import install_qt_i18n_hooks, set_language
 from app.main_window import MainWindow
 from app.styles import build_app_palette, get_app_stylesheet, load_legato_fonts
 
-_INSTANCE_KEY = "WhiteWolf_PrismTools_SingleInstance_v1"
+_INSTANCE_KEY = "WhiteWolf_PrismTools_SingleInstance_v1" + ("_dev" if DEV_MODE else "")
 
 
 def _set_windows_app_id() -> None:
     if sys.platform == "win32":
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                "WhiteWolf.MediaTools.Desktop.1"
+                "WhiteWolf.MediaTools.Desktop.1" + (".Dev" if DEV_MODE else "")
             )
         except Exception:
             pass
@@ -74,6 +76,8 @@ def main() -> int:
     load_legato_fonts()
     install_qt_i18n_hooks()
     settings = load_settings()
+    if DEV_MODE and not safe_is_file(get_settings_path()):
+        save_settings(settings)
     set_language(settings.ui_language)
     app.setPalette(build_app_palette(settings.ui_theme, settings.ui_accent))
 

@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .config import get_assets_dir, open_in_explorer
+from .icons import bind_icon
 from .screenshot_capture import (
     copy_pixmap_to_clipboard,
     generate_screenshot_path,
@@ -69,13 +70,13 @@ THICKNESS_PRESETS: list[tuple[str, float]] = [
 ]
 
 TOOL_DEFS: list[tuple[str, str, str, str]] = [
-    ("arrow", "↗  Стрелка", "Стрелка (1) — Shift фиксирует угол", "1"),
-    ("rect", "□  Рамка", "Прямоугольник (2)", "2"),
-    ("highlight", "▬  Маркер", "Полупрозрачный маркер (3) — Shift рисует ровно", "3"),
-    ("pen", "✎  Карандаш", "Свободное рисование (4)", "4"),
-    ("text", "T  Текст", "Добавить подпись (5)", "5"),
-    ("blur", "▦  Размытие", "Скрыть личные данные мозаикой (6)", "6"),
-    ("crop", "✂  Обрезка", "Обрезать скриншот (7)", "7"),
+    ("arrow", "Стрелка", "Стрелка (1) — Shift фиксирует угол", "1"),
+    ("rect", "Рамка", "Прямоугольник (2)", "2"),
+    ("highlight", "Маркер", "Полупрозрачный маркер (3) — Shift рисует ровно", "3"),
+    ("pen", "Карандаш", "Свободное рисование (4)", "4"),
+    ("text", "Текст", "Добавить подпись (5)", "5"),
+    ("blur", "Размытие", "Скрыть личные данные мозаикой (6)", "6"),
+    ("crop", "Обрезка", "Обрезать скриншот (7)", "7"),
 ]
 
 
@@ -714,6 +715,7 @@ class ScreenshotEditorWindow(QMainWindow):
         row1.setSpacing(5)
         for key, label, tip, _shortcut in TOOL_DEFS:
             btn = QPushButton(label)
+            bind_icon(btn, key, 16, variant="action")
             btn.setObjectName("SmallButton")
             btn.setToolTip(tip)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -721,7 +723,8 @@ class ScreenshotEditorWindow(QMainWindow):
             row1.addWidget(btn)
             self._tool_buttons[key] = btn
 
-        self.apply_crop_btn = QPushButton("✓ Применить обрезку")
+        self.apply_crop_btn = QPushButton("Применить обрезку")
+        bind_icon(self.apply_crop_btn, "check", 16, variant="on_accent")
         self.apply_crop_btn.setObjectName("SuccessButton")
         self.apply_crop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.apply_crop_btn.clicked.connect(self._on_apply_crop)
@@ -730,14 +733,16 @@ class ScreenshotEditorWindow(QMainWindow):
 
         row1.addStretch()
 
-        self.undo_btn = QPushButton("↶ Отмена")
+        self.undo_btn = QPushButton()
+        bind_icon(self.undo_btn, "undo", 17)
         self.undo_btn.setObjectName("SmallButton")
         self.undo_btn.setToolTip("Отменить (Ctrl+Z)")
         self.undo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.undo_btn.clicked.connect(self._on_undo)
         row1.addWidget(self.undo_btn)
 
-        self.redo_btn = QPushButton("↷ Повтор")
+        self.redo_btn = QPushButton()
+        bind_icon(self.redo_btn, "redo", 17)
         self.redo_btn.setObjectName("SmallButton")
         self.redo_btn.setToolTip("Повторить (Ctrl+Y)")
         self.redo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -745,6 +750,7 @@ class ScreenshotEditorWindow(QMainWindow):
         row1.addWidget(self.redo_btn)
 
         self.clear_btn = QPushButton("Очистить")
+        bind_icon(self.clear_btn, "clear", 16)
         self.clear_btn.setObjectName("SmallButton")
         self.clear_btn.setToolTip("Убрать всю разметку")
         self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -845,23 +851,27 @@ class ScreenshotEditorWindow(QMainWindow):
         f_layout.addWidget(self.status_lbl, stretch=1)
 
         self.save_as_btn = QPushButton("Сохранить как…")
+        bind_icon(self.save_as_btn, "save_as", 16)
         self.save_as_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_as_btn.clicked.connect(self._save_as)
         f_layout.addWidget(self.save_as_btn)
 
         self.reveal_btn = QPushButton("В папке")
+        bind_icon(self.reveal_btn, "reveal", 16)
         self.reveal_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.reveal_btn.setEnabled(bool(self._saved_path and Path(self._saved_path).is_file()))
         self.reveal_btn.clicked.connect(self._reveal_saved)
         f_layout.addWidget(self.reveal_btn)
 
         self.save_btn = QPushButton("Сохранить")
+        bind_icon(self.save_btn, "save", 16)
         self.save_btn.setToolTip("Быстро сохранить PNG в папку скриншотов (Ctrl+S)")
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self._quick_save)
         f_layout.addWidget(self.save_btn)
 
         self.copy_btn = QPushButton("Копировать")
+        bind_icon(self.copy_btn, "copy", 16)
         self.copy_btn.setObjectName("SoftButton")
         self.copy_btn.setToolTip("Скопировать в буфер обмена (Ctrl+C)")
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -869,6 +879,7 @@ class ScreenshotEditorWindow(QMainWindow):
         f_layout.addWidget(self.copy_btn)
 
         self.copy_close_btn = QPushButton("Копировать и закрыть")
+        bind_icon(self.copy_close_btn, "copy", 16, variant="on_accent")
         self.copy_close_btn.setObjectName("PrimaryButton")
         self.copy_close_btn.setToolTip("Скопировать готовый скриншот и сразу закрыть окно (Ctrl+Enter)")
         self.copy_close_btn.setCursor(Qt.CursorShape.PointingHandCursor)

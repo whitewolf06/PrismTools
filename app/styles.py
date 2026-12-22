@@ -470,6 +470,10 @@ def get_app_stylesheet(theme_name: str = "dark", accent_name: str = "mint") -> s
     chevron_url = _ensure_chevron_icon(t["name"]).as_posix()
     check_url = _ensure_check_icon(t["name"], t["accent_name"]).as_posix()
 
+    violet = "#c19af8" if t["is_dark"] else "#7444bd"
+    violet_text = "#211238" if t["is_dark"] else "#ffffff"
+    violet_bg = "#2b233d" if t["is_dark"] else "#f5efff"
+    violet_edge = "#60517b" if t["is_dark"] else "#d6c5ef"
     qss = f"""
 QMainWindow, QWidget {{
     background-color: {t["bg_page"]};
@@ -1249,6 +1253,77 @@ QMenu::separator {{
     background: {t["border"]};
     margin: 4px 6px;
 }}
+/* Quick start and compact tray share the same controls and palette. */
+QFrame#AppHeader, QFrame#QuickSection {{
+    background: {t["bg_raised"]}; border: 1px solid {t["border"]}; border-radius: 13px;
+}}
+QFrame#AppHeader {{ border: none; border-radius: 0; border-bottom: 1px solid {t["border"]}; }}
+QWidget#QuickStart, QFrame#ClearFrame, QScrollArea#ActivityScroll,
+QScrollArea#ActivityScroll > QWidget, QWidget#ActivityBody, QFrame#HeroBanner {{
+    background: transparent; border: none;
+}}
+QFrame#SourceBadge {{ background: {t["bg_soft"]}; border-radius: 7px; border: 1px solid {t["border"]}; }}
+QFrame#SourceBadge[active="true"] {{ background: {t["accent_soft"]}; border-color: {t["accent"]}; }}
+QFrame#SourceBadge QLabel {{font-size: 12px; font-weight: 500;}}
+QFrame#QuickDivider {{ background: {t["border"]}; border: none; }}
+QLabel#StartTitle {{ font-size: 27px; font-weight: 700; }}
+QLabel#CaptureTitle {{ font-size: 20px; font-weight: 650; }}
+QLabel#QuickSectionTitle {{ font-size: 17px; font-weight: 600; }}
+QLabel#ToolTitle {{ font-size: 15px; font-weight: 600; }}
+QLabel#FolderName, QLabel#TrayTitle, QLabel#PathLabel {{ font-size: 13px; font-weight: 500; }}
+QLabel#QuickHint, QLabel#ToolHint {{ color: {t["text_2"]}; font-size: 12px; }}
+QLabel#Keycap, QLabel#KeyConflict {{
+    padding: 1px 6px; font-size: 11.5px; font-weight: 500; border-radius: 5px;
+    color: {t["text_2"]}; border: 1px solid {t["border"]}; background: {t["bg_soft"]};
+}}
+QLabel#KeyConflict {{
+    color: {t["warn_text"]}; border-color: {t["warn_border"]}; background: {t["warn_soft"]};
+}}
+QPushButton#QuickRow, QPushButton#QuickIcon, QPushButton#QuickLink, QPushButton#TrayLink,
+QPushButton#HistoryRow, QPushButton#FolderRow, QPushButton#TrayRow,
+QPushButton#BrandButton, QPushButton#TrayShot, QPushButton#TrayRecord {{
+    background: transparent; padding: 0; min-height: 0; border: 1px solid transparent;
+    border-radius: 8px; color: {t["text_2"]};
+}}
+QPushButton#HistoryRow {{ min-height: 36px; }}
+QPushButton#FolderRow {{ min-height: 30px; }}
+QPushButton#TrayRow, QPushButton#TrayLink {{ min-height: 30px; }}
+QPushButton#TrayShot, QPushButton#TrayRecord {{ min-height: 38px; }}
+QPushButton#QuickIcon, QPushButton#QuickLink {{ min-height: 22px; }}
+QPushButton#BrandButton {{ font-size: 19px; font-weight: 700; color: {t["text"]}; }}
+QPushButton#QuickLink {{ padding: 0 6px; }}
+QPushButton#TrayLink {{ padding: 0 9px; text-align: left; color: {t["text"]}; }}
+QPushButton#TrayShot {{ background: {t["accent_soft"]}; border-color: {t["accent_border"]}; }}
+QPushButton#TrayRecord {{ background: {violet_bg}; border-color: {violet_edge}; }}
+QPushButton#TrayShot QLabel#TrayTitle, QPushButton#TrayRecord QLabel#TrayTitle {{ font-weight: 650; }}
+QPushButton#QuickRow:hover, QPushButton#QuickIcon:hover, QPushButton#QuickLink:hover,
+QPushButton#HistoryRow:hover, QPushButton#FolderRow:hover, QPushButton#TrayRow:hover,
+QPushButton#TrayLink:hover, QPushButton#BrandButton:hover {{
+    background: {t["bg_soft"]}; color: {t["text"]}; border-color: {t["border"]};
+}}
+QPushButton#QuickRow:focus, QPushButton#QuickIcon:focus, QPushButton#QuickLink:focus,
+QPushButton#HistoryRow:focus, QPushButton#FolderRow:focus, QPushButton#TrayRow:focus,
+QPushButton#TrayShot:hover, QPushButton#TrayShot:focus, QPushButton#TrayLink:focus {{
+    border-color: {t["accent"]};
+}}
+QPushButton#TrayRecord:hover, QPushButton#TrayRecord:focus {{ border-color: {violet}; }}
+QPushButton#QuickButton, QPushButton#ShotQuick, QPushButton#RecordQuick {{
+    font-size: 13px; font-weight: 500; padding: 0 3px; border-radius: 8px; min-height: 34px;
+}}
+QPushButton#ShotQuick, QPushButton#RecordQuick {{
+    color: {t["on_accent"]}; background: {t["accent"]}; font-weight: 600; border: 1px solid transparent;
+}}
+QPushButton#RecordQuick {{ background: {violet}; color: {violet_text}; }}
+QPushButton#ShotQuick:hover, QPushButton#RecordQuick:hover, QPushButton#QuickButton:hover {{
+    border-color: {t["text"]};
+}}
+QPushButton#TrayLink:disabled, QPushButton#QuickLink:disabled, QPushButton#QuickButton:disabled {{
+    color: {t["text_3"]}; background: transparent; border-color: transparent;
+}}
+QFrame#AppHeader QPushButton#SmallButton {{
+    min-height: 28px; padding: 0 10px; border-radius: 8px;
+}}
+QFrame#Sidebar QPushButton#NavItem {{ padding: 4px 9px; min-height: 30px; }}
 """
     _QSS_CACHE[cache_key] = qss
     return qss
@@ -1467,7 +1542,7 @@ class SilkHeroBanner(QFrame):
         glow_col.setAlpha(42 if t["is_dark"] else 28)
         glow_end = QColor(t["accent"])
         glow_end.setAlpha(0)
-        rad = QRadialGradient(QPointF(w * 0.78, h * 0.45), w * 0.42)
+        rad = QRadialGradient(QPointF(w * 0.76, h * 0.30), w * 0.42)
         rad.setColorAt(0.0, glow_col)
         rad.setColorAt(1.0, glow_end)
         p.fillRect(rect, rad)
@@ -1479,7 +1554,7 @@ class SilkHeroBanner(QFrame):
         for i in range(lines):
             ratio = i / max(1, lines - 1)
             alpha = int((26 + ratio * 68) if t["is_dark"] else (20 + ratio * 52))
-            line_grad = QLinearGradient(w * 0.28, 0, w, 0)
+            line_grad = QLinearGradient(w * 0.18, 0, w, 0)
             s_col = QColor(c1)
             s_col.setAlpha(0)
             m_col = QColor(c1)
@@ -1492,11 +1567,11 @@ class SilkHeroBanner(QFrame):
             line_grad.setColorAt(1.0, s_col)
 
             path = QPainterPath()
-            y0 = h * (0.76 - ratio * 0.34)
-            cy1 = h * (0.08 + ratio * 0.62)
-            cy2 = h * (1.02 - ratio * 0.68)
-            y1 = h * (0.10 + ratio * 0.46)
-            path.moveTo(w * 0.28, y0)
+            y0 = h * (0.35 - ratio * 0.19)
+            cy1 = h * (0.03 + ratio * 0.35)
+            cy2 = h * (0.69 - ratio * 0.39)
+            y1 = h * (0.14 + ratio * 0.21)
+            path.moveTo(w * 0.18, y0)
             path.cubicTo(w * 0.54, cy1, w * 0.74, cy2, w * 1.03, y1)
 
             p.setPen(QPen(QBrush(line_grad), 1.15))
@@ -1664,6 +1739,10 @@ class SegmentedControl(QFrame):
             layout.addWidget(btn)
             self._buttons[key] = btn
 
+    def set_button_icon(self, key: str, name: str) -> None:
+        from .icons import bind_icon
+        bind_icon(self._buttons[key], name, 18)
+
     def value(self) -> str:
         return self._value
 
@@ -1722,8 +1801,9 @@ class CollapsibleSection(QFrame):
 
     def set_expanded(self, expanded: bool) -> None:
         self._expanded = expanded
-        arrow = "▾" if expanded else "▸"
-        self.toggle_btn.setText(f"{arrow}  {self._title}")
+        from .icons import bind_icon
+        bind_icon(self.toggle_btn, "minus" if expanded else "plus", 16)
+        self.toggle_btn.setText(self._title)
         self.content_widget.setVisible(expanded)
         self.toggled.emit(expanded)
 
@@ -1745,7 +1825,9 @@ class TechnicalLogSection(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
 
-        self.toggle_btn = QPushButton("▸  Показать технический лог")
+        from .icons import bind_icon
+        self.toggle_btn = QPushButton("Показать технический лог")
+        bind_icon(self.toggle_btn, "plus", 16)
         self.toggle_btn.setObjectName("ToggleButton")
         self.toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggle_btn.clicked.connect(self.toggle)
@@ -1781,7 +1863,9 @@ class TechnicalLogSection(QWidget):
 
     def set_expanded(self, expanded: bool) -> None:
         self._expanded = expanded
-        self.toggle_btn.setText("▾  Скрыть технический лог" if expanded else "▸  Показать технический лог")
+        from .icons import bind_icon
+        bind_icon(self.toggle_btn, "minus" if expanded else "plus", 16)
+        self.toggle_btn.setText("Скрыть технический лог" if expanded else "Показать технический лог")
         self.log_view.setVisible(expanded)
         self.copy_btn.setVisible(expanded)
         self.clear_btn.setVisible(expanded)

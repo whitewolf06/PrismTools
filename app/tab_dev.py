@@ -125,6 +125,7 @@ class _FileHashWorker(QThread):
 class DevPocketTab(QWidget):
     """Offline developer utility suite with 6 focused sub-tools and zero idle CPU overhead."""
 
+    result_copied = Signal(str, str)
     pick_color_requested = Signal()
     open_settings_requested = Signal(str)
 
@@ -171,17 +172,18 @@ class DevPocketTab(QWidget):
         # Top sub-tool switcher bar (wraps smoothly on narrow windows)
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        self.sub_nav = SegmentedControl(
-            [
-                ("diff", "Diff"),
-                ("json", "JSON"),
-                ("codecs", "Base64 / JWT"),
-                ("gen", "Пароли и Хеши"),
-                ("time", "Время"),
-                ("colors", "Пипетка"),
-            ],
-            wrap=True,
-        )
+        self._tool_names = {
+            "diff": "Diff",
+            "json": "JSON",
+            "codecs": "Base64 / JWT",
+            "gen": "Пароли и Хеши",
+            "time": "Время",
+            "colors": "Пипетка",
+        }
+        self.sub_nav = SegmentedControl(list(self._tool_names.items()), wrap=True)
+        for key, icon in (("diff", "diff"), ("json", "json"), ("codecs", "base64"),
+                          ("gen", "password"), ("time", "time"), ("colors", "pipette")):
+            self.sub_nav.set_button_icon(key, icon)
         self.sub_nav.changed.connect(self._on_sub_changed)
         bar.addWidget(self.sub_nav, stretch=1)
 
@@ -204,6 +206,15 @@ class DevPocketTab(QWidget):
         for page in self._sub_pages.values():
             self.sub_stack.addWidget(page)
         root.addWidget(self.sub_stack, stretch=1)
+
+    def _copy_result(self, text: str) -> None:
+        if not text:
+            return
+        QApplication.clipboard().setText(text)
+        # Never forward clipboard contents, tokens or credentials to the activity feed.
+        key = self.sub_nav.value()
+        if key in self._tool_names:
+            self.result_copied.emit(key, self._tool_names[key])
 
     def _on_sub_changed(self, key: str) -> None:
         if key in self._sub_pages:
@@ -293,12 +304,14 @@ class DevPocketTab(QWidget):
         # Controls bar (wraps smoothly on narrow windows)
         ctrl = FlowLayout(h_spacing=8, v_spacing=8)
         cmp_btn = QPushButton("Сравнить")
+        bind_icon(cmp_btn, "compare", 17, variant="on_accent")
         cmp_btn.setObjectName("PrimaryButton")
         cmp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         cmp_btn.clicked.connect(self._run_diff)
         ctrl.addWidget(cmp_btn)
 
-        swap_btn = QPushButton("⇄ Поменять")
+        swap_btn = QPushButton("Поменять")
+        bind_icon(swap_btn, "swap", 17, variant="action")
         swap_btn.setObjectName("SmallButton")
         swap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         swap_btn.clicked.connect(self._swap_diff_inputs)
@@ -381,7 +394,7 @@ class DevPocketTab(QWidget):
 
     def _copy_diff(self) -> None:
         if self._last_unified_diff:
-            QApplication.clipboard().setText(self._last_unified_diff)
+            self._copy_result(self._last_unified_diff)
             self.diff_stats_lbl.setText("Diff скопирован ✓")
 
     def _run_diff(self) -> None:
@@ -472,6 +485,7 @@ class DevPocketTab(QWidget):
 
         top = FlowLayout(h_spacing=6, v_spacing=6)
         fmt_btn = QPushButton("Форматировать")
+        bind_icon(fmt_btn, "json", 17, variant="on_accent")
         fmt_btn.setObjectName("PrimaryButton")
         fmt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         fmt_btn.clicked.connect(lambda: self._process_json(minify=False))
@@ -544,7 +558,7 @@ class DevPocketTab(QWidget):
     def _copy_json(self) -> None:
         txt = self.json_edit.toPlainText()
         if txt:
-            QApplication.clipboard().setText(txt)
+            self._copy_result(txt)
             self._set_json_banner("JSON скопирован в буфер обмена ✓", "success")
             show_toast("JSON скопирован", "Готов ко вставке через Ctrl+V", kind="success", duration_ms=2200)
 
@@ -601,6 +615,7 @@ class DevPocketTab(QWidget):
         h1.addWidget(t1)
         h1.addStretch()
         self.codec_mode = SegmentedControl([("b64", "Base64"), ("url", "URL-encode")])
+        self.codec_mode.set_button_icon("url", "url")
         h1.addWidget(self.codec_mode)
         l1.addLayout(h1)
 
@@ -667,6 +682,7 @@ class DevPocketTab(QWidget):
         h2.addWidget(self.jwt_exp_badge)
 
         jwt_paste = QPushButton("Вставить токен")
+        bind_icon(jwt_paste, "jwt", 17, variant="tile")
         jwt_paste.setObjectName("SmallButton")
         jwt_paste.setCursor(Qt.CursorShape.PointingHandCursor)
         jwt_paste.clicked.connect(self._paste_jwt)
@@ -703,7 +719,7 @@ class DevPocketTab(QWidget):
         copy_pay.setObjectName("SmallButton")
         copy_pay.setCursor(Qt.CursorShape.PointingHandCursor)
         copy_pay.clicked.connect(
-            lambda: QApplication.clipboard().setText(self.jwt_payload_view.toPlainText())
+            lambda: self._copy_result(self.jwt_payload_view.toPlainText())
         )
         ph.addWidget(copy_pay)
         v_pay.addLayout(ph)
@@ -741,7 +757,7 @@ class DevPocketTab(QWidget):
     def _copy_codec_out(self) -> None:
         txt = self.codec_out.toPlainText()
         if txt:
-            QApplication.clipboard().setText(txt)
+            self._copy_result(txt)
             self.codec_status.setText("Скопировано ✓")
 
     def _paste_jwt(self) -> None:
@@ -829,6 +845,7 @@ class DevPocketTab(QWidget):
         pw_row.addWidget(self.pw_output, stretch=1)
 
         pw_gen = QPushButton("Сгенерировать")
+        bind_icon(pw_gen, "key", 17, variant="on_accent")
         pw_gen.setObjectName("PrimaryButton")
         pw_gen.setCursor(Qt.CursorShape.PointingHandCursor)
         pw_gen.clicked.connect(self._generate_password)
@@ -837,7 +854,7 @@ class DevPocketTab(QWidget):
         pw_copy = QPushButton("Копировать")
         pw_copy.setObjectName("SoftButton")
         pw_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        pw_copy.clicked.connect(lambda: QApplication.clipboard().setText(self.pw_output.text()))
+        pw_copy.clicked.connect(lambda: self._copy_result(self.pw_output.text()))
         pw_row.addWidget(pw_copy)
         l1.addLayout(pw_row)
 
@@ -890,6 +907,7 @@ class DevPocketTab(QWidget):
         uuid_row.addWidget(self.uuid_output, stretch=1)
 
         u_new = QPushButton("Новый")
+        bind_icon(u_new, "uuid", 17, variant="tile")
         u_new.setObjectName("SmallButton")
         u_new.setCursor(Qt.CursorShape.PointingHandCursor)
         u_new.clicked.connect(self._generate_uuid)
@@ -898,7 +916,7 @@ class DevPocketTab(QWidget):
         u_copy = QPushButton("Копировать")
         u_copy.setObjectName("SoftSmallButton")
         u_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        u_copy.clicked.connect(lambda: QApplication.clipboard().setText(self.uuid_output.text()))
+        u_copy.clicked.connect(lambda: self._copy_result(self.uuid_output.text()))
         uuid_row.addWidget(u_copy)
 
         u_5 = QPushButton("5 шт. в буфер")
@@ -923,8 +941,8 @@ class DevPocketTab(QWidget):
         h2.addWidget(t2, stretch=1)
 
         self.file_hash_btn = QPushButton(" Выбрать файл…")
+        bind_icon(self.file_hash_btn, "hash", 17, variant="tile")
         self.file_hash_btn.setObjectName("SoftSmallButton")
-        bind_icon(self.file_hash_btn, "folder", 20)
         self.file_hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.file_hash_btn.clicked.connect(self._hash_file)
         h2.addWidget(self.file_hash_btn)
@@ -961,7 +979,7 @@ class DevPocketTab(QWidget):
             cp = QPushButton("Копия")
             cp.setObjectName("SmallButton")
             cp.setCursor(Qt.CursorShape.PointingHandCursor)
-            cp.clicked.connect(lambda _c=False, a=algo: QApplication.clipboard().setText(self._hash_fields[a].text()))
+            cp.clicked.connect(lambda _c=False, a=algo: self._copy_result(self._hash_fields[a].text()))
             r.addWidget(cp)
             l2.addLayout(r)
 
@@ -994,7 +1012,7 @@ class DevPocketTab(QWidget):
 
     def _copy_five_uuids(self) -> None:
         batch = "\n".join(str(uuid.uuid4()) for _ in range(5))
-        QApplication.clipboard().setText(batch)
+        self._copy_result(batch)
         self.uuid_output.setText(batch.splitlines()[0])
 
     def _hash_text(self, text: str) -> None:
@@ -1103,7 +1121,7 @@ class DevPocketTab(QWidget):
         now_row.addWidget(self.now_sec_edit, stretch=1)
         cp_sec = QPushButton("Копия")
         cp_sec.setObjectName("SmallButton")
-        cp_sec.clicked.connect(lambda: QApplication.clipboard().setText(self.now_sec_edit.text()))
+        cp_sec.clicked.connect(lambda: self._copy_result(self.now_sec_edit.text()))
         now_row.addWidget(cp_sec)
 
         self.now_ms_edit = QLineEdit()
@@ -1114,7 +1132,7 @@ class DevPocketTab(QWidget):
         now_row.addWidget(self.now_ms_edit, stretch=1)
         cp_ms = QPushButton("Копия")
         cp_ms.setObjectName("SmallButton")
-        cp_ms.clicked.connect(lambda: QApplication.clipboard().setText(self.now_ms_edit.text()))
+        cp_ms.clicked.connect(lambda: self._copy_result(self.now_ms_edit.text()))
         now_row.addWidget(cp_ms)
         l1.addLayout(now_row)
 
@@ -1172,7 +1190,7 @@ class DevPocketTab(QWidget):
 
         cp_dt = QPushButton("Копировать Timestamp")
         cp_dt.setObjectName("SoftSmallButton")
-        cp_dt.clicked.connect(lambda: QApplication.clipboard().setText(self.dt_ts_out.text()))
+        cp_dt.clicked.connect(lambda: self._copy_result(self.dt_ts_out.text()))
         r_dt_out.addWidget(cp_dt)
         l2.addLayout(r_dt_out)
 
@@ -1302,7 +1320,7 @@ class DevPocketTab(QWidget):
             cp = QPushButton("Копия")
             cp.setObjectName("SmallButton")
             cp.setCursor(Qt.CursorShape.PointingHandCursor)
-            cp.clicked.connect(lambda _c=False, k=key: QApplication.clipboard().setText(self._color_edits[k].text()))
+            cp.clicked.connect(lambda _c=False, k=key: self._copy_result(self._color_edits[k].text()))
             r.addWidget(cp)
             fmts_v.addLayout(r)
 
@@ -1356,7 +1374,7 @@ class DevPocketTab(QWidget):
         for k, val in fmts.items():
             self._color_edits[k].setText(val)
         if copy:
-            QApplication.clipboard().setText(fmts["hex"])
+            self._copy_result(fmts["hex"])
 
     def record_picked_color(self, color: QColor) -> None:
         fmts = format_color_formats(color)

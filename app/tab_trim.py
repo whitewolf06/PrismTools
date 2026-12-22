@@ -568,7 +568,8 @@ class AudioTrimTab(QWidget):
         # Playback controls row (wraps cleanly on narrow windows)
         play_row = FlowLayout(h_spacing=8, v_spacing=8)
 
-        self.play_btn = QPushButton("▶  Воспроизвести")
+        self.play_btn = QPushButton("Воспроизвести")
+        bind_icon(self.play_btn, "play", 17, variant="on_accent")
         self.play_btn.setObjectName("PrimaryButton")
         self.play_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.play_btn.setMinimumWidth(148)
@@ -589,7 +590,8 @@ class AudioTrimTab(QWidget):
         self.fwd5_btn.clicked.connect(lambda: self._skip_seconds(5))
         play_row.addWidget(self.fwd5_btn)
 
-        self.preview_clip_btn = QPushButton("▶  Прослушать фрагмент")
+        self.preview_clip_btn = QPushButton("Прослушать фрагмент")
+        bind_icon(self.preview_clip_btn, "clip", 17, variant="action")
         self.preview_clip_btn.setObjectName("SoftButton")
         self.preview_clip_btn.setToolTip("Воспроизвести только выделенный участок от Начала до Конца")
         self.preview_clip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -785,6 +787,7 @@ class AudioTrimTab(QWidget):
         actions.setSpacing(8)
 
         self.save_clip_btn = QPushButton("Вырезать и сохранить MP3")
+        bind_icon(self.save_clip_btn, "cut", 17, variant="on_accent")
         self.save_clip_btn.setObjectName("PrimaryButton")
         self.save_clip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_clip_btn.clicked.connect(self._start_trim)
@@ -1108,10 +1111,12 @@ class AudioTrimTab(QWidget):
     def _on_playback_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
         is_playing = state == QMediaPlayer.PlaybackState.PlayingState
         if is_playing:
-            self.play_btn.setText("⏸  Пауза")
+            bind_icon(self.play_btn, "pause", 17, variant="on_accent")
+            self.play_btn.setText("Пауза")
             self._poll_timer.start()
         else:
-            self.play_btn.setText("▶  Воспроизвести")
+            bind_icon(self.play_btn, "play", 17, variant="on_accent")
+            self.play_btn.setText("Воспроизвести")
             self._poll_timer.stop()
             if state == QMediaPlayer.PlaybackState.StoppedState:
                 self._preview_clip_mode = False

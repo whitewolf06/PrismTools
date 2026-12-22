@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.15.2"
+APP_VERSION = "0.16.0"
+DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 
 WORKSPACE_SUBDIRS: dict[str, str] = {
@@ -137,7 +138,7 @@ def get_assets_dir() -> Path:
 
 
 def get_settings_path() -> Path:
-    return get_app_dir() / "settings.json"
+    return get_app_dir() / ("settings.dev.json" if DEV_MODE else "settings.json")
 
 
 def safe_is_dir(path: str | Path) -> bool:
@@ -664,7 +665,10 @@ class AppSettings:
 
 def load_settings() -> AppSettings:
     path = get_settings_path()
-    if path.is_file():
+    first_dev_run = DEV_MODE and not safe_is_file(path)
+    if first_dev_run:
+        path = get_app_dir() / "settings.json"
+    if safe_is_file(path):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
@@ -685,10 +689,16 @@ def load_settings() -> AppSettings:
                         known["shot_use_custom_dir"] = True
                 if not known.get("update_repo"):
                     known["update_repo"] = DEFAULT_UPDATE_REPO
+                if first_dev_run:
+                    known["disabled_modules"] = []
+                    known["update_auto_check"] = False
                 return AppSettings(**known).normalized()
         except Exception:
             pass
-    return AppSettings().normalized()
+    defaults = AppSettings()
+    if DEV_MODE:
+        defaults.update_auto_check = False
+    return defaults.normalized()
 
 
 def save_settings(settings: AppSettings) -> None:

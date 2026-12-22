@@ -245,6 +245,7 @@ class VideoToMp3Tab(QWidget):
         list_header.addStretch()
 
         self.clear_list_btn = QPushButton("Очистить список")
+        bind_icon(self.clear_list_btn, "clear", 17, variant="action")
         self.clear_list_btn.setObjectName("SmallButton")
         self.clear_list_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_list_btn.clicked.connect(self._clear_files)
@@ -339,6 +340,7 @@ class VideoToMp3Tab(QWidget):
         actions.setSpacing(8)
 
         self.convert_btn = QPushButton("Конвертировать в MP3")
+        bind_icon(self.convert_btn, "media_audio", 17, variant="on_accent")
         self.convert_btn.setObjectName("PrimaryButton")
         self.convert_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.convert_btn.clicked.connect(self._start_conversion)
@@ -353,6 +355,7 @@ class VideoToMp3Tab(QWidget):
         actions.addStretch()
 
         self.trim_result_btn = QPushButton("Нарезать…")
+        bind_icon(self.trim_result_btn, "cut", 17, variant="action")
         self.trim_result_btn.setObjectName("SoftButton")
         self.trim_result_btn.setToolTip("Открыть готовый MP3 в «Нарезке аудио»")
         self.trim_result_btn.setCursor(Qt.CursorShape.PointingHandCursor)
