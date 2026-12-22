@@ -12,6 +12,8 @@ a = Analysis(
     excludes=["PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtSql", "PySide6.QtPdf",
               "PySide6.QtOpenGL", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets"],
 )
+# The app uses native Windows text input, not Qt's QML virtual keyboard.
+a.binaries = [entry for entry in a.binaries if "virtualkeyboard" not in entry[0].lower()]
 pyz = PYZ(a.pure)
 
 

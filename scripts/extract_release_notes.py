@@ -21,6 +21,11 @@ def main() -> int:
 
     footer = (
         "\n\n---\n"
+        "### GPL-3.0-only · Source code\n"
+        f"- [PrismTools v{ver}](https://github.com/whitewolf06/PrismTools/tree/v{ver}) · "
+        f"[License](https://github.com/whitewolf06/PrismTools/blob/v{ver}/LICENSE) · "
+        f"[Third-party notices](https://github.com/whitewolf06/PrismTools/blob/v{ver}/THIRD_PARTY_NOTICES.md)\n"
+        f"- [Исходники приложения и библиотек / Source bundle (.tar)](https://github.com/whitewolf06/PrismTools/releases/download/v{ver}/PrismTools-v{ver}-sources.tar)\n\n"
         "### Установка / Installation\n"
         "- **Онлайн-установщик (рекомендуется):** скачайте **`PrismTools-Setup.exe`** — лёгкий установщик, который всегда сам скачивает актуальную версию, сохраняет настройки `settings.json` при обновлении и не требует прав администратора.\n"
         f"- **Портативная версия (ZIP):** скачайте **`PrismTools-v{ver}-win64.zip`**, распакуйте в любую папку и запустите `PrismTools.exe`.\n\n"

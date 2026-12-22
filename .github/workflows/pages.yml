@@ -7,6 +7,9 @@ on:
       - 'docs/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build & Release Windows Installer"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -19,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,6 +30,11 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+
+      - name: Set published version, portable link and file sizes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view --json tagName,assets | python3 scripts/site_release.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

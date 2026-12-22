@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from time import monotonic
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QSize, Qt, Signal, QTimer, QUrl
+from PySide6.QtGui import QIcon, QPixmap, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -69,6 +70,11 @@ class YouTubeTab(QWidget):
         self._active_download_signature: Optional[tuple[str, str, str, int, bool]] = None
         self._last_title: str = ""
         self._detected_service: str = ""
+        self._service_id = ""
+        self._download_detail = ""
+        self._started_at = self._last_event = 0.0
+        self._elapsed = QTimer(self, interval=1000)
+        self._elapsed.timeout.connect(self._refresh_elapsed)
         self._loading = False
 
         self._build_ui()
@@ -141,6 +147,18 @@ class YouTubeTab(QWidget):
         self.preview_btn.clicked.connect(self._fetch_preview)
         url_row.addWidget(self.preview_btn)
         uc_layout.addLayout(url_row)
+
+        notice_row = QHBoxLayout()
+        self.music_notice = QLabel()
+        self.music_notice.setObjectName("MutedLabel")
+        self.music_notice.setWordWrap(True)
+        notice_row.addWidget(self.music_notice, 1)
+        self.music_open = QPushButton("Открыть в сервисе")
+        self.music_open.clicked.connect(self._open_music)
+        notice_row.addWidget(self.music_open)
+        uc_layout.addLayout(notice_row)
+        self.music_notice.hide()
+        self.music_open.hide()
 
         # These indicate the detected source. URLs always come from the user.
         sources = FlowLayout(h_spacing=6, v_spacing=4)
@@ -315,8 +333,9 @@ class YouTubeTab(QWidget):
 
         self.detail_label = QLabel("")
         self.detail_label.setObjectName("MutedLabel")
-        metrics_row.addWidget(self.detail_label)
+        self.detail_label.setWordWrap(True)
         st_layout.addLayout(metrics_row)
+        st_layout.addWidget(self.detail_label)
 
         self.banner_label = QLabel(
             "Вставьте ссылку на видео, трек или плейлист (YouTube, VK, Rutube, SoundCloud, Twitch, Bandcamp и др.). "
@@ -401,12 +420,27 @@ class YouTubeTab(QWidget):
         root.addStretch(1)
 
     # ---------- URL Auto-Detection & Preview ----------
+    def _open_music(self) -> None:
+        text = self.url_edit.text().strip()
+        if detect_media_service(text)[0] in {"yandex_music", "spotify"}:
+            QDesktopServices.openUrl(QUrl(text))
+
     def _on_url_changed(self, text: str) -> None:
         self.status_card.hide()
         self.tech_log.hide()
         self.preview_frame.hide()
         svc_id, label, is_audio, looks_pl = detect_media_service(text)
         self._detected_service = label
+        self._service_id = svc_id
+        music = svc_id in {"yandex_music", "spotify"}
+        self.music_notice.setVisible(music)
+        self.music_open.setVisible(music)
+        if music:
+            self.music_notice.setText(
+                "Spotify не предоставляет MP3 по ссылке. Слушать офлайн можно в приложении Spotify."
+                if svc_id == "spotify" else
+                "Ссылка распознана. Доступность треков и плейлистов зависит от сервиса. Скачивайте только с разрешения."
+            )
         self.service_pill.setVisible(bool(svc_id))
         selected = ("vk_audio" if is_audio else "vk_video") if svc_id == "vk" else svc_id
         for key, chip in self.source_badges.items():
@@ -423,9 +457,9 @@ class YouTubeTab(QWidget):
             self.service_pill.setText(label)
             self.service_pill.setObjectName("TagNeutral")
         else:
-            badge = f"● {label}" + (" · Плейлист" if looks_pl else "")
+            badge = label + (" · Плейлист" if looks_pl else "")
             self.service_pill.setText(badge)
-            self.service_pill.setObjectName("TagOk")
+            self.service_pill.setObjectName("TagNeutral" if music else "TagOk")
             # Auto-suggest audio mode for pure music platforms (YT Music / SoundCloud / Bandcamp)
             if is_audio and not self.is_busy() and self.mode_segmented.value() != "audio":
                 self.mode_segmented.set_value("audio", emit=True)
@@ -643,7 +677,7 @@ class YouTubeTab(QWidget):
 
     # ---------- Download ----------
     def _start_download(self) -> None:
-        if self.is_busy():
+        if self.is_busy() or self._service_id == "spotify":
             return
 
         url = self.url_edit.text().strip()
@@ -673,6 +707,7 @@ class YouTubeTab(QWidget):
         self._downloaded_signature = None
         self._active_download_signature = self._current_download_signature()
         self._last_title = ""
+        self.detail_label.hide()
         self.tech_log.show()
         self.tech_log.clear()
         self.video_title_label.setText("Получение данных...")
@@ -681,8 +716,9 @@ class YouTubeTab(QWidget):
         self.detail_label.setText("")
         self.progress_bar.setRange(0, 0)
         self.percent_label.setText("…")
-        svc = self._detected_service or "сервису"
-        self._set_banner(f"Подключаемся к {svc}...", "normal")
+        self._started_at = self._last_event = monotonic()
+        self._refresh_elapsed()
+        self._elapsed.start()
 
         mode = self.mode_segmented.value()
         quality = str(self.quality_combo.currentData())
@@ -711,14 +747,28 @@ class YouTubeTab(QWidget):
         self._update_controls_state()
         self._download_worker.start()
 
+    def _refresh_elapsed(self) -> None:
+        now = monotonic()
+        elapsed = format_eta(now - self._started_at)
+        silence = int(now - self._last_event)
+        if silence >= 10:
+            self.speed_label.setText("Скорость: —")
+            self.detail_label.setText(self._download_detail.partition(" • осталось")[0])
+            self._set_banner(f"Прошло {elapsed} · Нет новых данных о ходе загрузки {silence} с", "warning")
+        else:
+            self._set_banner(f"Прошло {elapsed}", "normal")
+
     def _on_title_received(self, title: str) -> None:
+        self._last_event = monotonic()
         self._last_title = title
         self.video_title_label.setText(title)
 
     def _on_status_changed(self, status_text: str) -> None:
+        self._last_event = monotonic()
         self.stage_label.setText(f"Статус: {status_text}")
 
     def _on_progress_updated(self, percent: int, speed_text: str, detail_text: str) -> None:
+        self._last_event = monotonic()
         if percent < 0:
             self.progress_bar.setRange(0, 0)
             self.percent_label.setText("…")
@@ -730,9 +780,15 @@ class YouTubeTab(QWidget):
             self.percent_label.setText(f"{clamped}%")
 
         self.speed_label.setText(f"Скорость: {speed_text}" if speed_text else "Скорость: —")
+        self._download_detail = detail_text
         self.detail_label.setText(detail_text)
+        self.detail_label.setVisible(bool(detail_text))
 
     def _on_download_finished(self, success: bool, message: str, file_path: str, cancelled: bool) -> None:
+        self._elapsed.stop()
+        self.detail_label.hide()
+        if not self._last_title:
+            self.video_title_label.setText(self._detected_service or "Загрузка")
         self.progress_bar.setRange(0, 100)
         self.speed_label.setText("Скорость: —")
 
@@ -779,6 +835,7 @@ class YouTubeTab(QWidget):
             show_toast("Ошибка загрузки", message, kind="error")
 
     def _on_download_thread_done(self) -> None:
+        self._elapsed.stop()
         self._download_worker = None
         self._update_controls_state()
 
@@ -844,7 +901,7 @@ class YouTubeTab(QWidget):
     def _update_controls_state(self) -> None:
         busy = self.is_busy()
         previewing = self._preview_worker is not None and self._preview_worker.isRunning()
-        has_url = bool(self.url_edit.text().strip())
+        has_url = bool(self.url_edit.text().strip()) and self._service_id != "spotify"
         already_done = self._is_current_downloaded()
 
         self.url_edit.setEnabled(not busy)
@@ -853,7 +910,7 @@ class YouTubeTab(QWidget):
         self.mode_segmented.setEnabled(not busy)
         self.quality_combo.setEnabled(not busy)
         self.bitrate_combo.setEnabled(not busy)
-        self.playlist_cb.setEnabled(not busy)
+        self.playlist_cb.setEnabled(not busy and self._service_id != "spotify")
         self.cookies_btn.setEnabled(not busy)
 
         self.download_btn.setVisible(not already_done)

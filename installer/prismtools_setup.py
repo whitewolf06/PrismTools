@@ -14,13 +14,11 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 import winreg
 import zipfile
@@ -50,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.config import APP_NAME, APP_VERSION, DEFAULT_UPDATE_REPO, get_default_workspace_root
+from app.releases import latest_release
 from app.i18n import get_language, install_qt_i18n_hooks, set_language
 from app.icons import SkeuoIconLabel, set_icon_theme
 from app.styles import (
@@ -92,71 +91,10 @@ def _find_local_payload_zip() -> Optional[Path]:
 
 
 def _resolve_latest_release(repo: str = GITHUB_REPO) -> dict:
-    """Resolve latest PrismTools release ZIP URL, version tag, and size from GitHub.
-
-    Uses GitHub Releases API first, with an automatic redirect fallback on github.com/releases/latest
-    so installation still succeeds even if api.github.com is rate-limited (HTTP 403/429).
-    """
-    api_url = f"https://api.github.com/repos/{repo}/releases/latest"
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": f"{APP_NAME}-Setup/{APP_VERSION}",
-    }
-
-    try:
-        req = urllib.request.Request(api_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        tag = str(data.get("tag_name") or "").strip()
-        ver = tag.lstrip("vV") or APP_VERSION
-        assets = data.get("assets") if isinstance(data.get("assets"), list) else []
-
-        chosen: Optional[dict] = None
-        for pred in (
-            lambda n: n.endswith(".zip") and "win64" in n,
-            lambda n: n.endswith(".zip"),
-        ):
-            for a in assets:
-                name = str(a.get("name") or "").lower()
-                if pred(name) and a.get("browser_download_url"):
-                    chosen = a
-                    break
-            if chosen is not None:
-                break
-
-        if chosen is not None:
-            return {
-                "tag": tag or f"v{ver}",
-                "version": ver,
-                "asset_name": str(chosen.get("name") or f"{APP_NAME}-v{ver}-win64.zip"),
-                "download_url": str(chosen.get("browser_download_url")),
-                "size": int(chosen.get("size") or 0),
-            }
-        # API returned release without zip asset -> fall through to error
-        raise RuntimeError(f"В релизе {tag} не найден архив приложения (.zip).")
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (403, 429):
-            raise RuntimeError(f"GitHub вернул ошибку HTTP {exc.code}.") from exc
-        # Rate-limited -> resolve tag cleanly via HTML redirect (no API quota!)
-        redir_req = urllib.request.Request(
-            f"https://github.com/{repo}/releases/latest",
-            headers={"User-Agent": f"{APP_NAME}-Setup/{APP_VERSION}"},
-        )
-        with urllib.request.urlopen(redir_req, timeout=12) as resp:
-            final_url = resp.geturl()
-        m = re.search(r"/releases/tag/([^/?#]+)", final_url)
-        if not m:
-            raise RuntimeError("Не удалось определить последний релиз на GitHub.") from exc
-        tag = m.group(1)
-        ver = tag.lstrip("vV") or APP_VERSION
-        asset_name = f"{APP_NAME}-v{ver}-win64.zip"
-        return {
-            "tag": tag,
-            "version": ver,
-            "asset_name": asset_name,
-            "download_url": f"https://github.com/{repo}/releases/download/{tag}/{asset_name}",
-            "size": 0,
-        }
+    release = latest_release(repo, setup=True)
+    if "portable" not in release:
+        raise RuntimeError(f"В релизе {release['tag']} не найден архив приложения (.zip).")
+    return {"tag": release["tag"], "version": release["version"], **release["portable"]}
 
 
 def _create_windows_shortcut(link_path: Path, target_path: Path, icon_path: Path, description: str) -> None:

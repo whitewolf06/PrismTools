@@ -66,6 +66,15 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
     text = (raw_output or "").strip()
     low = text.lower()
 
+    if "http error 429" in low or "too many requests" in low:
+        return "Сервис временно ограничил запросы (429). Приостановите загрузки и попробуйте позже."
+    if "http error 403" in low or "403: forbidden" in low:
+        return "Сервис отказал в доступе (403). Проверьте доступность материала и разрешение на скачивание."
+    if "yandexmusic" in low and ("failed to parse json" in low or "doctype" in low):
+        return "Яндекс Музыка вернула страницу вместо данных трека. Откройте ссылку в сервисе и проверьте доступ."
+    if "spotify" in low and "unsupported url" in low:
+        return "Загрузка треков из Spotify недоступна. Для офлайн-прослушивания используйте приложение Spotify."
+
     if not text:
         return f"Загрузка завершилась с ошибкой (код {return_code})."
 
@@ -145,18 +154,6 @@ def translate_yt_dlp_error(raw_output: str, return_code: int = 1) -> str:
         return (
             "Выбранное качество недоступно для этого видео. "
             "Попробуйте качество «Лучшее» или нажмите «Обновить yt-dlp» в «Настройках → Загрузчик»."
-        )
-
-    if "http error 403" in low or "403: forbidden" in low:
-        return (
-            "Сервис отклонил загрузку (ошибка 403). Попробуйте нажать «Обновить yt-dlp» "
-            "в «Настройках → Загрузчик» или подключить cookies."
-        )
-
-    if "http error 429" in low or "too many requests" in low:
-        return (
-            "YouTube временно ограничил запросы (ошибка 429). "
-            "Подождите немного, подключите cookies из браузера или смените прокси."
         )
 
     if "ffmpeg is not installed" in low or "ffprobe and ffmpeg not found" in low:

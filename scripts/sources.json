@@ -1,0 +1,62 @@
+{
+  "certifi-2026.11.20.tar.gz": {
+    "sha256": "af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e",
+    "url": "https://files.pythonhosted.org/packages/source/c/certifi/certifi-2026.11.20.tar.gz"
+  },
+  "ffmpeg-9.0.2.tar.xz": {
+    "sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
+  },
+  "ffmpeg-9.1.tar.xz": {
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+  },
+  "pyinstaller-6.22.3.tar.gz": {
+    "sha256": "05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d",
+    "url": "https://files.pythonhosted.org/packages/source/p/pyinstaller/pyinstaller-6.22.3.tar.gz"
+  },
+  "pyside-setup-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300",
+    "url": "https://mirrors.dotsrc.org/qtproject/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/pyside-setup-everywhere-src-6.12.1.tar.xz"
+  },
+  "qt5-v6.12.1.tar.gz": {
+    "sha256": "9e6189575c0763eba3b977bbc458fe04ba6ea7423def9e98194fef6a933c6909",
+    "url": "https://codeload.github.com/qt/qt5/tar.gz/refs/tags/v6.12.1"
+  },
+  "qtbase-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz"
+  },
+  "qtdeclarative-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtdeclarative-everywhere-src-6.12.1.tar.xz"
+  },
+  "qtimageformats-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtimageformats-everywhere-src-6.12.1.tar.xz"
+  },
+  "qtmultimedia-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "5a125bc2bede8c6512296e0f3204a9922741fd144fcae7d4a66b3c007bb125e3",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtmultimedia-everywhere-src-6.12.1.tar.xz"
+  },
+  "qtshadertools-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "f8c5b9c91eca0927198918c537d1b4d515f96dc9a3b178a88a1ff1d2f85c7877",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtshadertools-everywhere-src-6.12.1.tar.xz"
+  },
+  "qtsvg-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "6a7157a9a0556a129ae6582c7fbe57a0d6c0b83083cfcbd38d5d4a93b30c46e1",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qtsvg-everywhere-src-6.12.1.tar.xz"
+  },
+  "qttools-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "0d3d1a7eba32d1477f36211fb527c2c75f60cb10f3ddc41fdb804fd94147b640",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qttools-everywhere-src-6.12.1.tar.xz"
+  },
+  "qttranslations-everywhere-src-6.12.1.tar.xz": {
+    "sha256": "5d537a0b849df9a0586fb20435ce232bc3e21e95025134f6ea8f5cc19622158a",
+    "url": "https://mirrors.dotsrc.org/qtproject/archive/qt/6.12/6.12.1/submodules/qttranslations-everywhere-src-6.12.1.tar.xz"
+  },
+  "yt-dlp.tar.gz": {
+    "sha256": "8376e3b29d340851a8e17fe1d061dc78c9e9ff137f0e3bc21581105039acec25",
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.tar.gz"
+  }
+}

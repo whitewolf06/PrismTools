@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>PrismTools для Windows — скриншоты, запись экрана и MCP</title>
-  <meta name="description" content="Снимайте экран, сжимайте видео, нарезайте клипы и извлекайте MP3 в PrismTools для Windows 10 и 11. Примеры работы, горячие клавиши и подключение Codex через MCP.">
+  <meta name="description" content="PrismTools для Windows 10 и 11. Скриншоты, запись экрана, сжатие видео, MP3 и MCP для Codex. Бесплатно, без рекламы, с открытым кодом под GPL v3.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="theme-color" content="#090d16">
   <meta name="google-site-verification" content="KbbpHK-o-DjukmLIk_9x-Gl4dMMVshhQDBmhI5DfmUo">
@@ -18,7 +18,7 @@
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="PrismTools для Windows — скриншоты, запись экрана и MCP">
-  <meta property="og:description" content="Снимайте экран, сжимайте видео, нарезайте клипы и извлекайте MP3 в PrismTools для Windows 10 и 11. Примеры работы, горячие клавиши и подключение Codex через MCP.">
+  <meta property="og:description" content="PrismTools для Windows 10 и 11. Скриншоты, запись экрана, сжатие видео, MP3 и MCP для Codex. Бесплатно, без рекламы, с открытым кодом под GPL v3.">
   <meta property="og:url" content="https://prismtools.gorbach-dev.ru/">
   <meta property="og:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
   <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
   <meta property="og:image:alt" content="Главное окно PrismTools с быстрыми действиями, рабочими папками и десятью инструментами">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="PrismTools для Windows — скриншоты, запись экрана и MCP">
-  <meta name="twitter:description" content="Снимайте экран, сжимайте видео, нарезайте клипы и извлекайте MP3 в PrismTools для Windows 10 и 11. Примеры работы, горячие клавиши и подключение Codex через MCP.">
+  <meta name="twitter:description" content="PrismTools для Windows 10 и 11. Скриншоты, запись экрана, сжатие видео, MP3 и MCP для Codex. Бесплатно, без рекламы, с открытым кодом под GPL v3.">
   <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
   <meta name="twitter:image:alt" content="Главное окно PrismTools с быстрыми действиями, рабочими папками и десятью инструментами">
   <link rel="icon" href="./assets/favicon.ico?v=3" sizes="any">
@@ -39,7 +39,7 @@
   <link rel="preload" as="font" type="font/ttf" crossorigin href="./assets/fonts/Gavia-Bold.ttf">
   <link rel="stylesheet" href="./assets/vendor/legato-ui/styles/reset.css">
   <link rel="stylesheet" href="./assets/fonts.css">
-  <link rel="stylesheet" href="./assets/style.css?v=0.20.2">
+  <link rel="stylesheet" href="./assets/style.css?v=0.20.3">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -49,10 +49,10 @@
       "@id": "https://prismtools.gorbach-dev.ru/#software",
       "name": "PrismTools",
       "url": "https://prismtools.gorbach-dev.ru/",
-      "description": "Снимайте экран, сжимайте видео, нарезайте клипы и извлекайте MP3 в PrismTools для Windows 10 и 11. Примеры работы, горячие клавиши и подключение Codex через MCP.",
+      "description": "PrismTools для Windows 10 и 11. Скриншоты, запись экрана, сжатие видео, MP3 и MCP для Codex. Бесплатно, без рекламы, с открытым кодом под GPL v3.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.20.2",
+      "softwareVersion": "0.20.3",
       "inLanguage": [
         "ru",
         "en"
@@ -90,13 +90,30 @@
         "url": "https://prismtools.gorbach-dev.ru/#install"
       },
       "sameAs": "https://github.com/whitewolf06/PrismTools",
-      "releaseNotes": "https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md"
+      "releaseNotes": "https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md",
+      "license": "https://github.com/whitewolf06/PrismTools/blob/main/LICENSE"
     },
     {
       "@type": "FAQPage",
       "@id": "https://prismtools.gorbach-dev.ru/#faq",
       "inLanguage": "ru",
       "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Можно доработать PrismTools под себя?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да. PrismTools бесплатный, без рекламы, с открытым кодом под GNU GPL v3. Если вы распространяете свою сборку, предоставьте её получателям соответствующие исходники на условиях GPL v3."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Что делать, если GitHub ограничил запросы?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Если API недоступен, PrismTools проверит страницу релиза. Если и она не ответит, откройте релиз на GitHub в разделе «Настройки → Обновления» или скачайте сборку с этой страницы."
+          }
+        },
         {
           "@type": "Question",
           "name": "Какая версия показана на снимках?",
@@ -150,7 +167,7 @@
   ]
 }
   </script>
-  <script defer src="./assets/app.js?v=0.20.2"></script>
+  <script defer src="./assets/app.js?v=0.20.3"></script>
 </head>
 <body id="top">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -200,17 +217,17 @@
           <div class="benefits">
             <span><svg class="ic check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>Полностью бесплатно</span>
             <span><svg class="ic check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>Без рекламы</span>
-            <a href="https://github.com/whitewolf06/PrismTools"><svg class="ic source" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-github"/></svg>Исходники<span class="source-host">на GitHub</span></a>
+            <a href="https://github.com/whitewolf06/PrismTools"><svg class="ic source" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-github"/></svg>Открытый код<span class="source-host">· GPL v3</span></a>
           </div>
           <h1>Скриншоты,<br>видео и звук<br><em>в одном окне</em></h1>
           <p class="lead">Запишите экран, обрежьте видео и извлеките звук в MP3. Поручите рутинные задачи агенту через <a href="#mcp">MCP</a>.</p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Скачать для Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/latest"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <div class="release">
             <svg class="ic windows" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg> Windows 10 / 11 <span>·</span>
-            <a href="#install" data-version>v0.20.1</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a>
+            <a href="#install" data-version>v0.20.3</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a>
           </div>
           <div class="contribute">
             <strong>Разработчикам</strong>
@@ -308,7 +325,7 @@
       <article class="tool split" id="tool-youtube">
         <div>
           <h3>YouTube, VK и другие</h3>
-          <p>Вставьте ссылку на ролик, трек или плейлист. Проверьте ссылку, выберите видео или MP3 и папку для сохранения. В приложении также есть поддержка Rutube, SoundCloud и Vimeo.</p>
+          <p>Вставьте ссылку на ролик, трек или плейлист. Проверьте ссылку, выберите видео или MP3 и папку для сохранения. Если ролик на Rutube большой, вы увидите этап загрузки, время и номер фрагмента, когда он известен. Скачивайте только то, что вам разрешено сохранять.</p>
           <div class="example"><strong>Пример</strong>Скачайте свой ролик по ссылке из буфера обмена. Откройте его из папки загрузок в нарезке видео и сохраните короткий фрагмент.</div>
           <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Доступно через MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
         </div>
@@ -388,10 +405,10 @@
         <div>
           <div class="kicker"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Windows 10 / 11 · x64</div>
           <h2>Скачать PrismTools</h2>
-          <p>Публичный релиз <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.1</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a></p>
+          <p>Публичный релиз <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.20.3</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>История изменений</a></p>
           <div class="buttons">
           <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Скачать для Windows</a>
-          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/latest"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/download/v0.20.3/PrismTools-v0.20.3-win64.zip"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
           <p class="hint">EXE <span data-size>43 МБ</span> · ZIP <span data-zipsize>174 МБ</span></p>
         </div>
@@ -399,7 +416,9 @@
           <h3>Установка и запуск</h3>
           <p>Запустите PrismTools-Setup.exe или распакуйте ZIP и откройте PrismTools.exe. При первом запуске выберите рабочую папку для своих файлов.</p>
           <p class="notice">На снимках v0.20.1. В более ранних сборках часть функций может отсутствовать. Поддержка MCP появилась в v0.18.0, подключение Codex из настроек в v0.20.0.</p>
-          <details><summary>Установить через PowerShell</summary><div class="snippet"><code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code><button type="button" data-copy aria-label="Скопировать команду" title="Скопировать команду"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div></details>
+          <details><summary>Можно доработать PrismTools под себя?</summary><p>Да. PrismTools бесплатный, без рекламы, с открытым кодом под GNU GPL v3. Если вы распространяете свою сборку, предоставьте её получателям соответствующие исходники на условиях GPL v3. <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">Лицензия</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/THIRD_PARTY_NOTICES.md">Сторонние компоненты</a></p></details>
+        <details><summary>Что делать, если GitHub ограничил запросы?</summary><p>Если API недоступен, PrismTools проверит страницу релиза. Если и она не ответит, откройте релиз на GitHub в разделе «Настройки → Обновления» или скачайте сборку с этой страницы.</p></details>
+        <details><summary>Установить через PowerShell</summary><div class="snippet"><code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code><button type="button" data-copy aria-label="Скопировать команду" title="Скопировать команду"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div></details>
         </div>
       </div>
     </section>
@@ -421,6 +440,7 @@
       <span>© 2026 <a href="https://gorbach-dev.ru/">Дмитрий Горбач</a></span>
       <a href="https://legato-ui.ru/">Legato UI</a>
       <a href="https://github.com/whitewolf06/PrismTools">GitHub</a>
+      <a href="https://github.com/whitewolf06/PrismTools/blob/main/LICENSE">GPL v3</a>
       <a href="https://github.com/whitewolf06/PrismTools/releases">Все релизы</a>
       <a href="./en/" lang="en">English</a>
     </div>

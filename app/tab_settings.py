@@ -47,11 +47,11 @@ from .mcp_dialog import McpPanel
 from .screenshot_capture import format_screenshot_filename
 from .styles import FlowLayout, SegmentedControl, ToggleSwitch, make_card, make_divider, set_banner
 from .toast import show_toast
+from .releases import normalize_github_repo, release_page
 from .updater import (
     UpdateCheckWorker,
     UpdateDownloadWorker,
     launch_downloaded_installer,
-    normalize_github_repo,
 )
 from .wasapi_capture import list_microphones
 from .workers import YtDlpUpdateWorker, get_yt_dlp_version
@@ -1010,7 +1010,7 @@ class SettingsPage(QWidget):
         uc.addWidget(
             _make_setting_row(
                 "Проверять обновления при запуске",
-                "Один тихий запрос в фоне после старта — без нагрузки в простое.",
+                "Проверка идёт в фоне. При повторном запуске результат хранится 15 минут.",
                 self.upd_auto_switch,
             )
         )
@@ -1044,7 +1044,6 @@ class SettingsPage(QWidget):
         self.open_release_btn.setObjectName("GhostButton")
         self.open_release_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_release_btn.clicked.connect(self._open_latest_release_page)
-        self.open_release_btn.setVisible(False)
         upd_btn_row.addWidget(self.open_release_btn)
 
         self.changelog_btn = QPushButton("История изменений")
@@ -1581,7 +1580,7 @@ class SettingsPage(QWidget):
         downloading = self._app_update_dl_worker is not None
         available = bool(info.get("has_update"))
         has_asset = bool(info.get("asset_url"))
-        has_page = bool(info.get("html_url"))
+        has_page = bool(info.get("html_url") or normalize_github_repo(self.upd_repo_edit.text()))
         version = str(info.get("latest_version") or "") if available and (has_asset or has_page) else ""
         self.check_app_upd_btn.setEnabled(not checking and not downloading)
         self.install_app_upd_btn.setVisible(available and has_asset)
@@ -1621,7 +1620,7 @@ class SettingsPage(QWidget):
             self._set_app_upd_banner(f"Проверяем релизы в {repo}…", "normal")
 
         self._app_check_failed = False
-        w = UpdateCheckWorker(repo=repo, proxy=self.settings.yt_proxy, parent=self)
+        w = UpdateCheckWorker(repo=repo, proxy=self.settings.yt_proxy, parent=self, automatic=silent)
         w.check_finished.connect(
             lambda ok, info, err, s=silent, cb=on_available: self._on_app_update_checked(ok, info, err, s, cb)
         )
@@ -1724,7 +1723,8 @@ class SettingsPage(QWidget):
         self._sync_app_update_actions()
 
     def _open_latest_release_page(self) -> None:
-        url = str(self._latest_release_info.get("html_url") or "")
+        repo = normalize_github_repo(self.upd_repo_edit.text() or self.settings.update_repo)
+        url = self._latest_release_info.get("html_url") or release_page(repo)
         if url:
             QDesktopServices.openUrl(QUrl(url))
 

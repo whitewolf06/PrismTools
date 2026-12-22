@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
 import tempfile
-import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Optional
 
 from PySide6.QtCore import QThread, Signal
 
-from .config import APP_NAME, APP_VERSION
+from .config import APP_NAME, APP_VERSION, get_subprocess_flags
+from .releases import latest_release, normalize_github_repo
 
 
 def parse_semver(version_str: str) -> tuple[int, int, int]:
@@ -27,19 +25,6 @@ def parse_semver(version_str: str) -> tuple[int, int, int]:
 
 def is_newer_version(latest: str, current: str = APP_VERSION) -> bool:
     return parse_semver(latest) > parse_semver(current)
-
-
-def normalize_github_repo(raw: str) -> str:
-    """Normalize 'https://github.com/user/PrismTools' or 'user/PrismTools' -> 'user/PrismTools'."""
-    text = (raw or "").strip().rstrip("/")
-    if not text:
-        return ""
-    text = re.sub(r"^https?://(?:www\.)?github\.com/", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\.git$", "", text, flags=re.IGNORECASE)
-    parts = [p for p in text.split("/") if p]
-    if len(parts) >= 2:
-        return f"{parts[0]}/{parts[1]}"
-    return ""
 
 
 def _build_opener(proxy: str = "") -> urllib.request.OpenerDirector:
@@ -55,84 +40,33 @@ class UpdateCheckWorker(QThread):
 
     check_finished = Signal(bool, dict, str)  # ok, info_dict, error_message
 
-    def __init__(self, repo: str, proxy: str = "", parent=None) -> None:
+    def __init__(self, repo: str, proxy: str = "", parent=None, *, automatic: bool = False) -> None:
         super().__init__(parent)
         self.repo = normalize_github_repo(repo)
         self.proxy = proxy.strip()
+        self.automatic = automatic
 
     def run(self) -> None:
-        if not self.repo:
-            self.check_finished.emit(
-                False,
-                {},
-                "Укажите репозиторий GitHub в формате owner/PrismTools (например: whitewolf/PrismTools).",
-            )
-            return
-
-        url = f"https://api.github.com/repos/{self.repo}/releases/latest"
-        headers = {
-            "Accept": "application/vnd.github+json",
-            "User-Agent": f"{APP_NAME}/{APP_VERSION}",
-        }
         try:
-            opener = _build_opener(self.proxy)
-            req = urllib.request.Request(url, headers=headers)
-            with opener.open(req, timeout=10) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
-            data = json.loads(raw)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                self.check_finished.emit(
-                    False,
-                    {},
-                    f"Релизы не найдены в репозитории {self.repo}. Опубликуйте первый Release на GitHub.",
-                )
-            elif exc.code == 403:
-                self.check_finished.emit(
-                    False,
-                    {},
-                    "Превышен лимит запросов GitHub API. Повторите проверку чуть позже.",
-                )
-            else:
-                self.check_finished.emit(False, {}, f"GitHub вернул ошибку HTTP {exc.code}.")
+            release = latest_release(self.repo, _build_opener(self.proxy), automatic=self.automatic)
+        except RuntimeError as exc:
+            self.check_finished.emit(False, {}, str(exc))
             return
-        except Exception as exc:
-            self.check_finished.emit(False, {}, f"Не удалось подключиться к GitHub: {exc}")
+        except Exception:
+            self.check_finished.emit(False, {}, "Не удалось определить последний релиз на GitHub.")
             return
 
-        tag = str(data.get("tag_name") or "").strip()
-        latest_ver = tag.lstrip("vV") or tag
-        html_url = str(data.get("html_url") or f"https://github.com/{self.repo}/releases").strip()
-        notes = str(data.get("body") or "").strip()
-        assets = data.get("assets") if isinstance(data.get("assets"), list) else []
-
-        # Pick best Windows installer asset: Setup.exe -> any .exe -> .zip
-        chosen_asset: Optional[dict] = None
-        for predicate in (
-            lambda n: n.endswith(".exe") and ("setup" in n or "install" in n),
-            lambda n: n.endswith(".exe"),
-            lambda n: n.endswith(".zip"),
-        ):
-            for a in assets:
-                name = str(a.get("name") or "").lower()
-                if predicate(name) and a.get("browser_download_url"):
-                    chosen_asset = a
-                    break
-            if chosen_asset is not None:
-                break
-
-        info = {
-            "has_update": is_newer_version(latest_ver, APP_VERSION),
+        asset = release.get("setup") or release.get("portable") or {}
+        self.check_finished.emit(True, {
+            "has_update": is_newer_version(release["version"]),
             "current_version": APP_VERSION,
-            "latest_version": latest_ver,
-            "tag": tag,
-            "html_url": html_url,
-            "notes": notes,
-            "asset_name": str(chosen_asset.get("name") or "") if chosen_asset else "",
-            "asset_url": str(chosen_asset.get("browser_download_url") or "") if chosen_asset else "",
-            "asset_size": int(chosen_asset.get("size") or 0) if chosen_asset else 0,
-        }
-        self.check_finished.emit(True, info, "")
+            "latest_version": release["version"],
+            "tag": release["tag"],
+            "html_url": release["html_url"],
+            "asset_name": asset.get("asset_name", ""),
+            "asset_url": asset.get("download_url", ""),
+            "asset_size": asset.get("size", 0),
+        }, "")
 
 
 class UpdateDownloadWorker(QThread):
@@ -215,7 +149,7 @@ def launch_downloaded_installer(installer_path: str | Path) -> bool:
         return False
     try:
         if p.suffix.lower() == ".exe":
-            subprocess.Popen([str(p)], close_fds=True)
+            subprocess.Popen([str(p)], close_fds=True, creationflags=get_subprocess_flags())
         else:
             os.startfile(str(p.parent))  # type: ignore[attr-defined]
         return True

@@ -4,7 +4,6 @@
   const root = document.documentElement;
   const en = root.lang === "en";
   const assets = new URL(".", document.currentScript.src);
-  const repo = "whitewolf06/PrismTools";
   const metric = 115263707;
 
   if (location.hostname === "prismtools.gorbach-dev.ru") {
@@ -276,27 +275,4 @@
     link.addEventListener("click", () => goal(link.hasAttribute("data-exe") ? "download_exe"
       : link.hasAttribute("data-zip") ? "download_zip" : "open_github"));
   });
-
-  // Keep working links to the latest release even when GitHub rate-limits its API.
-  fetch("https://api.github.com/repos/" + repo + "/releases/latest")
-    .then(response => {
-      if (!response.ok) throw Error(response.status);
-      return response.json();
-    })
-    .then(release => {
-      const items = release.assets || [];
-      const setup = items.find(item => /^PrismTools-Setup\.exe$/i.test(item.name))
-        || items.find(item => /setup.*\.exe$/i.test(item.name));
-      const zip = items.find(item => /\.zip$/i.test(item.name));
-      const latest = "https://github.com/" + repo + "/releases/latest";
-      const size = item => item?.size ? Math.round(item.size / 1048576) + (en ? " MB" : " МБ") : "—";
-      const assetUrl = item => item?.browser_download_url?.startsWith("https://github.com/" + repo + "/releases/download/")
-        ? item.browser_download_url : latest;
-      all("[data-version]").forEach(element => element.textContent = release.tag_name);
-      $("[data-size]").textContent = size(setup);
-      $("[data-zipsize]").textContent = size(zip);
-      all("[data-zip]").forEach(link => link.href = assetUrl(zip));
-      if (setup?.name !== "PrismTools-Setup.exe") all("[data-exe]").forEach(link => link.href = assetUrl(setup));
-    })
-    .catch(() => {});
 })();

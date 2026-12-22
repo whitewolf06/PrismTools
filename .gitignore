@@ -7,6 +7,7 @@ build/
 dist/
 *.spec
 !scripts/prismtools.spec
+!scripts/installer.spec
 settings.json
 settings.dev.json
 assets/check_wk_*.png

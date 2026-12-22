@@ -402,6 +402,10 @@ def detect_media_service(url: str) -> tuple[str, str, bool, bool]:
         is_pl = "playlist" in path or "audios" in path
         is_audio = "audio" in path and "video" not in path
         return ("vk", "VK Музыка" if is_audio else "VK Видео / VK", is_audio, is_pl)
+    if host in ("music.yandex.ru", "music.yandex.com", "music.yandex.kz", "music.yandex.by", "music.yandex.ua"):
+        return ("yandex_music", "Яндекс Музыка", True, "/playlists/" in path or "/playlist/" in path)
+    if host in ("open.spotify.com", "play.spotify.com", "spotify.link", "spotify.com"):
+        return ("spotify", "Spotify", True, "/playlist/" in path)
     if host.endswith("rutube.ru"):
         return ("rutube", "Rutube", False, "/plst/" in path)
     if host.endswith("soundcloud.com"):
@@ -631,6 +635,10 @@ def build_yt_dlp_command(
         "--yes-playlist" if download_playlist else "--no-playlist",
         "--windows-filenames",
         "--no-simulate",
+        # --print implies quiet and otherwise suppresses progress, including templates.
+        "--no-quiet",
+        "--progress",
+        "--progress-delta", "0.4",
         "--print",
         "before_dl:@@ITEM@@%(playlist_index)s|%(playlist_count)s|%(title)s",
         "--print",
@@ -639,7 +647,8 @@ def build_yt_dlp_command(
         (
             "download:@@PROG@@%(progress.downloaded_bytes)s|"
             "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|"
-            "%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s"
+            "%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s|"
+            "%(progress.fragment_index)s|%(progress.fragment_count)s|%(info.vcodec)s"
         ),
         "--progress-template",
         "postprocess:@@POST@@%(progress.postprocessor)s|%(progress.status)s",
@@ -701,6 +710,29 @@ def _parse_float(value: str) -> Optional[float]:
         return float(v)
     except ValueError:
         return None
+
+
+def download_stage(line: str) -> str:
+    """Map only real extractor events to phases, without simulating progress."""
+    lower = line.lower()
+    if "retrying" in lower:
+        return "Повторная попытка…"
+    if not lower.startswith("["):
+        return ""
+    if "extracting url:" in lower:
+        return "Проверка ссылки…"
+    if "downloading playlist:" in lower or "downloading item " in lower:
+        return "Чтение плейлиста…"
+    if "downloading" in lower:
+        if any(token in lower for token in ("m3u8", "mpd manifest", "dash manifest", "formats")):
+            return "Выбор потока…"
+        if "webpage" in lower:
+            return "Загрузка страницы…"
+        if any(token in lower for token in ("json", "metadata", "options", "api", "information")):
+            return "Получение данных…"
+    if "total fragments:" in lower or "downloading 1 format" in lower:
+        return "Подготовка загрузки…"
+    return ""
 
 
 class YouTubeDownloadWorker(QThread):
@@ -771,7 +803,8 @@ class YouTubeDownloadWorker(QThread):
             download_playlist=self.download_playlist,
         )
 
-        self.log_line.emit(f"$ {' '.join(cmd)}")
+        # The full command may contain proxy credentials and signed links.
+        self.log_line.emit(f"yt-dlp · {detect_media_service(self.url)[1]} · {self.mode}")
 
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
@@ -818,6 +851,8 @@ class YouTubeDownloadWorker(QThread):
                         p_idx, p_cnt, title = parts[0].strip(), parts[1].strip(), parts[2].strip()
                         if title:
                             stream_index = 0
+                            self.status_changed.emit("Подготовка загрузки…")
+                            self.progress_updated.emit(-1, "—", "")
                             if self.download_playlist and p_idx.isdigit() and p_cnt.isdigit():
                                 display = f"[{p_idx}/{p_cnt}] {title}"
                             else:
@@ -856,7 +891,11 @@ class YouTubeDownloadWorker(QThread):
                 collected_logs.append(line)
                 self.log_line.emit(line)
 
-                if line.startswith("[download] Destination:"):
+                stage = download_stage(line)
+                if stage:
+                    self.status_changed.emit(stage)
+                    self.progress_updated.emit(-1, "—", "")
+                elif line.startswith("[download] Destination:"):
                     stream_index += 1
                     if self.mode == "audio":
                         self.status_changed.emit("Загрузка аудиодорожки...")
@@ -1007,13 +1046,15 @@ class YouTubeDownloadWorker(QThread):
             details.append(f"{format_bytes(downloaded)} из {format_bytes(total)}")
         elif downloaded is not None:
             details.append(format_bytes(downloaded))
-        if eta is not None:
+        if len(parts) >= 8 and parts[6].isdigit() and parts[7].isdigit() and int(parts[6]) > 0:
+            details.append(f"фрагмент {parts[6]}/{parts[7]}")
+        if eta is not None and eta >= 0:
             details.append(f"осталось {format_eta(eta)}")
 
         detail_text = " • ".join(details) if details else "Загрузка..."
-        if self.mode == "audio":
+        if self.mode == "audio" or (len(parts) >= 9 and parts[8] == "none"):
             self.status_changed.emit("Загрузка аудиодорожки...")
-        elif stream_index <= 1:
+        elif stream_index <= 1 or (len(parts) >= 9 and parts[8] != "NA"):
             self.status_changed.emit("Загрузка видеопотока...")
         else:
             self.status_changed.emit("Загрузка аудиодорожки...")

@@ -292,7 +292,16 @@ def run(app, work, language, mode, export):
         check.return_value.check_finished.connect.call_args.args[0](False, {}, "Offline")
         page._on_app_update_check_done()
         assert sidebar.update_btn.isEnabled() and sidebar.update_btn.text() == initial_action
+        page.open_release_btn.click()
+        web.assert_called_once()
+        assert web.call_args.args[0].toString().endswith("/releases/latest")
+        web.reset_mock()
+        window.navigate_to("settings")
+        page.focus_section("updates")
+        settle()
+        assert page.open_release_btn.isVisible()
         render(window, "update-failed")
+        window.navigate_to("overview")
         sidebar.update_btn.click()
         check.return_value.check_finished.connect.call_args.args[0](True, release, "")
         assert not sidebar.update_btn.isEnabled()
@@ -332,6 +341,28 @@ def run(app, work, language, mode, export):
         window._check_updates_silently()
         assert check.call_count == 2
         window.settings.update_auto_check = False
+    window.navigate_to("yt")
+    yt = window.youtube_tab
+    yt.url_edit.setText("https://open.spotify.com/playlist/example")
+    settle()
+    assert not yt.download_btn.isEnabled() and yt.music_open.isVisible()
+    yt.url_edit.setText("https://music.yandex.ru/album/1/track/2")
+    settle()
+    assert yt.music_notice.isVisible() and yt.mode_segmented.value() == "audio"
+    render(window, "music-link")
+    yt.url_edit.setText("https://rutube.ru/video/example/")
+    assert yt.download_btn.isEnabled() and not yt.music_open.isVisible()
+    yt._on_title_received("PrismTools test")
+    yt._on_status_changed("Загрузка видеопотока...")
+    yt._on_progress_updated(47, "3.1 МБ/с", "47.0 МБ из 100.0 МБ • фрагмент 47/100 • осталось 00:17")
+    yt._started_at = time.monotonic() - 31
+    yt._last_event = time.monotonic() - 11
+    yt._refresh_elapsed()
+    settle()
+    render(window, "download-wait")
+    assert "00:17" not in yt.detail_label.text()
+    assert ("Нет новых" if language == "ru" else "No progress") in yt.banner_label.text()
+    yt.url_edit.clear()
     window.navigate_to("shots")
     shots = window.screenshot_tab
     for kind in ("success", "normal", "warning", "error", "success"):

@@ -16,8 +16,11 @@ $YtDlpPath = Join-Path $BinDir "yt-dlp.exe"
 
 # 1. yt-dlp.exe
 if ($Force -or -not (Test-Path $YtDlpPath)) {
-    Write-Host "==> Downloading latest yt-dlp.exe..." -ForegroundColor Cyan
-    Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile $YtDlpPath -UseBasicParsing
+    Write-Host "==> Downloading yt-dlp 2026.12.12..." -ForegroundColor Cyan
+    Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe" -OutFile $YtDlpPath -UseBasicParsing
+    if ((Get-FileHash $YtDlpPath).Hash -ne "4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6") {
+        throw "Unexpected yt-dlp hash"
+    }
     Write-Host "    Saved $YtDlpPath" -ForegroundColor Green
 } else {
     Write-Host "==> yt-dlp.exe already present." -ForegroundColor DarkGray
@@ -29,26 +32,11 @@ if ($Force -or -not (Test-Path $FfmpegPath) -or -not (Test-Path $FfprobePath)) {
     New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
     $ZipPath = Join-Path $TmpDir "ffmpeg.zip"
 
-    $Urls = @(
-        "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
-        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
-    )
-    $Downloaded = $false
-    foreach ($u in $Urls) {
-        try {
-            Write-Host "==> Downloading FFmpeg from $u ..." -ForegroundColor Cyan
-            Invoke-WebRequest -Uri $u -OutFile $ZipPath -UseBasicParsing
-            if ((Test-Path $ZipPath) -and ((Get-Item $ZipPath).Length -gt 10MB)) {
-                $Downloaded = $true
-                break
-            }
-        } catch {
-            Write-Host "    Failed ($u): $_" -ForegroundColor Yellow
-        }
-    }
-    if (-not $Downloaded) {
-        Remove-Item -Recurse -Force $TmpDir -ErrorAction SilentlyContinue
-        throw "Failed to download portable FFmpeg archive from all mirrors."
+    $Url = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
+    Write-Host "==> Downloading FFmpeg 9.1 essentials..." -ForegroundColor Cyan
+    Invoke-WebRequest -Uri $Url -OutFile $ZipPath -UseBasicParsing
+    if ((Get-FileHash $ZipPath).Hash -ne "B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD") {
+        throw "Unexpected FFmpeg archive hash"
     }
 
     Write-Host "==> Extracting ffmpeg.exe and ffprobe.exe..." -ForegroundColor Cyan
