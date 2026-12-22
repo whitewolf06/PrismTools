@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/og-cover.png" alt="PrismTools — Fast Native Windows Desktop Multitool" width="840">
+<img src="docs/assets/og-cover.png" alt="PrismTools для Windows — скриншоты, видео, звук и MCP" width="840">
 
-# PrismTools v0.20.0
+# PrismTools v0.20.1
 
 **Быстрый нативный настольный мультитул для Windows без WebView, рекламы и подписок.**  
 **Fast native Windows desktop multitool with zero WebView overhead and 0% idle CPU.**
 
-[![Version](https://img.shields.io/badge/version-v0.20.0-2bd685?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v0.20.1-2bd685?style=flat-square)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-38bdf8?style=flat-square)](#установка-и-запуск)
 [![Stack](https://img.shields.io/badge/stack-Python%203.11%20%2B%20PySide6-f2bf38?style=flat-square)](#стек-и-архитектура)
 [![Idle CPU](https://img.shields.io/badge/idle%20CPU-0%25-2bd685?style=flat-square)](#ключевые-инженерные-принципы)
@@ -151,6 +151,16 @@ python -m venv .venv
 Идентификаторы папок — `workspace` для корневой директории, `shots` для снимков, `rec` для записей, `video` для обработанных роликов, `img` для изображений, `yt` для загрузок, `mp3` для музыки и `trim` для аудиофрагментов. Папки `video` и `rec` по умолчанию совпадают. В режиме «Папка исходного файла» результат сохраняется рядом с исходником.
 
 Сервер работает с файлами непосредственно в отмеченных папках. Подпапки и ссылки на файлы за их пределами исключены. Если две категории указывают на один путь, разрешение на любую из них открывает список файлов в этом каталоге. Для этой интеграции нет команд захвата экрана, записи микрофона, чтения буфера обмена или удаления файлов. Разрешения проверяются при каждом запросе. Отключение доступа не прерывает уже начатую операцию.
+
+### Локальный просмотр лендинга
+
+Откройте [русскую страницу](http://127.0.0.1:8765/) или [английскую](http://127.0.0.1:8765/en/) после запуска сервера из корня проекта.
+
+```powershell
+.\.venv\Scripts\python.exe -m http.server 8765 --bind 127.0.0.1 --directory docs
+```
+
+Команда `.\.venv\Scripts\python.exe scripts/render_landing.py` обновляет снимки и иконки в `docs/assets`. Скрипт открывает интерфейс вне экрана и создаёт демонстрационные файлы во временной папке. Для нарезки нужны FFmpeg и FFprobe. При обновлении галереи проверьте версию на снимках, подписи и обложки обеих страниц. Номер публичного релиза и ссылки на сборки сайт получает с GitHub.
 
 ### Синхронизация метаданных и сборка релиза
 

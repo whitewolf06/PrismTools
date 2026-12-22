@@ -149,9 +149,6 @@ class SettingsPage(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
 
-        # Top category filter bar + Version badge (wraps cleanly on narrow windows)
-        filter_row = QHBoxLayout()
-        filter_row.setSpacing(10)
         self.category_filter = SegmentedControl(
             [
                 ("all", "Все"),
@@ -167,12 +164,7 @@ class SettingsPage(QWidget):
             wrap=True,
         )
         self.category_filter.changed.connect(self._on_category_changed)
-        filter_row.addWidget(self.category_filter, stretch=1)
-
-        ver_badge = QLabel(f"{APP_NAME} v{APP_VERSION}")
-        ver_badge.setObjectName("ThemeBadge")
-        filter_row.addWidget(ver_badge, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
-        root.addLayout(filter_row)
+        root.addWidget(self.category_filter)
 
         # ------------------------------------------------------------------
         # Section 0: Unified WhiteKit Workspace Root

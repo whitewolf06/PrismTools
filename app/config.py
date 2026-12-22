@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 APP_NAME = "PrismTools"
-APP_VERSION = "0.20.0"
+APP_VERSION = "0.20.1"
 DEV_MODE = "--dev" in sys.argv and not getattr(sys, "frozen", False)
 DEFAULT_UPDATE_REPO = "whitewolf06/PrismTools"
 

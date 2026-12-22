@@ -1,575 +1,419 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" data-wl-theme="legato-dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PrismTools — Fast Native Windows Desktop Multitool: Screenshots, Screen Recorder, Downloader, MP3 &amp; Dev Pocket</title>
-  <meta name="description" content="Free lightweight Windows desktop multitool with zero WebView bloat and 0% idle CPU: instant screenshots & editor, screen recorder with WASAPI PC audio & mic, YouTube/VK/Twitch media downloader, image converter (WebP/ICO), batch MP3, audio trimmer, color picker & offline Dev tools.">
-  <meta name="keywords" content="PrismTools, Windows screenshot tool, screen recorder WASAPI audio, YouTube video downloader, video to MP3, audio trimmer, WebP ICO image converter, screen color picker, offline dev tools JSON Diff JWT">
-  <meta name="author" content="Gorbach Dmitry">
-  <meta name="robots" content="index, follow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PrismTools for Windows — Screenshots, Screen Recording & MCP</title>
+  <meta name="description" content="Capture your screen, trim clips, compress video and extract MP3 audio with PrismTools for Windows 10 and 11. Explore screenshots, shortcuts and Codex setup via MCP.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#090d16">
   <meta name="google-site-verification" content="KbbpHK-o-DjukmLIk_9x-Gl4dMMVshhQDBmhI5DfmUo">
   <meta name="yandex-verification" content="b84df77a3bd9ffbe">
-  <meta name="theme-color" content="#0b0d12">
-
   <link rel="canonical" href="https://prismtools.gorbach-dev.ru/en/">
   <link rel="alternate" hreflang="ru" href="https://prismtools.gorbach-dev.ru/">
   <link rel="alternate" hreflang="en" href="https://prismtools.gorbach-dev.ru/en/">
   <link rel="alternate" hreflang="x-default" href="https://prismtools.gorbach-dev.ru/">
-  <link rel="icon" href="../assets/favicon.ico?v=2" sizes="any">
-  <link rel="icon" type="image/png" href="../assets/brand.png?v=2">
-  <link rel="apple-touch-icon" href="../assets/brand.png?v=2">
-
-  <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PrismTools">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="PrismTools for Windows — Screenshots, Screen Recording & MCP">
+  <meta property="og:description" content="Capture your screen, trim clips, compress video and extract MP3 audio with PrismTools for Windows 10 and 11. Explore screenshots, shortcuts and Codex setup via MCP.">
   <meta property="og:url" content="https://prismtools.gorbach-dev.ru/en/">
-  <meta property="og:title" content="PrismTools — Fast Native Windows Desktop Multitool">
-  <meta property="og:description" content="Screenshots & editor, screen recorder with WASAPI audio, multi-service downloader, image converter, MP3, audio trimmer, color picker & offline Dev Pocket. 0% idle CPU.">
-  <meta property="og:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
+  <meta property="og:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover-en.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-
-  <!-- Twitter / X -->
+  <meta property="og:image:alt" content="PrismTools main window with quick actions, folders and ten tools">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="PrismTools — Fast Native Windows Desktop Multitool">
-  <meta name="twitter:description" content="8 everyday utilities in one fast native Windows app with 0% idle CPU, bundled FFmpeg & yt-dlp.">
-  <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover.png">
-
-  <!-- Pre-paint theme restore -->
+  <meta name="twitter:title" content="PrismTools for Windows — Screenshots, Screen Recording & MCP">
+  <meta name="twitter:description" content="Capture your screen, trim clips, compress video and extract MP3 audio with PrismTools for Windows 10 and 11. Explore screenshots, shortcuts and Codex setup via MCP.">
+  <meta name="twitter:image" content="https://prismtools.gorbach-dev.ru/assets/og-cover-en.png">
+  <meta name="twitter:image:alt" content="PrismTools main window with quick actions, folders and ten tools">
+  <link rel="icon" href="../assets/favicon.ico?v=3" sizes="any">
+  <link rel="apple-touch-icon" href="../assets/brand.png?v=3">
   <script>
-    (function () {
-      try {
-        var t = localStorage.getItem("prism_theme");
-        if (t === "legato" || t === "legato-dark") {
-          document.documentElement.setAttribute("data-wl-theme", t);
-        }
-      } catch (e) {}
-    })();
+    try {
+      if (localStorage.getItem("prism_theme") === "legato") document.documentElement.dataset.wlTheme = "legato";
+    } catch {}
   </script>
-
-  <!-- Official Legato UI Core CSS + Custom PrismTools Cassette-Futurism Theme -->
+  <link rel="preload" as="font" type="font/ttf" crossorigin href="../assets/fonts/Gavia-Bold.ttf">
   <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/reset.css">
-  <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/base.css">
-  <link rel="stylesheet" href="../assets/vendor/legato-ui/styles/primitives.css">
-  <link rel="stylesheet" href="../assets/vendor/legato-ui/themes/legato.css">
-  <link rel="stylesheet" href="../assets/vendor/legato-ui/themes/legato-dark.css">
   <link rel="stylesheet" href="../assets/fonts.css">
-  <link rel="stylesheet" href="../assets/themes/prism-retro.css">
   <link rel="stylesheet" href="../assets/style.css">
-
-  <!-- Structured Data (JSON-LD SoftwareApplication) -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "PrismTools",
-    "operatingSystem": "Windows 10, Windows 11",
-    "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "0.20.0",
-    "url": "https://prismtools.gorbach-dev.ru/en/",
-    "downloadUrl": "https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe",
-    "image": "https://prismtools.gorbach-dev.ru/assets/og-cover.png",
-    "description": "Fast native Windows desktop multitool: screenshots & instant editor, screen recorder with WASAPI system audio & mic, multi-service media downloader, image converter, batch MP3 extractor, audio trimmer, color picker & offline Dev Pocket.",
-    "inLanguage": ["en", "ru"],
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://prismtools.gorbach-dev.ru/en/#software",
+      "name": "PrismTools",
+      "url": "https://prismtools.gorbach-dev.ru/en/",
+      "description": "Capture your screen, trim clips, compress video and extract MP3 audio with PrismTools for Windows 10 and 11. Explore screenshots, shortcuts and Codex setup via MCP.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "0.20.1",
+      "inLanguage": [
+        "ru",
+        "en"
+      ],
+      "image": "https://prismtools.gorbach-dev.ru/assets/og-cover-en.png",
+      "screenshot": [
+        "https://prismtools.gorbach-dev.ru/assets/screen-overview-en.png",
+        "https://prismtools.gorbach-dev.ru/assets/screen-editor-en.png",
+        "https://prismtools.gorbach-dev.ru/assets/screen-video_cut-en.png",
+        "https://prismtools.gorbach-dev.ru/assets/screen-mcp-en.png",
+        "https://prismtools.gorbach-dev.ru/assets/screen-tray-en.png"
+      ],
+      "featureList": [
+        "Annotated screenshots",
+        "Screen recording with sound",
+        "Video compression",
+        "Video trimmer",
+        "Video to MP3",
+        "Audio trimmer",
+        "YouTube, VK and more",
+        "Image converter",
+        "Dev Pocket",
+        "Screen color picker",
+        "Local MCP server"
+      ],
+      "author": {
+        "@type": "Person",
+        "name": "Dmitry Gorbach",
+        "url": "https://gorbach-dev.ru/"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "url": "https://prismtools.gorbach-dev.ru/en/#install"
+      },
+      "sameAs": "https://github.com/whitewolf06/PrismTools",
+      "releaseNotes": "https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md"
     },
-    "author": {
-      "@type": "Person",
-      "name": "Gorbach Dmitry",
-      "url": "https://gorbach-dev.ru"
+    {
+      "@type": "FAQPage",
+      "@id": "https://prismtools.gorbach-dev.ru/en/#faq",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Which version do the screenshots show?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Should I use the installer or the ZIP?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The installer downloads the components and creates shortcuts. To run PrismTools without installing it, extract the entire ZIP into a writable folder, then open PrismTools.exe. Keep the other files alongside it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where are the results saved?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Quick Start links to your screenshots, recordings, images, downloads, MP3 files and clips. Change their paths in Settings. Once a job finishes, open the result or reveal it in File Explorer."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What works offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Once installed, you can capture your screen, edit screenshots, process local files and use Dev Pocket offline. Media downloads and update checks need an internet connection. Your agent may have its own network requirements."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can an agent record my screen through MCP?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. PrismTools MCP has no tools to record your screen or microphone, read the clipboard or delete files. The agent can list media directly inside the folders you allow. Subfolders are excluded. If two categories share a path, granting either one exposes that folder."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I hide tools I don’t use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open Modules at the bottom of the right sidebar and clear the checkboxes. PrismTools hides those tools, releases their shortcuts and disables their MCP commands. You can restore them in the same place."
+          }
+        }
+      ]
     }
-  }
+  ]
+}
   </script>
-  <!-- Yandex.Metrika counter -->
-  <script type="text/javascript">
-    (function(m,e,t,r,i,k,a){
-      m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-      m[i].l=1*new Date();
-      for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-      k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=115263707', 'ym');
-
-    ym(115263707, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
-  </script>
-  <!-- /Yandex.Metrika counter -->
+  <script defer src="../assets/app.js"></script>
 </head>
-<body>
-  <noscript><div><img src="https://mc.yandex.ru/watch/115263707" style="position:absolute; left:-9999px;" alt=""></div></noscript>
-  <header class="pt-masthead">
-    <div class="pt-wrap pt-masthead-inner">
-      <a class="pt-brand" href="./">
-        <span class="pt-brand-tile"><img src="../assets/brand.png?v=2" alt="PrismTools" width="38" height="38"></span>
-        <span>PrismTools</span>
-        <span class="pt-brand-serial">PT/14</span>
-      </a>
-
-      <nav class="pt-nav" aria-label="Navigation">
+<body id="top">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 0A12 12 0 0 0 8.2 23.38c.6.11.82-.26.82-.58v-2.22c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.31.76-1.61-2.67-.31-5.47-1.34-5.47-5.94 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.57 11.57 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.25 2.88.12 3.18.78.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.81 1.1.81 2.22v3.3c0 .32.21.69.82.57A12 12 0 0 0 12 0"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 1h10.2v10.2H1zm11.8 0H23v10.2H12.8zM1 12.8h10.2V23H1zm11.8 0H23V23H12.8z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.6 1.6m12.4 12.4 1.6 1.6M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21.4 14A9.6 9.6 0 0 1 10 2.6 9.6 9.6 0 1 0 21.4 14Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-zip" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="4" rx="1"/><path d="M4 7v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7M10 11h4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-mcp" viewBox="0 0 24 24"><path d="m2 13 9-9a3.5 3.5 0 0 1 5 5l-7.5 7.5m-3-2.5 8-8m-3 15-2-2a2 2 0 0 1 0-2.8L17 8a3.5 3.5 0 0 1 5 5l-7.5 7.5"/></symbol>
+  </svg>
+  <a href="#main" class="skip">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img width="38" height="38" src="../assets/brand.png" alt="">PrismTools</a>
+      <nav id="nav" aria-label="Navigation">
         <a href="#tools">Tools</a>
         <a href="#tray">Mini Tray</a>
+        <a href="#mcp">MCP</a>
         <a href="#install">Install</a>
         <a href="#faq">FAQ</a>
       </nav>
-
-      <div class="pt-tools">
-        <div class="wl-segmented" role="group" aria-label="Language switcher">
-          <a class="wl-segmented__item" href="../" aria-pressed="false" data-set-lang="ru">RU</a>
-          <a class="wl-segmented__item" href="./" aria-pressed="true" data-set-lang="en">EN</a>
-        </div>
-
-        <button class="pt-theme-btn" type="button" data-theme-toggle aria-label="Toggle theme (Dark / Light)" title="Toggle theme (Dark / Archival Light)">
-          <svg class="pt-icon pt-for-dark" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
-          </svg>
-          <svg class="pt-icon pt-for-light" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-        </button>
-
-        <a class="wl-btn wl-btn--primary wl-btn--sm" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>Download</a>
-
-        <a class="pt-gh-btn" href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener" aria-label="Open PrismTools repository on GitHub" title="GitHub — Source Code ↗">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
-          </svg>
-        </a>
+      <div class="bar-actions">
+        <a class="github" href="https://github.com/whitewolf06/PrismTools" aria-label="GitHub"><svg class="ic github" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-github"/></svg><span>GitHub</span></a>
+        <a class="lang" href="../" lang="ru" hreflang="ru" aria-label="Русский">RU</a>
+        <button class="square" type="button" data-theme aria-label="Switch theme"><svg class="ic sun" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-sun"/></svg><svg class="ic moon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-moon"/></svg></button>
+        <button class="square toggle" type="button" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg class="ic menu" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-menu"/></svg><svg class="ic close" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
       </div>
     </div>
   </header>
-
-  <main>
-    <!-- Hero -->
-    <section class="pt-hero">
-      <div class="pt-wrap pt-hero-grid">
-        <div class="pt-hero-copy">
-          <div class="pt-hero-eyebrow">
-            <span class="wl-tag">
-              <span class="pt-dot" aria-hidden="true"></span>
-              <span>WIN 10 / 11 · OPEN SOURCE · <strong data-release-version>v0.14.0</strong></span>
-            </span>
-            <span class="wl-tag">0% IDLE CPU</span>
-          </div>
-
-          <h1>Everyday Windows utilities <span class="pt-accent-word">in one fast native app</span></h1>
-
-          <p class="pt-hero-lead">
-            Instant screenshots &amp; quick editor, screen recorder with PC audio &amp; mic, multi-service media downloader,
-            image converter, batch MP3, audio trimmer, color picker &amp; offline Dev Pocket. No WebView, no ads, zero lag.
-          </p>
-
-          <div class="pt-hero-actions">
-            <a class="wl-btn wl-btn--primary wl-btn--lg" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>
-              <svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
-              </svg>
-              <span>Download for Windows</span>
-            </a>
-            <a class="wl-btn wl-btn--soft wl-btn--lg" href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">
-              <svg class="pt-gh-mark" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
-              </svg>
-              <span>Source on GitHub</span>
-              <svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 17 17 7M9 7h8v8"></path>
-              </svg>
-            </a>
-          </div>
-
-          <div class="pt-hero-meta">
-            <span data-release-size>Web Installer</span>
-            <span>·</span>
-            <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link data-portable-short>Portable ZIP</a>
-            <span>·</span>
-            <span>Bundled <code>FFmpeg</code> + <code>yt-dlp</code></span>
-          </div>
+  <main id="main">
+    <section class="intro">
+      <div class="wrap hero">
+        <div class="pitch">
+          <p class="platform"><svg class="ic windows" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg>Windows 10 / 11 <span></span>Free</p>
+          <h1>Screenshots,<br>video &amp; audio<br><em>in one app</em></h1>
+          <p class="lead">Record your screen, trim a video and save the audio as MP3. Hand repetitive tasks to an agent through <a href="#mcp">MCP</a>.</p>
+          <div class="buttons">
+          <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download for Windows</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/latest"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
         </div>
-
-        <div class="pt-window-stage">
-          <span class="pt-catalog-stamp" aria-hidden="true">PT/14 · REF 2026-12</span>
-          <div class="pt-window-frame pt-zoomable" data-lightbox data-lightbox-title="PrismTools — Main Overview (1120×720)" role="button" tabindex="0" aria-label="Zoom PrismTools overview screenshot">
-            <div class="pt-bezel-bar">
-              <span class="pt-bezel-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>PRISM-OS // DISPLAY 01</span>
-              <span class="pt-bezel-pill">NATIVE QT</span>
+          <div class="release"><a href="#install">Release <span data-version>v0.14.0</span></a><span>·</span><a href="#mcp">MCP from v0.18.0</a><span>·</span><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a></div>
+        </div>
+        <figure class="showcase" aria-label="App screenshots">
+          <a class="preview" href="../assets/screen-overview-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-overview-en.png" width="1160" height="822" alt="PrismTools main window with quick actions, folders and ten tools" fetchpriority="high"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+          <figcaption>
+            <span class="slide-label" aria-live="polite">Quick Start</span>
+            <span class="build">Preview v0.20.1</span>
+            <div class="pager">
+              <button type="button" class="square" data-prev aria-label="Previous"><svg class="ic prev" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+              <button class="dot" type="button" aria-label="Quick Start" data-img="../assets/screen-overview-en.png" data-alt="PrismTools main window with quick actions, folders and ten tools" aria-pressed="true"></button>
+              <button class="dot" type="button" aria-label="Annotated screenshots" data-img="../assets/screen-editor-en.png" data-alt="Screenshot editor with a box and arrow pointing to the record button" aria-pressed="false"></button>
+              <button class="dot" type="button" aria-label="Video trimmer" data-img="../assets/screen-video_cut-en.png" data-alt="Video preview and a 6.5-second selection on the waveform" aria-pressed="false"></button>
+              <button class="dot" type="button" aria-label="MCP settings" data-img="../assets/screen-mcp-en.png" data-alt="MCP settings showing tool and folder permissions" aria-pressed="false"></button>
+              <button type="button" class="square" data-next aria-label="Next"><svg class="ic next" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
             </div>
-            <img src="../assets/screen-overview-en.png" alt="PrismTools Windows app overview screenshot" width="1120" height="720" loading="eager">
-            <span class="pt-zoom-hint" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5M11 8v6M8 11h6"></path></svg>
-              <span>Zoom</span>
-            </span>
-          </div>
-        </div>
+          </figcaption>
+        </figure>
       </div>
     </section>
-
-    <!-- HUD Telemetry Strip -->
-    <section class="pt-metrics" aria-label="Key highlights">
-      <div class="pt-wrap pt-metrics-grid">
-        <div class="pt-metric">
-          <div class="pt-metric-head">
-            <span class="pt-hud-bars" aria-hidden="true"></span>
-            <span class="pt-metric-code">01 // IDLE LOAD</span>
-          </div>
-          <div class="pt-metric-val"><b>0%</b> CPU</div>
-          <div class="pt-metric-lbl">Idle in the system tray — no background polling and no Chromium/WebView overhead</div>
-        </div>
-        <div class="pt-metric">
-          <div class="pt-metric-head">
-            <span class="pt-hud-bars" aria-hidden="true"></span>
-            <span class="pt-metric-code">02 // LOADOUT</span>
-          </div>
-          <div class="pt-metric-val"><b>8</b> modules</div>
-          <div class="pt-metric-lbl">Replaces a dozen scattered desktop utilities, browser extensions &amp; ad-heavy websites</div>
-        </div>
-        <div class="pt-metric">
-          <div class="pt-metric-head">
-            <span class="pt-hud-bars" aria-hidden="true"></span>
-            <span class="pt-metric-code">03 // PRIVACY</span>
-          </div>
-          <div class="pt-metric-val"><b>100%</b> offline</div>
-          <div class="pt-metric-lbl">Screenshots, videos, JSON, JWTs, Diffs &amp; passwords never leave your computer</div>
-        </div>
-        <div class="pt-metric">
-          <div class="pt-metric-head">
-            <span class="pt-hud-bars" aria-hidden="true"></span>
-            <span class="pt-metric-code">04 // BOOTSTRAP</span>
-          </div>
-          <div class="pt-metric-val"><b>Online</b> Setup</div>
-          <div class="pt-metric-lbl">One lightweight version-independent installer plus built-in auto-updates</div>
-        </div>
+    <section id="tools" class="section wrap">
+      <div class="section-head">
+        <h2>10 tools</h2>
+        <p>Select a tool to see it in action</p>
       </div>
-    </section>
-
-    <!-- 8 Modules -->
-    <section class="pt-section" id="tools">
-      <div class="pt-wrap">
-        <div class="pt-compass-rule" aria-hidden="true">
-          <span>SEC // 01</span>
-          <span class="pt-compass-ticks"></span>
-          <span>LOADOUT · 08 MODULES</span>
-          <span class="pt-compass-ticks"></span>
-          <span>WIN64</span>
-        </div>
-
-        <div class="pt-section-head">
-          <div>
-            <span class="pt-eyebrow">System Modules</span>
-            <h2>Everything you reach for daily — unified</h2>
-            <p>Every heavy task runs cleanly in background threads while sharing finished files across all tools automatically.</p>
-          </div>
-          <a class="pt-text-link" href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-open-changelog>Changelog</a>
-        </div>
-
-        <div class="pt-modules-grid">
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--green">
-            <span class="pt-mod-num">01</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/shots.png" alt="Screenshots" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Screenshots &amp; Instant Editor</h3>
-              <p>Multi-monitor region capture copied straight to clipboard (Ctrl+V) with a snappy custom toast instead of laggy Windows notifications. Built-in arrows, boxes, highlighter, pixel blur, crop &amp; 3-view library (List / Tiles / Large).</p>
-              <div class="pt-tags">
-                <span class="pt-keycap">ALT + SHIFT + S</span>
-                <span class="wl-tag">PNG / JPG</span>
-                <span class="wl-tag">Pixel Blur</span>
-                <span class="wl-tag">Crop</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--red">
-            <span class="pt-mod-num">02</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/record.png" alt="Screen Recorder" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Screen Recorder &amp; Video Compression</h3>
-              <p>Record any screen region to MP4 with Windows system audio (WASAPI Loopback) &amp; microphone, or optimized GIF — with a pre-start confirmation bar. Plus Telegram &lt; 20 MB presets, 720p shrink, trim &amp; mute.</p>
-              <div class="pt-tags">
-                <span class="pt-keycap">ALT + SHIFT + R</span>
-                <span class="wl-tag wl-tag--amber">WASAPI Audio</span>
-                <span class="wl-tag">Telegram &lt; 20 MB</span>
-                <span class="wl-tag">MP4 / GIF</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--cyan">
-            <span class="pt-mod-num">03</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/youtube.png" alt="Media Downloader" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Multi-Service Downloader</h3>
-              <p>One URL bar for YouTube, YT Music, VK, Rutube, SoundCloud, Twitch, Bandcamp &amp; TikTok. Preview before downloading, playlists, MP4 up to 4K or MP3, proxy, cookies &amp; 1-click yt-dlp updates.</p>
-              <div class="pt-tags">
-                <span class="wl-tag wl-tag--cyan">YouTube / Twitch / TikTok</span>
-                <span class="wl-tag">MP4 / MP3</span>
-                <span class="wl-tag">Playlists</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--cyan">
-            <span class="pt-mod-num">04</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/images.png" alt="Image Converter" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Image Converter &amp; Optimizer</h3>
-              <p>Batch convert &amp; compress to WebP, JPG, PNG and multi-size ICO (16..256 px), resize for web or avatars, strip EXIF/GPS metadata, and pull screenshots directly from your library.</p>
-              <div class="pt-tags">
-                <span class="wl-tag wl-tag--cyan">WebP / JPG / PNG / ICO</span>
-                <span class="wl-tag">EXIF Strip</span>
-                <span class="wl-tag">Batch</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--green">
-            <span class="pt-mod-num">05</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/mp3.png" alt="Video to MP3" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Video → MP3</h3>
-              <p>Drag-and-drop batch audio extraction from MP4, MKV, MOV, AVI, WebM and more. Choose bitrate (128–320 kbps), track per-file progress, and pick downloaded clips without hunting in Explorer.</p>
-              <div class="pt-tags">
-                <span class="wl-tag">128–320 kbps</span>
-                <span class="wl-tag">Drag &amp; Drop</span>
-                <span class="wl-tag wl-tag--blue">FFmpeg</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--amber">
-            <span class="pt-mod-num">06</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/trim.png" alt="Audio Trimmer" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Waveform Audio Trimmer</h3>
-              <p>Live playback with an interactive waveform, on-the-fly Mark Start / Mark End handles while listening, and accurate MP3 clip export.</p>
-              <div class="pt-tags">
-                <span class="wl-tag wl-tag--amber">Waveform</span>
-                <span class="wl-tag">Live Player</span>
-                <span class="wl-tag">0.1 s Precision</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--green">
-            <span class="pt-mod-num">07</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/pipette.png" alt="Color Picker" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Multi-Monitor Color Picker</h3>
-              <p>11×11 pixel magnifier over any app: left-click copies HEX, Shift + click copies RGB, with automatic color history and HEX / RGB / HSL conversion.</p>
-              <div class="pt-tags">
-                <span class="pt-keycap">ALT + SHIFT + C</span>
-                <span class="wl-tag">11×11 Loupe</span>
-                <span class="wl-tag">HEX / RGB / HSL</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="wl-card wl-card--hoverable pt-mod-card pt-mod-card--amber">
-            <span class="pt-mod-num">08</span>
-            <div class="pt-mod-icon"><img src="../assets/icons/dev.png" alt="Dev Pocket" width="38" height="38" loading="lazy"></div>
-            <div class="pt-mod-body">
-              <h3>Offline Dev Pocket</h3>
-              <p>Local developer utilities without leaking tokens or configs to random websites: highlighted Unified Diff, JSON formatter/validator, Base64 / URL / JWT decoder, password &amp; UUID generator, MD5/SHA hashes &amp; Unix Timestamp.</p>
-              <div class="pt-tags">
-                <span class="wl-tag wl-tag--amber">Diff</span>
-                <span class="wl-tag">JSON</span>
-                <span class="wl-tag">JWT / Base64</span>
-                <span class="wl-tag">SHA-256</span>
-              </div>
-            </div>
-          </article>
-        </div>
+      <div class="dock" aria-label="Tools">
+        <a href="#tool-editor" id="tab-editor"><img src="../assets/icons/shots.png" width="42" height="42" alt="">Screenshots</a>
+        <a href="#tool-record" id="tab-record"><img src="../assets/icons/record.png" width="42" height="42" alt="">Recording</a>
+        <a href="#tool-video" id="tab-video"><img src="../assets/icons/video.png" width="42" height="42" alt="">Compression</a>
+        <a href="#tool-video_cut" id="tab-video_cut"><img src="../assets/icons/video_cut.png" width="42" height="42" alt="">Video clips</a>
+        <a href="#tool-mp3" id="tab-mp3"><img src="../assets/icons/mp3.png" width="42" height="42" alt="">Video to MP3</a>
+        <a href="#tool-trim" id="tab-trim"><img src="../assets/icons/trim.png" width="42" height="42" alt="">Audio clips</a>
+        <a href="#tool-youtube" id="tab-youtube"><img src="../assets/icons/youtube.png" width="42" height="42" alt="">Downloads</a>
+        <a href="#tool-images" id="tab-images"><img src="../assets/icons/images.png" width="42" height="42" alt="">Images</a>
+        <a href="#tool-dev" id="tab-dev"><img src="../assets/icons/dev.png" width="42" height="42" alt="">Dev Pocket</a>
+        <a href="#tool-pipette" id="tab-pipette"><img src="../assets/icons/pipette.png" width="42" height="42" alt="">Color picker</a>
       </div>
-    </section>
-
-    <!-- Mini Tray Spotlight -->
-    <section class="pt-section" id="tray">
-      <div class="pt-wrap pt-tray-grid">
+      <article class="tool split" id="tool-editor">
         <div>
-          <span class="pt-eyebrow">SEC // 02 · Instant Access</span>
-          <h2 class="pt-tray-title">Lives in your tray, opens in a heartbeat</h2>
-          <p class="pt-tray-lead">
-            PrismTools stays quietly in the Windows system tray at 0% idle CPU. One click opens the compact
-            Mini Tray with instant capture buttons, active hotkey cheatsheet, a highlighted Open PrismTools action, and 1-click folder access.
-          </p>
-          <ul class="pt-checklist">
-            <li>Native Win32 global hotkeys (fully customizable in Settings)</li>
-            <li>Unified workspace folder with per-tool custom folder overrides</li>
-            <li>Dark &amp; Light themes + 4 accent presets (Mint, Cyan, Blue, Indigo)</li>
-            <li>Automatic OS locale detection (English / Russian) with live switching</li>
-            <li>Built-in GitHub Releases auto-updater that preserves <code>settings.json</code></li>
-          </ul>
+          <h3>Annotated screenshots</h3>
+          <p>Capture a region, a monitor or every display. Crop the image, add text, frame a button or blur private details. Press 1 through 7 to switch tools in the editor.</p>
+          <div class="example"><strong>Example</strong>Show a teammate where to click. Capture a region, press 2 for a box, 1 for an arrow, then Ctrl + C to copy the result into a chat.</div>
         </div>
-        <div class="pt-tray-media">
-          <div class="pt-tray-stage pt-zoomable" data-lightbox data-lightbox-title="PrismTools — Mini Tray (382×737)" role="button" tabindex="0" aria-label="Zoom PrismTools Mini Tray screenshot">
-            <img src="../assets/screen-tray-en.png" alt="PrismTools Mini Tray popover screenshot" width="382" height="737" loading="lazy">
-            <span class="pt-zoom-hint" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5M11 8v6M8 11h6"></path></svg>
-              <span>Zoom</span>
-            </span>
-          </div>
+        <a class="preview" href="../assets/screen-editor-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-editor-en.png" width="1096" height="780" alt="Screenshot editor with a box and arrow pointing to the record button" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-record">
+        <div>
+          <h3>Screen recording with sound</h3>
+          <p>Record part of a display or the entire screen. For MP4, choose whether to include the microphone and system audio. Set the frame rate and cursor visibility in Settings.</p>
+          <div class="example"><strong>Example</strong>Record a narrated walkthrough in MP4. For a few silent mouse gestures, switch to GIF.</div>
+        </div>
+        <a class="preview" href="../assets/screen-record-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-record-en.png" width="1160" height="822" alt="MP4 and GIF capture controls and recording library" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-video">
+        <div>
+          <h3>Video compression</h3>
+          <p>Pick a local video or a screen recording from the library. Lower the resolution, remove sound, choose a quality preset for sharing or export a GIF.</p>
+          <div class="example"><strong>Example</strong>Try the 720p preset for a long recording. Compare file sizes and reveal the new video in File Explorer.</div>
+          <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+        <a class="preview" href="../assets/screen-video-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-video-en.png" width="1160" height="822" alt="Compression settings for the Demo.mp4 recording" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-video_cut">
+        <div>
+          <h3>Video trimmer</h3>
+          <p>Drag the handles on the timeline or enter precise start and end times. Preview the selection and save a new MP4 with or without sound.</p>
+          <div class="example"><strong>Example</strong>Keep just the step from 2.5 to 9 seconds in a demo recording. Your new clip runs for 6.5 seconds.</div>
+          <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+        <a class="preview" href="../assets/screen-video_cut-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-video_cut-en.png" width="1160" height="822" alt="Video preview and a 6.5-second selection on the waveform" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-mp3">
+        <div>
+          <h3>Video to MP3</h3>
+          <p>Queue one video or several. Choose a bitrate from 128 to 320 kbps. Each video gets its own MP3 file, ready to play or send straight to the audio trimmer.</p>
+          <div class="example"><strong>Example</strong>Save the sound from a series of lectures at 192 kbps to listen on the go.</div>
+          <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+        <a class="preview" href="../assets/screen-mp3-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-mp3-en.png" width="1160" height="822" alt="MP3 extraction queue and bitrate selector" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-trim">
+        <div>
+          <h3>Audio trimmer</h3>
+          <p>Open an audio or video file. Use the waveform to find the right spot, move the handles and listen to the selection. Save the clip as a separate MP3.</p>
+          <div class="example"><strong>Example</strong>Isolate one quote from an interview. Open the original video directly in the audio trimmer.</div>
+          <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+        <a class="preview" href="../assets/screen-trim-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-trim-en.png" width="1160" height="822" alt="Waveform with start and end markers for an audio clip" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-youtube">
+        <div>
+          <h3>YouTube, VK and more</h3>
+          <p>Paste a video, track or playlist link. Check the link, pick video or MP3 and choose a destination. The app also supports Rutube, SoundCloud and Vimeo.</p>
+          <div class="example"><strong>Example</strong>Download your own video from a copied link. Select it in the video trimmer and save a short excerpt.</div>
+          <a class="agent-link" href="#mcp"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg>Available via MCP<svg class="ic arrow" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+        </div>
+        <a class="preview" href="../assets/screen-youtube-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-youtube-en.png" width="1160" height="822" alt="Media downloader with service, video and audio options" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-images">
+        <div>
+          <h3>Image converter</h3>
+          <p>Add files from your computer or select screenshots from the library. Set the size, quality and output format for the whole queue. Export WebP, JPG, PNG or build an ICO icon.</p>
+          <div class="example"><strong>Example</strong>Prepare screenshots for a post. Set the longest side to 1,280 pixels and export the batch as WebP.</div>
+        </div>
+        <a class="preview" href="../assets/screen-images-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-images-en.png" width="1160" height="822" alt="Two images queued for conversion to WebP" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-dev">
+        <div>
+          <h3>Dev Pocket</h3>
+          <p>Compare text, format JSON, inspect Base64 and JWT, generate a password, calculate a hash or convert timestamps. The tools run on your computer.</p>
+          <div class="example"><strong>Example</strong>Paste an API response into JSON. Check the indicated line if there is an error, then format the corrected object with indentation.</div>
+        </div>
+        <a class="preview" href="../assets/screen-dev-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-dev-en.png" width="1160" height="822" alt="Formatted JSON in Dev Pocket" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+      <article class="tool split" id="tool-pipette">
+        <div>
+          <h3>Screen color picker</h3>
+          <p>Point the magnifier at a pixel and click to copy its color. Find recent colors in Dev Pocket, with HEX, RGB and HSL values.</p>
+          <div class="example"><strong>Example</strong>Sample a button on your screen, copy its HEX value for a mockup and revisit nearby shades in the history.</div>
+        </div>
+        <a class="preview" href="../assets/screen-pipette-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-pipette-en.png" width="1160" height="822" alt="Color picker with swatches and HEX, RGB and HSL values" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </article>
+    </section>
+    <section class="band" id="tray">
+      <div class="wrap section split tray">
+        <div class="tray-picture"><a class="preview" href="../assets/screen-tray-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-tray-en.png" width="394" height="661" alt="Mini Tray with shortcuts, region capture and folder links" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a></div>
+        <div>
+          <div class="kicker">Mini Tray</div>
+          <h2>Three keys to capture</h2>
+          <p>Press Alt + Shift + S and select an area. To annotate it, open your last screenshot from Mini Tray next to the Windows clock. You can also start a recording, pick a color or open your files.</p>
+          <dl class="keys">
+            <div><dt>Capture a region</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></dd></div>
+            <div><dt>Capture the screen</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd></div>
+            <div><dt>Record a region</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd></dd></div>
+            <div><dt>Pick a color</dt><dd><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></dd></div>
+          </dl>
+          <p class="hint">These are the defaults. You can change them in Settings.</p>
         </div>
       </div>
     </section>
-
-    <!-- Install Band + High-Contrast Warm Cream Inspector Card -->
-    <section class="pt-section pt-section--tinted" id="install">
-      <div class="pt-wrap pt-install-grid">
-        <div class="pt-install-copy">
-          <span class="pt-eyebrow">SEC // 03 · Zero-friction setup</span>
-          <h2>One installer — always the latest release</h2>
-          <p>
-            <code>PrismTools-Setup.exe</code> is version-independent: it automatically fetches the newest build from GitHub,
-            unpacks bundled FFmpeg &amp; yt-dlp into your user folder with zero UAC prompts, and preserves your settings on upgrade.
-          </p>
-          <div class="pt-command">
-            <span class="pt-prompt">PS&gt;</span>
-            <code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code>
-            <button class="wl-btn wl-btn--sm" type="button" data-copy-text="iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; & $env:TEMP\PrismTools-Setup.exe">Copy</button>
-          </div>
+    <section class="section wrap" id="mcp">
+      <div class="kicker"><svg class="ic mcp" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-mcp"/></svg> Model Context Protocol</div>
+      <h2>PrismTools for agents</h2>
+      <p class="summary">An agent can use MCP to find recordings, trim audio or video, compress a clip, extract an MP3 or download a single public YouTube video. You choose the tools and folders. Access is off by default.</p>
+      <div class="split setup">
+        <div>
+          <h3>Connect Codex</h3>
+          <ol>
+            <li>In PrismTools v0.20.0 or later, open <b>Settings → MCP</b>. Select tools and folders for input and output, then enable access.</li>
+            <li>Click <b>Connect Codex</b>. PrismTools adds a local server to config.toml and installs the shared prismtools skill.</li>
+            <li>Restart Codex and ask the agent to run <code>list_folders</code>. Check that only the folders you selected appear.</li>
+          </ol>
         </div>
-
-        <div class="pt-install-cards">
-          <!-- High-Contrast Warm Cream Inspector Card (ARC Raiders Signature) -->
-          <div class="pt-inspector-card">
-            <div class="pt-inspector-top">
-              <span>▲ RECOMMENDED PACKAGE</span>
-              <span data-release-version>v0.14.0</span>
-            </div>
-            <div class="pt-inspector-body">
-              <div>
-                <div class="pt-inspector-tags">
-                  <span class="pt-inspector-pill">ONLINE SETUP</span>
-                  <span class="pt-inspector-pill pt-inspector-pill--alt">WIN 10 / 11</span>
-                </div>
-                <h3>PrismTools-Setup.exe</h3>
-                <p>Shortcuts, autostart, bundled FFmpeg + yt-dlp &amp; auto-updates out of the box.</p>
-              </div>
-              <a class="wl-btn wl-btn--primary" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>Download EXE</a>
-            </div>
-            <div class="pt-inspector-specs">
-              <span>~42 MB</span>
-              <span>NO ADMIN</span>
-              <span>AUTO-UPDATE</span>
-            </div>
-          </div>
-
-          <div class="wl-card pt-dist-card">
-            <div>
-              <div class="pt-dist-head">
-                <h3>Portable Archive (ZIP)</h3>
-                <span class="wl-tag wl-tag--cyan">PORTABLE</span>
-              </div>
-              <p>Unzip anywhere or run from a USB drive — no system installation needed</p>
-            </div>
-            <a class="wl-btn wl-btn--soft" href="https://github.com/whitewolf06/PrismTools/releases/latest" data-portable-link>Download ZIP</a>
-          </div>
+        <a class="preview" href="../assets/screen-mcp-en.png" data-zoom title="Enlarge screenshot"><img src="../assets/screen-mcp-en.png" width="1160" height="822" alt="MCP settings showing tool and folder permissions" loading="lazy"><span class="enlarge"><svg class="ic expand" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></a>
+      </div>
+      <details class="other">
+        <summary>Connect another agent</summary>
+        <p>Choose Copy prompt and send it to an agent on this computer. The prompt contains local paths. The client needs MCP over stdio and permission to edit its settings. If it lacks that permission, use Manual setup to copy the TOML or JSON.</p>
+        <p>The client starts PrismTools MCP locally over stdio. No IP address or port is needed. Ask for the shared skill with <code>get_skill</code>. You can close the PrismTools window.</p>
+      </details>
+      <div class="prompts">
+        <h3>Prompts to try</h3>
+        <p>Replace Demo.mp4 with your recording. Allow Recordings and Video exports for trimming, and add the MP3 folder for audio extraction.</p>
+        <div class="snippet"><code>Find Demo.mp4 in PrismTools recordings. Save seconds 2.5 through 9 as a silent MP4 and show me its path.</code><button type="button" data-copy aria-label="Copy prompt" title="Copy prompt"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div>
+        <div class="snippet"><code>Extract the audio from Demo.mp4 as a 192 kbps MP3. Tell me the file name and the duration of the audio track.</code><button type="button" data-copy aria-label="Copy prompt" title="Copy prompt"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div>
+      </div>
+    </section>
+    <section class="band" id="install">
+      <div class="section wrap install">
+        <div>
+          <div class="kicker"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Windows 10 / 11 · x64</div>
+          <h2>Download PrismTools</h2>
+          <p>Public release <a href="https://github.com/whitewolf06/PrismTools/releases/latest" data-version>v0.14.0</a> · <a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md" data-history>Changelog (RU)</a></p>
+          <div class="buttons">
+          <a class="btn primary" data-exe href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe"><svg class="ic download" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download for Windows</a>
+          <a class="btn secondary" data-zip href="https://github.com/whitewolf06/PrismTools/releases/latest"><svg class="ic zip" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zip"/></svg>Portable ZIP</a>
+        </div>
+          <p class="hint">EXE <span data-size>42 MB</span> · ZIP <span data-zipsize>156 MB</span></p>
+        </div>
+        <div>
+          <h3>Install and run</h3>
+          <p>Run PrismTools-Setup.exe or extract the ZIP and open PrismTools.exe. Pick a workspace folder for your files on first launch.</p>
+          <p class="notice">Screenshots show v0.20.1. Older releases may lack some features. MCP requires v0.18.0 or later. Connect Codex in Settings requires v0.20.0 or later.</p>
+          <details><summary>Install with PowerShell</summary><div class="snippet"><code>iwr https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe -OutFile $env:TEMP\PrismTools-Setup.exe; &amp; $env:TEMP\PrismTools-Setup.exe</code><button type="button" data-copy aria-label="Copy command" title="Copy command"><svg class="ic copy" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg><span role="status"></span></button></div></details>
         </div>
       </div>
     </section>
-
-    <!-- FAQ (Official Legato .wl-acc) -->
-    <section class="pt-section" id="faq">
-      <div class="pt-wrap">
-        <div class="pt-section-head">
-          <div>
-            <span class="pt-eyebrow">SEC // 04 · Reference</span>
-            <h2>Frequently Asked Questions</h2>
-          </div>
-        </div>
-
-        <div class="pt-faq-wrap">
-          <div class="wl-acc">
-            <details class="wl-acc__item" open>
-              <summary class="wl-acc__summary">
-                <span class="pt-faq-idx">01</span>
-                <span>Do I need admin rights or manual Python / FFmpeg installation?</span>
-                <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-              </summary>
-              <div class="wl-acc__body">
-                No. The lightweight web installer <code>PrismTools-Setup.exe</code> automatically fetches the latest self-contained build (Python, PySide6, FFmpeg, FFprobe &amp; yt-dlp) and installs it to <code>%LOCALAPPDATA%\Programs\PrismTools</code> with no UAC prompts.
-              </div>
-            </details>
-
-            <details class="wl-acc__item">
-              <summary class="wl-acc__summary">
-                <span class="pt-faq-idx">02</span>
-                <span>Why might Windows SmartScreen show a warning on first launch?</span>
-                <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-              </summary>
-              <div class="wl-acc__body">
-                PrismTools is a free open-source project without a paid commercial EV code-signing certificate, so SmartScreen may flag it as an unrecognized publisher. Click «More info» → «Run anyway». All source code and GitHub Actions release builds are 100% public.
-              </div>
-            </details>
-
-            <details class="wl-acc__item">
-              <summary class="wl-acc__summary">
-                <span class="pt-faq-idx">03</span>
-                <span>How do updates work? Will my settings or files be lost?</span>
-                <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-              </summary>
-              <div class="wl-acc__body">
-                PrismTools checks GitHub Releases silently once on startup (or click «Settings → Updates → Check for Updates»). Upgrading over an existing installation preserves your <code>settings.json</code> and workspace files completely.
-              </div>
-            </details>
-
-            <details class="wl-acc__item">
-              <summary class="wl-acc__summary">
-                <span class="pt-faq-idx">04</span>
-                <span>How lightweight is it in the background?</span>
-                <svg class="pt-icon wl-acc__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-              </summary>
-              <div class="wl-acc__body">
-                Built on native Qt (PySide6) with no Chromium/WebView runtime. Idle CPU in the tray is 0% — global hotkeys use native Win32 <code>RegisterHotKey</code> events instead of polling loops.
-              </div>
-            </details>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Closing Cassette Callout -->
-    <section class="pt-section">
-      <div class="pt-wrap">
-        <div class="pt-author-note">
-          <span class="pt-eyebrow">PRISMTOOLS SUITE · PT/14</span>
-          <h2>Try PrismTools — free, native, and out of your way</h2>
-          <p>
-            Created by <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">Gorbach Dmitry</a>,
-            styled with a custom theme built on <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>.
-          </p>
-          <div class="pt-hero-actions">
-            <a class="wl-btn wl-btn--primary wl-btn--lg" href="https://github.com/whitewolf06/PrismTools/releases/latest/download/PrismTools-Setup.exe" data-download-btn>
-              <svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
-              </svg>
-              <span>Download PrismTools (<span data-release-version>v0.14.0</span>)</span>
-            </a>
-            <a class="wl-btn wl-btn--soft wl-btn--lg" href="https://github.com/whitewolf06/PrismTools/releases" target="_blank" rel="noopener">
-              All Releases on GitHub
-            </a>
-          </div>
-        </div>
+    <section class="section wrap faq" id="faq">
+      <h2>Frequently asked questions</h2>
+      <div>
+        <details><summary>Which version do the screenshots show?</summary><p>The screenshots show v0.20.1. Download links point to the latest public GitHub release. Video trimming arrived in v0.17.0, MCP in v0.18.0 and Codex setup in Settings in v0.20.0.</p></details>
+        <details><summary>Should I use the installer or the ZIP?</summary><p>The installer downloads the components and creates shortcuts. To run PrismTools without installing it, extract the entire ZIP into a writable folder, then open PrismTools.exe. Keep the other files alongside it.</p></details>
+        <details><summary>Where are the results saved?</summary><p>Quick Start links to your screenshots, recordings, images, downloads, MP3 files and clips. Change their paths in Settings. Once a job finishes, open the result or reveal it in File Explorer.</p></details>
+        <details><summary>What works offline?</summary><p>Once installed, you can capture your screen, edit screenshots, process local files and use Dev Pocket offline. Media downloads and update checks need an internet connection. Your agent may have its own network requirements.</p></details>
+        <details><summary>Can an agent record my screen through MCP?</summary><p>No. PrismTools MCP has no tools to record your screen or microphone, read the clipboard or delete files. The agent can list media directly inside the folders you allow. Subfolders are excluded. If two categories share a path, granting either one exposes that folder.</p></details>
+        <details><summary>How do I hide tools I don’t use?</summary><p>Open Modules at the bottom of the right sidebar and clear the checkboxes. PrismTools hides those tools, releases their shortcuts and disables their MCP commands. You can restore them in the same place.</p></details>
       </div>
     </section>
   </main>
-
-  <footer class="pt-footer">
-    <div class="pt-wrap pt-footer-inner">
-      <div>© 2026 <strong>PrismTools</strong> · Built by <a class="pt-text-link" href="https://gorbach-dev.ru" target="_blank" rel="noopener">Gorbach Dmitry</a> · Theme on <a class="pt-text-link" href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a></div>
-      <nav aria-label="Footer links">
-        <a href="https://gorbach-dev.ru" target="_blank" rel="noopener">Gorbach Dmitry</a>
-        <a href="https://legato-ui.ru/" target="_blank" rel="noopener">Legato UI</a>
-        <a href="https://github.com/whitewolf06/PrismTools" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/whitewolf06/PrismTools/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="../" data-set-lang="ru">Русский</a>
-      </nav>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="#top"><img width="38" height="38" src="../assets/brand.png" alt="">PrismTools</a>
+      <span>© 2026 <a href="https://gorbach-dev.ru/">Dmitry Gorbach</a></span>
+      <a href="https://legato-ui.ru/">Legato UI</a>
+      <a href="https://github.com/whitewolf06/PrismTools">GitHub</a>
+      <a href="https://github.com/whitewolf06/PrismTools/releases">All releases</a>
+      <a href="../" lang="ru">Русский</a>
     </div>
   </footer>
-
-  <script src="../assets/app.js" defer></script>
+  <dialog id="viewer" aria-label="Screenshot viewer">
+    <div class="dialog-bar"><span></span><button type="button" data-scale>1:1</button><button type="button" class="square" data-close aria-label="Close"><svg class="ic close" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+    <div class="viewport"><img alt=""></div>
+  </dialog>
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="dialog-bar"><strong id="history-title">Changelog (RU)</strong><a href="https://github.com/whitewolf06/PrismTools/blob/main/CHANGELOG.md">GitHub ↗</a><button type="button" class="square" data-close aria-label="Close"><svg class="ic close" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+    <div class="releases" aria-live="polite"></div>
+  </dialog>
 </body>
 </html>

@@ -214,6 +214,7 @@ def run(app, work, language, mode, export):
     page = window.settings_page
     window.navigate_to("settings")
     page.focus_section("mcp")
+    assert not page.findChildren(QLabel, "ThemeBadge")
     panel = page.mcp_panel
     panel.refresh()
     render(window, "settings-mcp")

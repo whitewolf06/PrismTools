@@ -1,309 +1,218 @@
-/* PrismTools Landing JS: Legato UI theme switcher + live GitHub Releases resolver + copy helper */
-(function () {
-  var REPO = "whitewolf06/PrismTools";
-  var YM_ID = 115263707;
-  var PERMANENT_SETUP_URL = "https://github.com/" + REPO + "/releases/latest/download/PrismTools-Setup.exe";
-  var FALLBACK_RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
+(() => {
+  const $ = (selector, node = document) => node.querySelector(selector);
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  const root = document.documentElement;
+  const en = root.lang === "en";
+  const assets = new URL(".", document.currentScript.src);
+  const repo = "whitewolf06/PrismTools";
+  const metric = 115263707;
 
-  function trackGoal(goalName) {
-    try {
-      if (typeof window.ym === "function") {
-        window.ym(YM_ID, "reachGoal", goalName);
-      }
-    } catch (e) {}
+  if (location.hostname === "prismtools.gorbach-dev.ru") {
+    window.ym = window.ym || function () { (window.ym.a ||= []).push(arguments); };
+    window.ym.l = Date.now();
+    const script = document.createElement("script");
+    script.src = "https://mc.yandex.ru/metrika/tag.js?id=" + metric;
+    script.async = true;
+    document.head.append(script);
+    window.ym(metric, "init", {
+      ssr: true, webvisor: true, clickmap: true, ecommerce: "dataLayer",
+      referrer: document.referrer, url: location.href, accurateTrackBounce: true, trackLinks: true
+    });
   }
+  const goal = name => window.ym?.(metric, "reachGoal", name);
 
-  // 1. Live Legato Dark / Legato Light theme toggle (Dark-First default)
-  var root = document.documentElement;
-  try {
-    var savedTheme = localStorage.getItem("prism_theme");
-    if (savedTheme === "legato" || savedTheme === "legato-dark") {
-      root.setAttribute("data-wl-theme", savedTheme);
+  function setThemeColor() {
+    $('meta[name="theme-color"]').content = root.dataset.wlTheme === "legato" ? "#f9fbff" : "#090d16";
+  }
+  setThemeColor();
+  $("[data-theme]").onclick = () => {
+    const light = root.dataset.wlTheme !== "legato";
+    root.dataset.wlTheme = light ? "legato" : "legato-dark";
+    try { localStorage.setItem("prism_theme", root.dataset.wlTheme); } catch {}
+    setThemeColor();
+  };
+
+  const toggle = $(".toggle");
+  function menu(open) {
+    toggle.setAttribute("aria-expanded", open);
+    $("#nav").classList.toggle("open", open);
+  }
+  toggle.onclick = () => menu(toggle.getAttribute("aria-expanded") !== "true");
+  document.addEventListener("click", event => {
+    if (!toggle.contains(event.target)) menu(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      menu(false);
+      toggle.focus();
     }
-  } catch (e) {}
+  });
 
-  var themeBtn = document.querySelector("[data-theme-toggle]");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      var cur = root.getAttribute("data-wl-theme") === "legato" ? "legato" : "legato-dark";
-      var next = cur === "legato-dark" ? "legato" : "legato-dark";
-      root.setAttribute("data-wl-theme", next);
-      try {
-        localStorage.setItem("prism_theme", next);
-      } catch (e) {}
+  const slides = all(".dot");
+  let current = 0;
+  function showSlide(index) {
+    current = (index + slides.length) % slides.length;
+    const button = slides[current];
+    const link = $(".showcase .preview");
+    link.href = button.dataset.img;
+    $("img", link).src = link.href;
+    $("img", link).alt = button.dataset.alt;
+    $(".slide-label").textContent = button.getAttribute("aria-label");
+    slides.forEach(item => item.setAttribute("aria-pressed", item === button));
+  }
+  slides.forEach((button, index) => button.onclick = () => showSlide(index));
+  $("[data-prev]").onclick = () => showSlide(current - 1);
+  $("[data-next]").onclick = () => showSlide(current + 1);
+
+  // The gallery is a collection of ordinary anchored sections without JavaScript.
+  const tabs = all(".dock a");
+  $(".dock").setAttribute("role", "tablist");
+  function showTool(tab) {
+    tabs.forEach(link => {
+      const panel = $(link.hash);
+      const selected = link === tab;
+      link.tabIndex = selected ? 0 : -1;
+      link.setAttribute("aria-selected", selected);
+      panel.hidden = !selected;
     });
   }
-
-  // 2. Persist explicit RU / EN selection
-  document.querySelectorAll("[data-set-lang]").forEach(function (el) {
-    el.addEventListener("click", function () {
-      try {
-        localStorage.setItem("prism_lang", el.getAttribute("data-set-lang") || "ru");
-      } catch (e) {}
-    });
-  });
-
-  // 3. Copy-command helper in the quick-start band
-  document.querySelectorAll("[data-copy-text]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var text = btn.getAttribute("data-copy-text") || "";
-      if (!text || !navigator.clipboard) return;
-      trackGoal("copy_ps_cmd");
-      navigator.clipboard.writeText(text).then(function () {
-        var orig = btn.textContent;
-        var isEn = (root.lang || "").toLowerCase().indexOf("en") === 0;
-        btn.textContent = isEn ? "Copied ✓" : "Скопировано ✓";
-        setTimeout(function () {
-          btn.textContent = orig;
-        }, 1800);
-      });
-    });
-  });
-
-  // 4. Screenshot zoom lightbox (native <dialog> with Fit / 1:1 toggle)
-  var zoomTargets = document.querySelectorAll("[data-lightbox]");
-  if (zoomTargets.length) {
-    var isEnPage = (root.lang || "").toLowerCase().indexOf("en") === 0;
-    var dlg = document.createElement("dialog");
-    dlg.className = "pt-lightbox";
-    dlg.setAttribute("aria-label", isEnPage ? "Screenshot preview" : "Просмотр скриншота");
-    dlg.innerHTML =
-      '<div class="pt-lb-bar">' +
-      '  <span class="pt-lb-title" data-lb-title></span>' +
-      '  <div class="pt-lb-actions">' +
-      '    <button type="button" class="pt-lb-btn" data-lb-scale>1:1</button>' +
-      '    <button type="button" class="pt-lb-btn" data-lb-close aria-label="' + (isEnPage ? "Close" : "Закрыть") + '">✕</button>' +
-      "  </div>" +
-      "</div>" +
-      '<div class="pt-lb-stage" data-lb-stage><img class="pt-lb-img" data-lb-img alt=""></div>';
-    document.body.appendChild(dlg);
-
-    var lbTitle = dlg.querySelector("[data-lb-title]");
-    var lbStage = dlg.querySelector("[data-lb-stage]");
-    var lbImg = dlg.querySelector("[data-lb-img]");
-    var lbScale = dlg.querySelector("[data-lb-scale]");
-    var lbClose = dlg.querySelector("[data-lb-close]");
-
-    var setActual = function (actual) {
-      lbStage.classList.toggle("is-actual", actual);
-      lbScale.textContent = actual ? (isEnPage ? "Fit" : "Вписать") : "1:1";
+  tabs.forEach((link, index) => {
+    const panel = $(link.hash);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", link.id);
+    link.setAttribute("role", "tab");
+    link.setAttribute("aria-controls", panel.id);
+    link.onclick = event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      showTool(link);
+      history.replaceState(null, "", link.hash);
     };
+    link.onkeydown = event => {
+      const next = {ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1, " ": index}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.focus();
+      target.click();
+    };
+  });
+  function syncTool() {
+    const tab = tabs.find(link => link.hash === location.hash);
+    if (tab) showTool(tab);
+    else if (!$(".dock [aria-selected=true]")) showTool(tabs[0]);
+  }
+  syncTool();
+  window.addEventListener("hashchange", syncTool);
 
-    var openLightbox = function (trigger) {
-      var img = trigger.tagName === "IMG" ? trigger : trigger.querySelector("img");
-      if (!img) return;
-      trackGoal("zoom_screenshot");
-      lbImg.src = img.currentSrc || img.getAttribute("src") || "";
-      lbImg.alt = img.alt || "";
-      lbTitle.textContent = trigger.getAttribute("data-lightbox-title") || img.alt || "PrismTools";
-      setActual(false);
-      if (typeof dlg.showModal === "function") {
-        dlg.showModal();
-      } else {
-        dlg.setAttribute("open", "");
+  all("[data-copy]").forEach(button => {
+    let timeout;
+    button.onclick = async () => {
+      const source = button.previousElementSibling;
+      const status = $("span", button);
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        status.textContent = en ? "Copied" : "Скопировано";
+        goal(button.closest("#mcp") ? "copy_mcp_prompt" : "copy_ps_cmd");
+      } catch {
+        const selection = window.getSelection();
+        selection.selectAllChildren(source);
+        status.textContent = en ? "Press Ctrl + C" : "Нажмите Ctrl + C";
+      }
+      clearTimeout(timeout);
+      timeout = setTimeout(() => status.textContent = "", 2200);
+    };
+  });
+
+  all("dialog").forEach(dialog => {
+    $("[data-close]", dialog).onclick = () => dialog.close();
+    dialog.onclick = event => {
+      if (event.target === dialog) dialog.close();
+    };
+  });
+  const viewer = $("#viewer");
+  const scale = $("[data-scale]");
+  const viewport = $(".viewport");
+  const image = $("img", viewport);
+  function zoom(actual) {
+    viewport.classList.toggle("actual", actual);
+    viewport.scrollTo(0, 0);
+    scale.textContent = actual ? (en ? "Fit" : "Вписать") : "1:1";
+  }
+  image.onclick = scale.onclick = () => zoom(!viewport.classList.contains("actual"));
+  all("[data-zoom]").forEach(link => {
+    link.onclick = event => {
+      if (!viewer.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      image.src = link.href;
+      image.alt = $("img", link).alt;
+      $(".dialog-bar span", viewer).textContent = image.alt;
+      zoom(false);
+      viewer.showModal();
+      goal("zoom_screenshot");
+    };
+  });
+
+  const changelog = $("#history");
+  const releases = $(".releases");
+  all("[data-history]").forEach(link => {
+    link.onclick = async event => {
+      if (!changelog.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      changelog.showModal();
+      goal("open_changelog");
+      releases.scrollTop = 0;
+      if (releases.childElementCount) return;
+      releases.textContent = en ? "Loading…" : "Загрузка…";
+      try {
+        const response = await fetch(new URL("changelog.json", assets));
+        if (!response.ok) throw Error(response.status);
+        const data = await response.json();
+        const content = document.createDocumentFragment();
+        data.releases.forEach(release => {
+          const heading = document.createElement("h3");
+          heading.textContent = "v" + release.version + " · " + release.date;
+          const list = document.createElement("ul");
+          for (const item of release.items) {
+            const li = document.createElement("li");
+            li.textContent = item.text;
+            list.append(li);
+          }
+          content.append(heading, list);
+        });
+        releases.replaceChildren(content);
+      } catch {
+        releases.textContent = en ? "Open the changelog on GitHub." : "Посмотрите историю изменений на GitHub.";
       }
     };
-
-    zoomTargets.forEach(function (el) {
-      el.addEventListener("click", function () {
-        openLightbox(el);
-      });
-      el.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          openLightbox(el);
-        }
-      });
-    });
-
-    lbScale.addEventListener("click", function () {
-      setActual(!lbStage.classList.contains("is-actual"));
-    });
-    lbImg.addEventListener("click", function () {
-      setActual(!lbStage.classList.contains("is-actual"));
-    });
-    lbClose.addEventListener("click", function () {
-      dlg.close();
-    });
-    dlg.addEventListener("click", function (ev) {
-      if (ev.target === dlg) dlg.close();
-    });
-  }
-
-  // 4b. Yandex.Metrika click goals (EXE download, ZIP download, GitHub)
-  document.querySelectorAll("[data-download-btn]").forEach(function (el) {
-    el.addEventListener("click", function () {
-      trackGoal("download_exe");
-    });
-  });
-  document.querySelectorAll("[data-portable-link]").forEach(function (el) {
-    el.addEventListener("click", function () {
-      trackGoal("download_zip");
-    });
-  });
-  document.querySelectorAll('a[href*="github.com/' + REPO + '"]').forEach(function (el) {
-    if (el.hasAttribute("data-download-btn") || el.hasAttribute("data-portable-link")) return;
-    el.addEventListener("click", function () {
-      trackGoal("open_github");
-    });
   });
 
-  // 4c. Live Single-Source Changelog modal (reads ./assets/changelog.json or ../assets/changelog.json)
-  var clTriggers = document.querySelectorAll("[data-open-changelog]");
-  if (clTriggers.length) {
-    var isEnCl = (root.lang || "").toLowerCase().indexOf("en") === 0;
-    var clJsonUrl = isEnCl ? "../assets/changelog.json" : "./assets/changelog.json";
-    var clDlg = document.createElement("dialog");
-    clDlg.className = "pt-changelog-dlg";
-    clDlg.setAttribute("aria-label", isEnCl ? "Changelog" : "История изменений");
-    clDlg.innerHTML =
-      '<div class="pt-lb-bar">' +
-      '  <span class="pt-lb-title">' + (isEnCl ? "PrismTools — Release History" : "PrismTools — История изменений") + "</span>" +
-      '  <div class="pt-lb-actions">' +
-      '    <a class="pt-lb-btn" href="https://github.com/' + REPO + '/blob/main/CHANGELOG.md" target="_blank" rel="noopener">GitHub ↗</a>' +
-      '    <button type="button" class="pt-lb-btn" data-cl-close aria-label="' + (isEnCl ? "Close" : "Закрыть") + '">✕</button>' +
-      "  </div>" +
-      "</div>" +
-      '<div class="pt-cl-body" data-cl-body><p style="margin:0;color:var(--wl-text-2);">' +
-      (isEnCl ? "Loading changelog…" : "Загрузка истории изменений…") +
-      "</p></div>";
-    document.body.appendChild(clDlg);
+  all("a[href*='github.com/']").forEach(link => {
+    if (link.hasAttribute("data-history")) return;
+    link.addEventListener("click", () => goal(link.hasAttribute("data-exe") ? "download_exe"
+      : link.hasAttribute("data-zip") ? "download_zip" : "open_github"));
+  });
 
-    var clBody = clDlg.querySelector("[data-cl-body]");
-    var clLoaded = false;
-
-    function escHtml(s) {
-      return String(s || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/`([^`]+)`/g, "<code>$1</code>");
-    }
-
-    function openChangelogModal(ev) {
-      ev.preventDefault();
-      trackGoal("open_changelog");
-      if (typeof clDlg.showModal === "function") {
-        clDlg.showModal();
-      } else {
-        clDlg.setAttribute("open", "");
-      }
-      if (clLoaded) return;
-      clLoaded = true;
-      fetch(clJsonUrl)
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        })
-        .then(function (data) {
-          var rels = Array.isArray(data.releases) ? data.releases.slice(0, 12) : [];
-          if (!rels.length) throw new Error("empty");
-          clBody.innerHTML = rels
-            .map(function (rel) {
-              var items = (rel.items || [])
-                .map(function (it) {
-                  var cls = it && it.sub ? ' class="is-sub"' : "";
-                  var txt = it && typeof it === "object" ? it.text : it;
-                  return "<li" + cls + ">" + escHtml(txt) + "</li>";
-                })
-                .join("");
-              return (
-                '<article class="pt-cl-release">' +
-                '  <div class="pt-cl-head"><span class="pt-cl-ver">v' + escHtml(rel.version) + '</span><span class="pt-cl-date">' + escHtml(rel.date) + "</span></div>" +
-                '  <ul class="pt-cl-list">' + items + "</ul>" +
-                "</article>"
-              );
-            })
-            .join("");
-        })
-        .catch(function () {
-          clBody.innerHTML =
-            '<p style="margin:0;color:var(--wl-text-2);">' +
-            (isEnCl ? "Could not load local changelog. Open full history on GitHub." : "Не удалось загрузить историю. Откройте полный список на GitHub.") +
-            "</p>";
-        });
-    }
-
-    clTriggers.forEach(function (el) {
-      el.addEventListener("click", openChangelogModal);
-    });
-    clDlg.querySelector("[data-cl-close]").addEventListener("click", function () {
-      clDlg.close();
-    });
-    clDlg.addEventListener("click", function (ev) {
-      if (ev.target === clDlg) clDlg.close();
-    });
-  }
-
-  // 5. Live GitHub Releases API fetch (non-blocking)
-  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
-    headers: { Accept: "application/vnd.github+json" }
-  })
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+  // Keep working links to the latest release even when GitHub rate-limits its API.
+  fetch("https://api.github.com/repos/" + repo + "/releases/latest")
+    .then(response => {
+      if (!response.ok) throw Error(response.status);
+      return response.json();
     })
-    .then(function (rel) {
-      var tag = rel.tag_name || "";
-      var assets = Array.isArray(rel.assets) ? rel.assets : [];
-
-      var exactSetup = assets.find(function (a) {
-        return /^prismtools-setup\.exe$/i.test(a.name || "");
-      });
-      var anySetup =
-        exactSetup ||
-        assets.find(function (a) {
-          return /setup.*\.exe$/i.test(a.name || "");
-        }) ||
-        assets.find(function (a) {
-          return /\.exe$/i.test(a.name || "");
-        });
-      var portableZip = assets.find(function (a) {
-        return /\.zip$/i.test(a.name || "");
-      });
-
-      var dlUrl = exactSetup
-        ? PERMANENT_SETUP_URL
-        : anySetup && anySetup.browser_download_url
-          ? anySetup.browser_download_url
-          : rel.html_url || FALLBACK_RELEASES_URL;
-
-      var sizeMb = anySetup && anySetup.size ? (anySetup.size / (1024 * 1024)).toFixed(0) : "";
-      var isEn = (root.lang || "").toLowerCase().indexOf("en") === 0;
-      var isWebSetup = Boolean(exactSetup);
-
-      document.querySelectorAll("[data-download-btn]").forEach(function (btn) {
-        btn.setAttribute("href", dlUrl);
-      });
-
-      if (tag) {
-        document.querySelectorAll("[data-release-version]").forEach(function (el) {
-          el.textContent = tag;
-        });
-      }
-
-      if (sizeMb) {
-        document.querySelectorAll("[data-release-size]").forEach(function (el) {
-          if (isEn) {
-            el.textContent = isWebSetup ? sizeMb + " MB · Web Installer" : sizeMb + " MB · Setup EXE";
-          } else {
-            el.textContent = isWebSetup ? sizeMb + " МБ · Онлайн-установщик" : sizeMb + " МБ · Установщик EXE";
-          }
-        });
-      }
-
-      if (portableZip && portableZip.browser_download_url) {
-        var zipMb = portableZip.size ? " (" + (portableZip.size / (1024 * 1024)).toFixed(0) + (isEn ? " MB)" : " МБ)") : "";
-        document.querySelectorAll("[data-portable-link]").forEach(function (el) {
-          el.setAttribute("href", portableZip.browser_download_url);
-          if (el.hasAttribute("data-portable-short")) {
-            el.textContent = (isEn ? "Portable ZIP" : "Портативный ZIP") + zipMb;
-          }
-        });
-      }
+    .then(release => {
+      const items = release.assets || [];
+      const setup = items.find(item => /^PrismTools-Setup\.exe$/i.test(item.name))
+        || items.find(item => /setup.*\.exe$/i.test(item.name));
+      const zip = items.find(item => /\.zip$/i.test(item.name));
+      const latest = "https://github.com/" + repo + "/releases/latest";
+      const size = item => item?.size ? Math.round(item.size / 1048576) + (en ? " MB" : " МБ") : "—";
+      const assetUrl = item => item?.browser_download_url?.startsWith("https://github.com/" + repo + "/releases/download/")
+        ? item.browser_download_url : latest;
+      all("[data-version]").forEach(element => element.textContent = release.tag_name);
+      $("[data-size]").textContent = size(setup);
+      $("[data-zipsize]").textContent = size(zip);
+      all("[data-zip]").forEach(link => link.href = assetUrl(zip));
+      if (setup?.name !== "PrismTools-Setup.exe") all("[data-exe]").forEach(link => link.href = assetUrl(setup));
     })
-    .catch(function () {
-      // Keep permanent Setup.exe URL intact
-    });
+    .catch(() => {});
 })();
